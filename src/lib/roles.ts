@@ -8,6 +8,7 @@ export const LIBELLES_ROLES: Record<Role, string> = {
   lecteur: "Lecteur·rice",
 };
 
+export const ROLES_EQUIPE = ["admin", "concepteur"] as const satisfies readonly Role[];
 export const estEquipe = (r: Role) => r === "admin" || r === "concepteur";
 
 export type EntreeNav = { href: string; libelle: string; roles: readonly Role[]; etape?: number };

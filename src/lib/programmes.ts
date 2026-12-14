@@ -110,6 +110,10 @@ export type FicheChargee = {
   ref: string | null;
   statut: string;
   fiche: Fiche | null;
+  /** Identifiant et date de mise à jour de chaque section (édition concurrente). */
+  sections: Record<string, { id: string; maj: string }>;
+  versionCourante: number;
+  thematique: string | null;
   sousThematique: string;
   couleurs: CouleursFamille;
   mentions: Mentions;
@@ -130,14 +134,14 @@ export async function chargerFiche(supabase: SupabaseClient, id: string): Promis
   const { data: p } = await supabase
     .from("programmes")
     .select(
-      "id, ref, statut, titre, thematique, duree_jours, modalite, catalogue, dispositifs, thematiques(libelle, familles(couleur_bandeau, couleur_titre, couleur_cartouche, couleur_ref, couleur_plus))",
+      "id, ref, statut, titre, thematique, duree_jours, modalite, catalogue, dispositifs, version_courante, thematiques(libelle, familles(couleur_bandeau, couleur_titre, couleur_cartouche, couleur_ref, couleur_plus))",
     )
     .eq("id", id)
     .maybeSingle();
   if (!p) return null;
 
   const [{ data: sections }, { data: etape }, m] = await Promise.all([
-    supabase.from("programme_sections").select("type, contenu").eq("programme_id", id),
+    supabase.from("programme_sections").select("id, type, contenu, updated_at").eq("programme_id", id),
     supabase.from("pipeline_etapes").select("entree, sortie, modele").eq("programme_id", id).eq("etape", "generation_fiche").maybeSingle(),
     mentions(supabase),
   ]);
@@ -163,6 +167,9 @@ export async function chargerFiche(supabase: SupabaseClient, id: string): Promis
     ref: p.ref,
     statut: p.statut,
     fiche,
+    sections: Object.fromEntries((sections ?? []).map((s) => [s.type, { id: s.id, maj: s.updated_at }])),
+    versionCourante: p.version_courante,
+    thematique: p.thematique,
     sousThematique: t?.libelle ?? "",
     couleurs: t?.familles ?? COULEURS_NEUTRES,
     mentions: m,

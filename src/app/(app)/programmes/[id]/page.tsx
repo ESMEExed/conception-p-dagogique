@@ -5,19 +5,35 @@ import { supabaseServeur } from "@/lib/supabase/server";
 import { chargerFiche } from "@/lib/programmes";
 import { Carte, EnTete, LIBELLES_STATUTS, Pastille } from "@/components/ui";
 import { FicheCatalogue } from "@/components/fiche-catalogue";
+import { controler } from "@/lib/fiche/regles";
+import { estEquipe } from "@/lib/roles";
+import { peutEditer } from "@/lib/edition";
+import { ChoixStatut, Formateurs } from "./pilotage";
 
 const bouton = "rounded-full px-5 py-2.5 font-bold";
 
 export default async function PageProgramme({ params }: PageProps<"/programmes/[id]">) {
-  await exigerRole();
+  const profil = await exigerRole();
   const { id } = await params;
   const supabase = await supabaseServeur();
   const p = await chargerFiche(supabase, id);
   if (!p) notFound();
 
+  const equipe = estEquipe(profil.role);
+  const [editable, { data: attributions }, { data: formateurs }, { count: commentairesOuverts }] = await Promise.all([
+    peutEditer(supabase, id),
+    supabase.from("programme_formateurs").select("profils(id, nom, email)").eq("programme_id", id),
+    equipe ? supabase.from("profils").select("id, nom, email").eq("role", "formateur").eq("actif", true).order("nom") : Promise.resolve({ data: [] }),
+    supabase.from("commentaires").select("*", { count: "exact", head: true }).eq("programme_id", id).eq("resolu", false),
+  ]);
+  const attribues = (attributions ?? []).map((a) => a.profils as unknown as { id: string; nom: string; email: string });
+  const disponibles = (formateurs ?? []).filter((f) => !attribues.some((a) => a.id === f.id));
+
   const titre = p.fiche?.titre ?? "Programme";
-  const bloquantes = p.generation?.alertes.filter((a) => a.niveau === "bloquant") ?? [];
-  const attentions = p.generation?.alertes.filter((a) => a.niveau === "attention") ?? [];
+  // Contrôle recalculé à chaque affichage : il suit les modifications de la fiche.
+  const alertes = p.fiche ? controler(p.fiche) : [];
+  const bloquantes = alertes.filter((a) => a.niveau === "bloquant");
+  const attentions = alertes.filter((a) => a.niveau === "attention");
 
   return (
     <>
@@ -27,6 +43,7 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
         actions={
           p.fiche && (
             <div className="flex flex-wrap gap-2">
+              <Link href={`/programmes/${p.id}/editer`} className={`${bouton} bg-nuit text-white hover:bg-bleu`}>{editable ? "Éditer" : "Sections et commentaires"}</Link>
               <a href={`/api/programmes/${p.id}/pdf`} className={`${bouton} bg-bleu text-white hover:bg-nuit`}>Exporter en PDF</a>
               <a href={`/api/programmes/${p.id}/docx`} className={`${bouton} bg-framboise text-nuit hover:bg-rose`}>Exporter en Word</a>
               <Link href={`/impression/programmes/${p.id}`} target="_blank" className={`${bouton} border-2 border-bleu text-bleu`}>Aperçu impression</Link>
@@ -38,6 +55,8 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
         <Pastille ton={p.statut === "publie" ? "bleu" : "gris"}>{LIBELLES_STATUTS[p.statut]}</Pastille>
         {p.fiche && <Pastille ton="prune">Catalogue {p.fiche.catalogue}</Pastille>}
         {p.fiche?.dispositifs.map((d) => <Pastille key={d} ton="gris">{d.replace("_", " / ").toUpperCase()}</Pastille>)}
+        <Link href={`/programmes/${p.id}/versions`} className="text-sm font-semibold text-bleu underline">Version {p.versionCourante}</Link>
+        {(commentairesOuverts ?? 0) > 0 && <Link href={`/programmes/${p.id}/editer`} className="text-sm font-semibold text-framboise-fonce underline">{commentairesOuverts} commentaire(s) ouvert(s)</Link>}
       </div>
 
       {!p.fiche ? (
@@ -48,10 +67,18 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
             <div className="shadow-lg"><FicheCatalogue fiche={p.fiche} reference={p.ref} sousThematique={p.sousThematique} couleurs={p.couleurs} mentions={p.mentions} /></div>
           </div>
           <div className="space-y-6">
-            {p.generation && (
-              <Carte className={bloquantes.length ? "border-l-8 border-framboise-fonce" : "border-l-8 border-bleu"}>
+            {equipe && (
+              <Carte>
+                <h2 className="text-lg font-extrabold text-bleu">Circuit de validation</h2>
+                <div className="mt-3"><ChoixStatut programmeId={p.id} statut={p.statut} /></div>
+                <h3 className="mt-5 font-extrabold text-bleu">Formateurs attribués</h3>
+                <p className="mb-2 text-sm text-texte">Ils voient ce programme et peuvent l’éditer tant qu’il est en brouillon ou en revue formateur.</p>
+                <Formateurs programmeId={p.id} attribues={attribues} disponibles={disponibles} />
+              </Carte>
+            )}
+            <Carte className={bloquantes.length ? "border-l-8 border-framboise-fonce" : "border-l-8 border-bleu"}>
                 <h2 className="text-lg font-extrabold text-bleu">Contrôle des règles ESME</h2>
-                {!p.generation.alertes.length && <p className="mt-2">Aucune anomalie détectée.</p>}
+                {!alertes.length && <p className="mt-2">Aucune anomalie détectée.</p>}
                 <ul className="mt-2 space-y-1.5" data-testid="alertes">
                   {[...bloquantes, ...attentions].map((a, i) => (
                     <li key={i} className="flex gap-2">
@@ -63,7 +90,6 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
                   ))}
                 </ul>
               </Carte>
-            )}
             {p.fiche.note_conception && (
               <Carte>
                 <h2 className="text-lg font-extrabold text-bleu">Note de conception</h2>

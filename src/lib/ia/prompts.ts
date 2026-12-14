@@ -89,3 +89,23 @@ export function messageDemande(d: DemandeGeneration): string {
     contraintes.length ? `\n\n<contraintes>\n${contraintes.join("\n")}\n</contraintes>` : ""
   }`;
 }
+
+export const REGLES_REECRITURE = `Tu es relecteur pédagogique senior chez ESME Executive Education. On te confie une fiche programme complète et une section à réécrire selon une consigne.
+
+- Ne modifie que la section demandée ; garde la cohérence avec le reste de la fiche (objectifs, durée, public).
+- Respecte les règles de rédaction du catalogue : vouvoiement, verbes d’action, phrases sobres et précises, apostrophes typographiques (’), pas de superlatifs creux.
+- N’ajoute jamais « Auto-positionnement individuel initial. » aux prérequis ni « Une pédagogie active et expérientielle combinant : » aux méthodes : ils sont ajoutés automatiquement.
+- N’écris jamais l’expression « argent public ». Aucune manipulation d’équipements (plateau technique) sauf en fabrication additive.
+- Si la consigne est impossible ou contraire aux règles, garde la section la plus proche possible de l’original et explique-le dans « explication ».`;
+
+/** Règles de réécriture et signature pédagogique : préfixe stable, mis en cache. */
+export async function blocsSystemeReecriture(): Promise<BlocSysteme[]> {
+  return [
+    { type: "text", text: REGLES_REECRITURE },
+    {
+      type: "text",
+      text: `<signature_pedagogique>\n${await signaturePedagogique()}\n</signature_pedagogique>`,
+      cache_control: { type: "ephemeral" },
+    },
+  ];
+}

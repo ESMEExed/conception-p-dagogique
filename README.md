@@ -10,7 +10,7 @@ Le plan complet (architecture, modèle de données, étapes) est dans [`docs/PLA
 |---|---|---|
 | 1 | Socle : authentification, rôles, modèle de données, charte | **terminée** |
 | 2 | Génération libre → fiche catalogue → PDF / Word | **construite, en attente de la génération réelle de validation** |
-| 3 | Éditeur formateur, réécriture IA en diff, versions, commentaires | à venir |
+| 3 | Éditeur formateur, réécriture IA en diff, versions, commentaires | **terminée** (réécriture IA : circuit vérifié, appel réel à tester avec la clé) |
 | 4 | Import Excel / CSV / Word / PDF avec correspondance des colonnes | à venir |
 | 5 | Idéation avec note de pertinence détaillée | à venir |
 | 6 | Veille sourcée et planification hebdomadaire | à venir |
@@ -42,6 +42,19 @@ Le plan complet (architecture, modèle de données, étapes) est dans [`docs/PLA
 - **Exports** : PDF A4 (Chromium, police Kumbh Sans embarquée, une page) et Word `.docx` (même structure et mêmes couleurs ; installer la police Kumbh Sans pour une typographie identique). Chaque export est journalisé.
 - **Traçabilité** : version 1 enregistrée, étape « generation_fiche » (idée, contraintes, modèle, alertes, jetons) et entrée de journal.
 - **Fiche de référence IA 300** transcrite du catalogue (p. 34) dans les données de démonstration : elle sert à comparer le rendu Forge à la fiche imprimée.
+
+### Étape 3 : ce qui fonctionne
+
+- **Éditeur section par section** (`/programmes/[id]/editer`) : chaque section (public, objectifs, prérequis, méthodes, programme, les +…) s'édite séparément dans un format texte simple (une ligne par objectif ; pour le programme, `## Titre de séquence`, une phrase d'introduction, puis `- Libellé : texte`). L'en-tête (titre, durée, modalité, catalogue, dispositifs) s'édite à part. Les règles ESME sont réappliquées à chaque enregistrement et le contrôle est recalculé à l'affichage.
+- **Réécriture par l'IA, affichée en différences** : reformuler, raccourcir, rendre plus opérationnel, mettre en conformité, ou consigne libre (`claude-sonnet-5-5`, effort moyen, règles et signature mises en cache, sortie structurée au format de la section). La proposition est enregistrée, affichée mot à mot (ajouts en bleu, retraits barrés) et n'est appliquée qu'après décision : **Accepter**, **Modifier avant d'accepter** ou **Refuser**. Elle survit au rechargement de la page.
+- **Versions** : chaque enregistrement crée une version numérotée (numérotation atomique en base, testée avec des enregistrements simultanés), avec auteur, date et motif. Page `/programmes/[id]/versions` : comparaison de n'importe quelle version avec l'actuelle, section par section, et **restauration** (qui crée une nouvelle version ; l'historique reste immuable).
+- **Édition concurrente** : si quelqu'un a modifié une section pendant que vous l'éditiez, l'enregistrement est refusé avec un message, au lieu d'écraser son travail.
+- **Commentaires** par section, avec réponses et résolution ; un lecteur ne commente pas, personne ne commente au nom d'un autre.
+- **Circuit de validation** sur la page du programme (admin et concepteurs) : statut Brouillon → En revue formateur → Validé pédagogie → Publié, et attribution des formateurs. Un formateur attribué édite tant que le programme est en brouillon ou en revue ; une fois validé, il passe en lecture seule mais peut encore commenter.
+
+Captures : [`etape3-editeur.png`](docs/captures/etape3-editeur.png), [`etape3-proposition-ia.png`](docs/captures/etape3-proposition-ia.png), [`etape3-versions.png`](docs/captures/etape3-versions.png).
+
+**Limite connue** : sans clé API, le bouton « Réécrire avec l’IA » est désactivé. Le circuit d'une proposition (affichage en différences, acceptation, retouche, refus, version créée) est testé avec une proposition insérée par le test ; l'appel réel au modèle sera vérifié en même temps que la génération de l'étape 2.
 
 Comparaison visuelle : [`docs/captures/etape2-fiche-ia300.png`](docs/captures/etape2-fiche-ia300.png) (rendu Forge) face à la page 34 du catalogue 2027.
 
@@ -89,13 +102,13 @@ Comptes de démonstration (local uniquement) : `admin@`, `concepteur@`, `formate
 npm test
 ```
 
-Tests unitaires (règles ESME, références, sections, prompt mis en cache, export Word) et tests d'intégration des rôles contre la base locale (47 tests).
+Tests unitaires (règles ESME, références, format texte des sections, différences, prompt mis en cache, export Word) et tests d'intégration contre la base locale : rôles, RLS, versions simultanées, droits du formateur selon le statut, commentaires, propositions IA (66 tests).
 
 ```bash
 npm run build && npm run test:e2e
 ```
 
-Parcours de bout en bout dans Chromium : vrai lien magique, navigation et refus d'accès par rôle, réglages, cartographie, rendu de la fiche IA 300, exports PDF et Word (9 tests). Si `ANTHROPIC_API_KEY` est définie, un dixième test génère réellement la fiche « IA générative pour chefs de projet industriels » (appel payant, quelques minutes) et enregistre sa capture et son PDF dans `docs/captures/`.
+Parcours de bout en bout dans Chromium : vrai lien magique, navigation et refus d'accès par rôle, réglages, cartographie, rendu de la fiche IA 300, exports PDF et Word, édition par section et versions, proposition IA acceptée ou refusée, circuit formateur et verrouillage à la validation (12 tests). Si `ANTHROPIC_API_KEY` est définie, un dixième test génère réellement la fiche « IA générative pour chefs de projet industriels » (appel payant, quelques minutes) et enregistre sa capture et son PDF dans `docs/captures/`.
 
 ## Mise en production (Vercel + Supabase cloud)
 
@@ -117,6 +130,9 @@ src/lib/fiche/         schéma de fiche, règles ESME (normalisation, contrôles
 src/lib/ia/            client Anthropic, prompt système mis en cache, génération de fiche
 src/lib/export/        export Word (.docx) ; l'export PDF est dans src/app/api/programmes/[id]/pdf
 src/components/fiche-catalogue.tsx   rendu d'une fiche au format du catalogue (écran, impression, PDF)
+src/lib/fiche/texte.ts format texte des sections (édition) et différences mot à mot
+src/lib/edition.ts     enregistrement des sections et de l'en-tête, versions, restauration
+src/lib/ia/reecrire-section.ts       réécriture d'une section par l'IA (proposition, jamais appliquée d'office)
 src/app/(app)/         pages de l'application connectée
 sources/               documents de référence (charte, catalogue, signature pédagogique, déroulés types)
 tests/  e2e/           Vitest (unitaires + RLS) et Playwright

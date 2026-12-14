@@ -18,6 +18,8 @@ export function FormulaireConnexion() {
       <label htmlFor="email" className="text-sm font-semibold">Adresse e-mail professionnelle</label>
       <input
         id="email" name="email" type="email" required autoComplete="email"
+        // React vide le formulaire après l'envoi : on garde l'adresse saisie en cas d'erreur.
+        key={etat.email} defaultValue={etat.email}
         className="rounded-xl border-2 border-gris bg-white px-4 py-3 text-nuit focus:border-bleu"
         placeholder="prenom.nom@esme.fr"
       />
