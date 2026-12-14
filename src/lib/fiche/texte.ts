@@ -53,7 +53,7 @@ export function versTexte(type: TypeSection, valeur: unknown): string {
 const lignes = (texte: string) => texte.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
 /** Sépare « Libellé : texte » ; un deux-points tardif (après 60 caractères) reste dans le texte. */
-function point(ligne: string): { label: string; texte: string } {
+export function point(ligne: string): { label: string; texte: string } {
   const contenu = ligne.replace(/^[-•·*]\s*/, "");
   const i = contenu.search(/\s:\s|\s:$/);
   if (i > 0 && i <= 60) return { label: contenu.slice(0, i).trim(), texte: contenu.slice(i).replace(/^\s*:\s*/, "").trim() };

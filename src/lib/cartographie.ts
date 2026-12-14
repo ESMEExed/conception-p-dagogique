@@ -10,6 +10,7 @@ export type ElementCarte = {
   titre: string;
   thematique: string | null;
   detail?: string; // durée, statut ou note
+  lien?: string;
 };
 export type BlocCarte = { libelle: string; codes: string[]; elements: ElementCarte[] };
 export type ColonneCarte = Famille & { blocs: BlocCarte[]; total: Record<ElementCarte["type"], number> };
@@ -17,11 +18,22 @@ export type ColonneCarte = Famille & { blocs: BlocCarte[]; total: Record<Element
 /**
  * Regroupe les éléments par famille puis par sous-thématique (plusieurs préfixes de réf.
  * peuvent partager une sous-thématique : ENR, PV, SGRID, STK → « Smart grids – ENR »).
- * Un programme déjà publié dont la réf. figure au catalogue n'est pas compté deux fois.
+ * Un programme dont la réf. figure au catalogue n'est pas compté deux fois : la puce du catalogue y renvoie.
+ * Le filtre par type s'applique après ce rapprochement.
  */
-export function construireCarte(familles: Famille[], thematiques: Thematique[], elements: ElementCarte[]) {
+export function construireCarte(
+  familles: Famille[],
+  thematiques: Thematique[],
+  elements: ElementCarte[],
+  filtre?: ElementCarte["type"],
+) {
   const refsCatalogue = new Set(elements.filter((e) => e.type === "catalogue").map((e) => e.ref));
-  const visibles = elements.filter((e) => !(e.type === "programme" && e.ref && refsCatalogue.has(e.ref)));
+  // Fiche du catalogue reprise dans Forge (import, réécriture) : la puce du catalogue mène au programme
+  const liens = new Map(elements.filter((e) => e.type === "programme" && e.ref && e.lien).map((e) => [e.ref, e.lien]));
+  const visibles = elements
+    .filter((e) => !(e.type === "programme" && e.ref && refsCatalogue.has(e.ref)))
+    .map((e) => (e.type === "catalogue" && !e.lien && liens.has(e.ref) ? { ...e, lien: liens.get(e.ref) } : e))
+    .filter((e) => !filtre || e.type === filtre);
   const sansThematique = visibles.filter((e) => !e.thematique || !thematiques.some((t) => t.code === e.thematique));
 
   const colonnes: ColonneCarte[] = [...familles].sort((a, b) => a.ordre - b.ordre).map((f) => {

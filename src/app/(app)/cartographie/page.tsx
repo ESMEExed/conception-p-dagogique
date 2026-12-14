@@ -27,15 +27,17 @@ export default async function PageCartographie({ searchParams }: PageProps<"/car
     })),
     ...(programmes.data ?? []).map((p) => ({
       cle: `p-${p.id}`, type: "programme" as const, ref: p.ref, titre: p.titre, thematique: p.thematique,
-      detail: LIBELLES_STATUTS[p.statut],
+      detail: LIBELLES_STATUTS[p.statut], lien: `/programmes/${p.id}`,
     })),
     ...(idees.data ?? []).map((i) => ({
       cle: `i-${i.id}`, type: "idee" as const, ref: null, titre: i.titre, thematique: i.thematique,
       detail: [i.catalogue === "niche" ? "Niche" : "Socle", i.score_total != null ? `${i.score_total}/100` : null].filter(Boolean).join(" · "),
     })),
-  ].filter((e) => filtre === "tout" || e.type === filtre);
+  ];
 
-  const { colonnes, sansThematique } = construireCarte(familles.data ?? [], thematiques.data ?? [], elements);
+  const types = ["catalogue", "programme", "idee"] as const;
+  const type = types.find((t) => t === filtre);
+  const { colonnes, sansThematique } = construireCarte(familles.data ?? [], thematiques.data ?? [], elements, type);
   const filtres = [
     { v: "tout", l: "Tout" }, { v: "catalogue", l: "Catalogue 2027" }, { v: "programme", l: "En conception" }, { v: "idee", l: "Idées" },
   ];
@@ -114,7 +116,7 @@ function Puce({ e }: { e: ElementCarte }) {
         <span>{e.ref ?? (e.type === "idee" ? "IDÉE" : "SANS RÉF.")}</span>
         <span className="font-semibold opacity-80">{e.detail}</span>
       </span>
-      {e.titre}
+      {e.lien ? <Link href={e.lien} className="hover:underline">{e.titre}</Link> : e.titre}
     </li>
   );
 }

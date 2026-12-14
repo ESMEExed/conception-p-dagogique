@@ -18,7 +18,7 @@ describe("cartographie par domaine", () => {
     el({ ref: "PV 100", thematique: "PV" }),
     el({ ref: "ENR 100", thematique: "ENR" }),
     el({ type: "programme", ref: "IA 430", thematique: "IA" }),
-    el({ type: "programme", ref: "IA 100", thematique: "IA" }), // publié et déjà au catalogue
+    el({ type: "programme", ref: "IA 100", thematique: "IA", lien: "/programmes/p-ia100" }), // importé, déjà au catalogue
     el({ ref: "IA 100", thematique: "IA" }),
     el({ type: "idee", thematique: "IA" }),
     el({ type: "idee", thematique: null }),
@@ -33,6 +33,19 @@ describe("cartographie par domaine", () => {
   });
   it("ne compte pas deux fois un programme déjà au catalogue", () => {
     expect(colonnes[1].total).toEqual({ catalogue: 1, programme: 1, idee: 1 });
+  });
+  it("fait pointer la fiche du catalogue vers le programme qui la reprend", () => {
+    const ia = colonnes[1].blocs.find((b) => b.libelle === "Intelligence artificielle")!;
+    expect(ia.elements.find((e) => e.ref === "IA 100")).toMatchObject({ type: "catalogue", lien: "/programmes/p-ia100" });
+  });
+  it("garde ce lien quand on n'affiche que le catalogue", () => {
+    const seul = construireCarte(familles, thematiques, [
+      el({ ref: "IA 100", thematique: "IA" }),
+      el({ type: "programme", ref: "IA 100", thematique: "IA", lien: "/programmes/p-ia100" }),
+      el({ type: "programme", ref: "IA 430", thematique: "IA" }),
+    ], "catalogue");
+    const elements = seul.colonnes.flatMap((c) => c.blocs.flatMap((b) => b.elements));
+    expect(elements).toEqual([expect.objectContaining({ type: "catalogue", lien: "/programmes/p-ia100" })]);
   });
   it("garde les sous-thématiques vides (zones à explorer)", () => {
     expect(colonnes[1].blocs.find((b) => b.libelle === "Cybersécurité")?.elements).toEqual([]);

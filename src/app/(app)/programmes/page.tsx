@@ -18,9 +18,14 @@ export default async function PageProgrammes() {
         titre="Programmes"
         sousTitre={profil.role === "formateur" ? "Les programmes qui vous sont attribués." : "Le portefeuille de fiches, du brouillon à la publication."}
         actions={estEquipe(profil.role) && (
-          <Link href="/programmes/nouveau" className="rounded-full bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit">
-            Nouveau programme
-          </Link>
+          <div className="flex gap-3">
+            <Link href="/import" className="rounded-full bg-rose px-5 py-2.5 font-bold text-nuit hover:bg-framboise">
+              Importer
+            </Link>
+            <Link href="/programmes/nouveau" className="rounded-full bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit">
+              Nouveau programme
+            </Link>
+          </div>
         )}
       />
       <Carte className="p-0">

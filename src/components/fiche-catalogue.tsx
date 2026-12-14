@@ -43,6 +43,7 @@ export function FicheCatalogue({ fiche, reference, sousThematique, couleurs, men
 
   return (
     <article
+      data-testid="fiche-catalogue"
       className="fiche-catalogue relative mx-auto flex flex-col bg-white text-[12.5px] leading-[1.35]"
       style={{ width: 794, minHeight: 1123, color: TEXTE, fontFamily: "'Kumbh Sans', sans-serif" }}
     >

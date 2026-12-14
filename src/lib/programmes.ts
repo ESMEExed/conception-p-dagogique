@@ -45,19 +45,21 @@ export type TraceGeneration = {
   usage: Record<string, number>;
 };
 
+export class RefDejaPrise extends Error {}
+
 /**
- * Enregistre une fiche générée : programme (réf. attribuée), sections, version 1 et
- * trace de l'étape de pipeline. Toutes les écritures passent par la RLS de l'utilisateur.
+ * Crée un programme (réf. imposée ou attribuée), ses sections et sa version 1.
+ * Toutes les écritures passent par la RLS de l'utilisateur.
+ * Une réf. imposée déjà prise lève `RefDejaPrise` ; sinon on retente avec la suivante.
  */
-export async function enregistrerNouvelleFiche(
+export async function creerProgramme(
   supabase: SupabaseClient,
   fiche: Fiche,
-  trace: TraceGeneration,
-  auteur: string,
+  options: { auteur: string; origine: "libre" | "import"; motif: string; ref?: string | null },
 ): Promise<string> {
   let programmeId: string | null = null;
   for (let essai = 0; essai < 3 && !programmeId; essai++) {
-    const ref = prochaineRef(fiche.thematique, await refsPrises(supabase, fiche.thematique));
+    const ref = options.ref ?? prochaineRef(fiche.thematique, await refsPrises(supabase, fiche.thematique));
     const { data, error } = await supabase
       .from("programmes")
       .insert({
@@ -69,13 +71,14 @@ export async function enregistrerNouvelleFiche(
         modalite: fiche.modalite,
         catalogue: fiche.catalogue,
         dispositifs: fiche.dispositifs,
-        origine: "libre",
+        origine: options.origine,
         version_courante: 1,
-        cree_par: auteur,
+        cree_par: options.auteur,
       })
       .select("id")
       .single();
     if (data) programmeId = data.id;
+    else if (error?.code === "23505" && options.ref) throw new RefDejaPrise(`La référence ${options.ref} est déjà utilisée.`);
     else if (error?.code !== "23505") throw new Error(`Enregistrement du programme impossible : ${error?.message}`);
   }
   if (!programmeId) throw new Error("Aucune référence libre n’a pu être attribuée.");
@@ -83,25 +86,31 @@ export async function enregistrerNouvelleFiche(
   const sections = versSections(fiche).map((s) => ({ ...s, programme_id: programmeId }));
   const ecritures = await Promise.all([
     supabase.from("programme_sections").insert(sections),
-    supabase.from("versions").insert({
-      programme_id: programmeId,
-      numero: 1,
-      snapshot: fiche,
-      auteur,
-      motif: "Génération initiale par IA",
-    }),
-    supabase.from("pipeline_etapes").insert({
-      programme_id: programmeId,
-      etape: "generation_fiche",
-      ordre: 1,
-      entree: { idee: trace.idee, contraintes: trace.contraintes },
-      sortie: { alertes: trace.alertes, usage: trace.usage },
-      modele: trace.modele,
-      statut: "fait",
-    }),
+    supabase.from("versions").insert({ programme_id: programmeId, numero: 1, snapshot: fiche, auteur: options.auteur, motif: options.motif }),
   ]);
   const echec = ecritures.find((e) => e.error);
   if (echec) throw new Error(`Enregistrement de la fiche incomplet : ${echec.error!.message}`);
+  return programmeId;
+}
+
+/** Enregistre une fiche générée par IA, avec la trace de l'étape de pipeline. */
+export async function enregistrerNouvelleFiche(
+  supabase: SupabaseClient,
+  fiche: Fiche,
+  trace: TraceGeneration,
+  auteur: string,
+): Promise<string> {
+  const programmeId = await creerProgramme(supabase, fiche, { auteur, origine: "libre", motif: "Génération initiale par IA" });
+  const { error } = await supabase.from("pipeline_etapes").insert({
+    programme_id: programmeId,
+    etape: "generation_fiche",
+    ordre: 1,
+    entree: { idee: trace.idee, contraintes: trace.contraintes },
+    sortie: { alertes: trace.alertes, usage: trace.usage },
+    modele: trace.modele,
+    statut: "fait",
+  });
+  if (error) throw new Error(`Enregistrement de la fiche incomplet : ${error.message}`);
   return programmeId;
 }
 

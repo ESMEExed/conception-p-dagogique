@@ -11,7 +11,7 @@ Le plan complet (architecture, modèle de données, étapes) est dans [`docs/PLA
 | 1 | Socle : authentification, rôles, modèle de données, charte | **terminée** |
 | 2 | Génération libre → fiche catalogue → PDF / Word | **construite, en attente de la génération réelle de validation** |
 | 3 | Éditeur formateur, réécriture IA en diff, versions, commentaires | **terminée** (réécriture IA : circuit vérifié, appel réel à tester avec la clé) |
-| 4 | Import Excel / CSV / Word / PDF avec correspondance des colonnes | à venir |
+| 4 | Import Excel / CSV / Word / PDF avec correspondance des colonnes | **terminée** |
 | 5 | Idéation avec note de pertinence détaillée | à venir |
 | 6 | Veille sourcée et planification hebdomadaire | à venir |
 | 7 | Serveur MCP (connexion avec Claude) | à venir |
@@ -55,6 +55,19 @@ Le plan complet (architecture, modèle de données, étapes) est dans [`docs/PLA
 Captures : [`etape3-editeur.png`](docs/captures/etape3-editeur.png), [`etape3-proposition-ia.png`](docs/captures/etape3-proposition-ia.png), [`etape3-versions.png`](docs/captures/etape3-versions.png).
 
 **Limite connue** : sans clé API, le bouton « Réécrire avec l’IA » est désactivé. Le circuit d'une proposition (affichage en différences, acceptation, retouche, refus, version créée) est testé avec une proposition insérée par le test ; l'appel réel au modèle sera vérifié en même temps que la génération de l'étape 2.
+
+### Étape 4 : ce qui fonctionne
+
+- **Import** (`/import`, admin et concepteurs ; bouton « Importer » sur la page Programmes) : Excel `.xlsx`, CSV, Word `.docx` ou PDF, 4 Mo au maximum. **Le fichier n'est pas conservé** : seules les lignes lues sont enregistrées, avec le compte rendu de chaque ligne.
+- **Excel et CSV** : tous les onglets sont lus ; la ligne d'en-têtes est détectée sous les titres de feuille (« Catalogue 2027 » : en-têtes en ligne 2) ; la feuille qui contient le plus de formations est proposée, les autres restent sélectionnables. Chaque colonne est associée à un champ de la fiche (réf., titre, durée en jours ou en heures, public, objectifs, programme…), avec une proposition automatique modifiable. Plusieurs colonnes peuvent alimenter la note de conception (« Pourquoi c'est pertinent », « Évolution »…), reprises sous la forme « Colonne : valeur ».
+- **Word et PDF** : les rubriques d'une fiche sont reconnues (Objectifs pédagogiques, Prérequis, Méthodes, Programme, Les +, Durée, Modalité, Réf., Public cible, Objectif général), quel que soit leur ordre dans le texte extrait ; les phrases coupées par la mise en page sont recollées, les titres de séquence en capitales remis en casse de phrase en gardant les sigles (IA, R·C·T·F·C·E, HTA/BT). Le catalogue 2027 en PDF donne **48 fiches, une par page de programme**. Les fiches individuelles au gabarit « Fiche Prog » (2 pages, titres de rubriques éclatés par l'extraction, « RÉF : CYB 100 » sur une ligne, séquences « Titre : » ou numérotées « 1 – … (1h) ») sont aussi reconnues : une page sans réf. complète la fiche précédente ; les rubriques sans équivalent catalogue (tarifs, adresse, infos utiles, indicateurs…) sont écartées. Vérifié sur 20 fiches réelles (CYB, DATAC, ENRJ, FA, HT, IA) ; une réf. hors format (« IA 100X2 ») est remplacée par la suivante libre, la thématique étant déduite de son préfixe.
+- **Aperçu avant import** : thématique déduite du préfixe de la réf., sinon de la colonne Thématique, de la sous-thématique ou d'une valeur par défaut ; durée (« ½ journée », « 2 jours consécutifs », « 14 h ») ; intertitres, lignes de total et lignes sans titre ignorés ; **doublons** signalés et non importables (réf. ou titre déjà dans Forge, titre en double dans le fichier) ; sections à compléter signalées. Rien n'est créé avant validation, et on choisit les lignes à importer.
+- **Création** : chaque ligne cochée devient un programme en brouillon (origine « import »), au format catalogue (règles ESME appliquées : prérequis, méthodes, durée), avec sa réf. d'origine si elle est libre, sinon la suivante de la thématique ; version 1, provenance dans la note de conception (« Importé depuis … , ligne 12 »), journal. Une ligne déjà importée n'est jamais recréée. Aucun contenu n'est inventé : ce qui manque reste vide, à compléter dans l'éditeur.
+- **Cartographie** : un programme importé depuis le catalogue n'est pas compté deux fois ; la puce du catalogue mène désormais au programme (avec ou sans filtre).
+
+Vérification visuelle : la fiche IA 310 importée depuis la page 35 du PDF ([`etape4-ia310-importee.png`](docs/captures/etape4-ia310-importee.png)) reprend titre, réf., durée, modalité, public, objectif général, objectifs, prérequis, méthodes, les trois séquences avec leurs libellés en gras et les deux « Les + » de la page imprimée. La fiche IA 300 relue depuis le PDF est identique, champ par champ, à la transcription de référence (test unitaire). Captures : [`etape4-correspondance.png`](docs/captures/etape4-correspondance.png), [`etape4-apercu-pdf.png`](docs/captures/etape4-apercu-pdf.png).
+
+**Limite connue** : la lecture Word et PDF vise des fiches au format ESME (rubriques du catalogue). Un document libre sans ces rubriques est refusé avec un message ; sa structuration par l'IA viendra avec le pipeline (étape 8), une fois la clé API en place.
 
 Comparaison visuelle : [`docs/captures/etape2-fiche-ia300.png`](docs/captures/etape2-fiche-ia300.png) (rendu Forge) face à la page 34 du catalogue 2027.
 
@@ -102,13 +115,13 @@ Comptes de démonstration (local uniquement) : `admin@`, `concepteur@`, `formate
 npm test
 ```
 
-Tests unitaires (règles ESME, références, format texte des sections, différences, prompt mis en cache, export Word) et tests d'intégration contre la base locale : rôles, RLS, versions simultanées, droits du formateur selon le statut, commentaires, propositions IA (66 tests).
+Tests unitaires (règles ESME, références, format texte des sections, différences, prompt mis en cache, export Word, lecture des vrais fichiers sources : classeur Excel 2027, catalogue PDF, fiches « Fiche Prog », aller-retour Word) et tests d'intégration contre la base locale : rôles, RLS, versions simultanées, droits du formateur selon le statut, commentaires, propositions IA, import de bout en bout avec doublons (96 tests).
 
 ```bash
 npm run build && npm run test:e2e
 ```
 
-Parcours de bout en bout dans Chromium : vrai lien magique, navigation et refus d'accès par rôle, réglages, cartographie, rendu de la fiche IA 300, exports PDF et Word, édition par section et versions, proposition IA acceptée ou refusée, circuit formateur et verrouillage à la validation (12 tests). Si `ANTHROPIC_API_KEY` est définie, un dixième test génère réellement la fiche « IA générative pour chefs de projet industriels » (appel payant, quelques minutes) et enregistre sa capture et son PDF dans `docs/captures/`.
+Parcours de bout en bout dans Chromium : vrai lien magique, navigation et refus d'accès par rôle, réglages, cartographie, rendu de la fiche IA 300, exports PDF et Word, édition par section et versions, proposition IA acceptée ou refusée, circuit formateur et verrouillage à la validation, import Excel (correspondance, valeurs par défaut), import du catalogue PDF (doublons, fiche fidèle, lien depuis la cartographie), import Word (16 tests). Si `ANTHROPIC_API_KEY` est définie, un test supplémentaire génère réellement la fiche « IA générative pour chefs de projet industriels » (appel payant, quelques minutes) et enregistre sa capture et son PDF dans `docs/captures/`.
 
 ## Mise en production (Vercel + Supabase cloud)
 
@@ -133,6 +146,7 @@ src/components/fiche-catalogue.tsx   rendu d'une fiche au format du catalogue (�
 src/lib/fiche/texte.ts format texte des sections (édition) et différences mot à mot
 src/lib/edition.ts     enregistrement des sections et de l'en-tête, versions, restauration
 src/lib/ia/reecrire-section.ts       réécriture d'une section par l'IA (proposition, jamais appliquée d'office)
+src/lib/import/        lecture des fichiers (Excel, CSV, Word, PDF), en-têtes et correspondances, conversion en fiche, import
 src/app/(app)/         pages de l'application connectée
 sources/               documents de référence (charte, catalogue, signature pédagogique, déroulés types)
 tests/  e2e/           Vitest (unitaires + RLS) et Playwright
