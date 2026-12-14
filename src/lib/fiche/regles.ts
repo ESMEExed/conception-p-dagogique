@@ -11,7 +11,7 @@ export const INTRO_OBJECTIFS = "À l’issue de la formation, le participant ser
 
 export type Alerte = { niveau: "bloquant" | "attention"; regle: string; message: string };
 
-const sansAccents = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+export const sansAccents = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** Thématiques hors périmètre (cahier des charges). Motifs testés sans accents. */
 export const THEMES_EXCLUS: { libelle: string; motif: RegExp }[] = [
@@ -24,7 +24,7 @@ export const THEMES_EXCLUS: { libelle: string; motif: RegExp }[] = [
 ];
 
 /** Indices d'un besoin de plateau technique (manipulation d'équipements). */
-const MOTIFS_PLATEAU =
+export const MOTIFS_PLATEAU =
   /\b(plateau technique|banc d'essai|travaux pratiques sur (machine|equipement)|manipulation d'equipements?|soudage|usinage|cablage|habilitation electrique|atelier de maintenance|salle blanche)\b/;
 
 /** Thématique dérogatoire : la fabrication additive peut s'appuyer sur un plateau. */

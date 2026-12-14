@@ -2,17 +2,30 @@ import Link from "next/link";
 import { exigerRole } from "@/lib/auth";
 import { supabaseServeur } from "@/lib/supabase/server";
 import { iaConfiguree } from "@/lib/ia/client";
+import { chargerIdee } from "@/lib/idees/idees";
 import { Carte, EnTete } from "@/components/ui";
 import { FormulaireGeneration } from "./formulaire";
 
 // La conception d'une fiche complète peut prendre plusieurs minutes.
 export const maxDuration = 300;
 
-export default async function PageNouveauProgramme() {
+export default async function PageNouveauProgramme({ searchParams }: PageProps<"/programmes/nouveau">) {
   await exigerRole("admin", "concepteur");
+  const { idee: ideeId } = await searchParams;
   const supabase = await supabaseServeur();
   const { data: thematiques } = await supabase.from("thematiques").select("code, libelle, famille").order("ordre");
   const iaDisponible = iaConfiguree();
+  // « Développer en programme » depuis une idée : l'idée et ses choix préremplissent la demande
+  const idee = typeof ideeId === "string" ? await chargerIdee(supabase, ideeId) : null;
+  const depart = idee && idee.statut !== "rejetee"
+    ? {
+        idee_id: idee.id,
+        idee: [idee.titre, idee.description, idee.arguments.length ? `Arguments : ${idee.arguments.map((a) => a.texte).join(" ; ")}` : ""].filter(Boolean).join("\n\n"),
+        thematique: idee.thematique ?? "",
+        catalogue: idee.catalogue,
+        public: idee.public_cible,
+      }
+    : undefined;
 
   return (
     <>
@@ -27,7 +40,7 @@ export default async function PageNouveauProgramme() {
         </Carte>
       )}
       <Carte>
-        <FormulaireGeneration thematiques={thematiques ?? []} iaDisponible={iaDisponible} />
+        <FormulaireGeneration thematiques={thematiques ?? []} iaDisponible={iaDisponible} depart={depart} />
       </Carte>
     </>
   );

@@ -109,3 +109,64 @@ export async function blocsSystemeReecriture(): Promise<BlocSysteme[]> {
     },
   ];
 }
+
+export const REGLES_IDEATION = `Tu es responsable de l’offre chez ESME Executive Education, la formation continue de l’ESME, grande école d’ingénieurs. Tu proposes des idées de formations nouvelles, puis tu les notes de façon argumentée.
+
+PÉRIMÈTRE (impératif)
+- Thématiques exclues (ne jamais proposer) : ${THEMES_EXCLUS.map((t) => t.libelle).join(", ")}.
+- Pas de formation qui suppose un plateau technique (manipulation d’équipements, machines, bancs d’essai), sauf en fabrication additive (FA). Si l’idée en suppose un, mets plateau_technique à vrai et cite ce risque (« via partenaire / site employeur »).
+- Chaque idée relève d’un des six enjeux de la signature pédagogique et d’un des trois secteurs privilégiés.
+- Catalogue : « socle » (besoin large et récurrent) ou « niche » (expertise pointue, public restreint).
+- Dispositifs : inter, intra, poei, reconversion_vae.
+- N’écris jamais l’expression « argent public ».
+- Évite les doublons avec le catalogue existant ; si une idée en est proche, dis en quoi elle s’en distingue.
+
+ARGUMENTS ET RISQUES
+- 3 à 5 arguments par idée, concrets et vérifiables. Quand un argument s’appuie sur une note de veille, cite son repère (N1, N2…) dans sources. N’invente ni chiffre ni source : si une donnée manque, dis-le.
+- 1 à 4 risques ou points de vigilance (intervenants rares, public étroit, obsolescence rapide, concurrence…).
+
+NOTATION
+- Note chaque critère de 0 à 10 (une décimale possible), avec une phrase de justification. La pondération est appliquée ensuite par l’outil : ne calcule pas de total.
+- Sois exigeant : 8 à 10 = excellent et démontré ; 5 à 7 = correct ; en dessous = faible. Une idée moyenne doit avoir des notes moyennes.
+
+Rédige en français soigné, avec des apostrophes typographiques (’).`;
+
+/** Règles d'idéation, critères, signature et catalogue : préfixe stable, mis en cache. */
+export async function blocsSystemeIdeation(ctx: ContexteCatalogue, criteres: { code: string; libelle: string }[]): Promise<BlocSysteme[]> {
+  const [, signatureBloc, catalogueBloc] = await blocsSystemeConception(ctx);
+  const liste = criteres.map((c) => `- ${c.code} : ${c.libelle}`).join("\n");
+  return [
+    { type: "text", text: REGLES_IDEATION },
+    { type: "text", text: `<criteres>\n${liste}\n</criteres>` },
+    signatureBloc,
+    { ...catalogueBloc, cache_control: { type: "ephemeral" } },
+  ];
+}
+
+export type DemandeIdeation = {
+  nombre: number;
+  notesTerrain: string;
+  notesVeille: { repere: string; titre: string; resume: string; sources: string[] }[];
+  enjeu?: string;
+  catalogue?: "socle" | "niche";
+  thematique?: string;
+};
+
+export function messageIdeation(d: DemandeIdeation): string {
+  const veille = d.notesVeille.length
+    ? `<notes_veille>\n${d.notesVeille
+        .map((n) => `<note repere="${n.repere}">\n${n.titre}\n${n.resume}${n.sources.length ? `\nSources : ${n.sources.join(" ; ")}` : ""}\n</note>`)
+        .join("\n")}\n</notes_veille>\n\n`
+    : "";
+  const terrain = d.notesTerrain.trim() ? `<notes_terrain>\n${d.notesTerrain.trim()}\n</notes_terrain>\n\n` : "";
+  const contraintes = [
+    d.enjeu && `Enjeu imposé : ${d.enjeu}`,
+    d.catalogue && `Catalogue : ${d.catalogue}`,
+    d.thematique && `Thématique : ${d.thematique}`,
+  ].filter(Boolean);
+  return `${veille}${terrain}Propose ${d.nombre} idée${d.nombre > 1 ? "s" : ""} de formation${
+    veille || terrain ? " à partir de ces notes" : ""
+  }, distinctes les unes des autres, puis note chacune sur tous les critères.${
+    contraintes.length ? `\n\n<contraintes>\n${contraintes.join("\n")}\n</contraintes>` : ""
+  }`;
+}

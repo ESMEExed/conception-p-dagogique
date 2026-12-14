@@ -6,28 +6,31 @@ const champ = "rounded-xl border-2 border-gris bg-white px-3 py-2";
 
 type Thematique = { code: string; libelle: string; famille: string };
 
-export function FormulaireGeneration({ thematiques, iaDisponible }: { thematiques: Thematique[]; iaDisponible: boolean }) {
+type Depart = { idee_id: string; idee: string; thematique: string; catalogue: string; public: string };
+
+export function FormulaireGeneration({ thematiques, iaDisponible, depart }: { thematiques: Thematique[]; iaDisponible: boolean; depart?: Depart }) {
   const [etat, action, enCours] = useActionState<Etat, FormData>(genererProgramme, {});
   return (
     <form action={action} className="space-y-5">
+      {depart && <input type="hidden" name="idee_id" value={depart.idee_id} />}
       <label className="flex flex-col gap-1 font-semibold">
         Idée de formation
         <textarea
           name="idee"
           required
           rows={4}
-          defaultValue={etat.idee}
+          defaultValue={etat.idee ?? depart?.idee}
           placeholder="Ex. : IA générative pour chefs de projet industriels"
           className={`${champ} font-normal`}
         />
         <span className="text-sm font-normal text-texte">Une phrase suffit ; précisez si besoin le contexte, le public ou un enjeu.</span>
       </label>
 
-      <details className="rounded-xl bg-creme px-4 py-3">
+      <details className="rounded-xl bg-creme px-4 py-3" open={Boolean(depart)}>
         <summary className="cursor-pointer font-semibold text-bleu">Contraintes facultatives</summary>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <label className="flex flex-col gap-1 text-sm font-semibold">Thématique
-            <select name="thematique" defaultValue="" className={champ}>
+            <select name="thematique" defaultValue={depart?.thematique ?? ""} className={champ}>
               <option value="">Laisser l’IA proposer</option>
               {thematiques.map((t) => <option key={t.code} value={t.code}>{t.code} : {t.libelle}</option>)}
             </select>
@@ -52,14 +55,14 @@ export function FormulaireGeneration({ thematiques, iaDisponible }: { thematique
             </select>
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">Catalogue
-            <select name="catalogue" defaultValue="" className={champ}>
+            <select name="catalogue" defaultValue={depart?.catalogue ?? ""} className={champ}>
               <option value="">Laisser l’IA proposer</option>
               <option value="socle">Socle</option>
               <option value="niche">Niche</option>
             </select>
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold md:col-span-2">Public visé
-            <input name="public" className={champ} placeholder="Ex. : chefs de projet et PMO de sites industriels" />
+            <input name="public" defaultValue={depart?.public} className={champ} placeholder="Ex. : chefs de projet et PMO de sites industriels" />
           </label>
         </div>
       </details>

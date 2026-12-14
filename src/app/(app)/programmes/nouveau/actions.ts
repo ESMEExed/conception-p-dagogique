@@ -50,6 +50,12 @@ export async function genererProgramme(_: Etat, form: FormData): Promise<Etat> {
       { idee, contraintes, modele: resultat.modele, alertes: resultat.alertes, usage: resultat.usage },
       profil.id,
     );
+    // Développée depuis une idée : lien programme ↔ idée et statut de l'idée
+    const ideeId = vide(form.get("idee_id"));
+    if (ideeId && z.uuid().safeParse(ideeId).success) {
+      await supabase.from("programmes").update({ idee_id: ideeId }).eq("id", id);
+      await supabase.from("idees").update({ statut: "developpee", motif_rejet: null }).eq("id", ideeId).neq("statut", "rejetee");
+    }
     await supabase.rpc("journaliser", {
       p_action: "generation_fiche",
       p_objet_type: "programme",

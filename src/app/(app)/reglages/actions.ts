@@ -14,10 +14,10 @@ export async function enregistrerPoids(_: Etat, form: FormData): Promise<Etat> {
   const erreur = validerPoids(poids);
   if (erreur) return { erreur };
   const supabase = await supabaseServeur();
-  for (const [code, valeur] of Object.entries(poids)) {
-    const { error } = await supabase.from("score_criteres").update({ poids: valeur }).eq("code", code);
-    if (error) return { erreur: error.message };
-  }
+  // Critères mis à jour et notes existantes ré-échelonnées en une transaction
+  const { error } = await supabase.rpc("appliquer_poids", { p_poids: poids });
+  if (error) return { erreur: error.message };
   revalidatePath("/reglages");
-  return { ok: "Pondération enregistrée. Elle s’applique aux prochaines notations." };
+  revalidatePath("/idees");
+  return { ok: "Pondération enregistrée. Les notes des idées existantes ont été recalculées sur les nouveaux poids." };
 }

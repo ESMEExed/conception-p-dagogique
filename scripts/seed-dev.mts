@@ -65,6 +65,28 @@ if (!count) {
   console.log("Objets de démonstration ajoutés (1 programme, 2 idées).");
 }
 
+// Idées de démonstration notées sur les six critères (étape 5). Les deux idées « démo » sans
+// détail des notes des premières versions sont remplacées.
+const { count: ideesNotees } = await admin.from("idees").select("*", { count: "exact", head: true }).eq("titre", "IA générative pour chefs de projet industriels (démo)");
+if (!ideesNotees) {
+  await admin.from("idees").delete().like("titre", "%(démo)");
+  const n = (a: number, d: number, u: number, df: number, f: number, fi: number) =>
+    [["alignement", a], ["demande", d], ["urgence", u], ["differenciation", df], ["faisabilite", f], ["financabilite", fi]]
+      .map(([critere, note]) => ({ critere, note, justification: "" }));
+  const demos = [
+    { idee: { titre: "IA générative pour chefs de projet industriels (démo)", description: "Intégrer les assistants d’IA générative dans le cadrage, le pilotage et le reporting des projets industriels.", catalogue: "socle", enjeu: "IA et transformation numérique", secteur: "Industrie", thematique: "IA", public_cible: "Chefs de projet, PMO et responsables de programmes industriels", dispositifs: ["inter", "intra"], duree_indicative: "2 jours", arguments: [{ texte: "Les chefs de projet industriels utilisent déjà des assistants IA sans cadre commun.", note_ids: [] }, { texte: "Le catalogue couvre l’IA pour managers (IA 300) mais pas le pilotage de projet outillé par l’IA.", note_ids: [] }, { texte: "Format court, finançable en inter comme en intra.", note_ids: [] }], risques: ["Outils qui évoluent vite : contenu à mettre à jour chaque semestre"] }, notes: n(18, 17, 7, 11, 14, 12) },
+    { idee: { titre: "Cyber-résilience des réseaux énergétiques (démo)", description: "Comprendre les menaces sur les réseaux électriques intelligents et piloter un plan de résilience.", catalogue: "niche", enjeu: "Cybersécurité et résilience", secteur: "Énergie et environnement", thematique: "CYB", public_cible: "Responsables sûreté, exploitants de réseaux", dispositifs: ["intra"], duree_indicative: "2 jours", arguments: [{ texte: "NIS2 étend les obligations aux opérateurs d’énergie.", note_ids: [] }, { texte: "Croisement rare entre cybersécurité et smart grids.", note_ids: [] }, { texte: "Intervenants experts disponibles dans le réseau ESME.", note_ids: [] }], risques: ["Public restreint", "Intervenants très demandés"] }, notes: n(17, 13, 14, 13, 11, 10) },
+    { idee: { titre: "Orchestrer des agents IA pour ingénieurs (démo)", description: "Concevoir, superviser et évaluer des agents IA qui automatisent des tâches d’ingénierie.", catalogue: "niche", enjeu: "IA et transformation numérique", secteur: "Numérique et technologies", thematique: "IA", public_cible: "Ingénieurs et responsables techniques", dispositifs: ["inter", "intra"], duree_indicative: "3 jours", arguments: [{ texte: "La signature vise à faire des ingénieurs des orchestrateurs d’agents IA.", note_ids: [] }, { texte: "Très peu d’offres de formation sur le sujet.", note_ids: [] }, { texte: "Prolonge IA 300 pour un public technique.", note_ids: [] }], risques: ["Sujet très mouvant"] }, notes: n(19, 15, 6, 14, 12, 10) },
+    { idee: { titre: "Maintenance de lignes de production robotisées (démo)", description: "Diagnostic et maintenance de premier niveau sur cellules robotisées, avec travaux pratiques sur machine.", catalogue: "socle", enjeu: "Performance industrielle", secteur: "Industrie", thematique: "PROJ", public_cible: "Techniciens de maintenance", dispositifs: ["poei", "inter"], duree_indicative: "4 jours", arguments: [{ texte: "Pénurie de techniciens de maintenance robotique.", note_ids: [] }, { texte: "Éligible POEI.", note_ids: [] }, { texte: "Demande régulière des industriels franciliens.", note_ids: [] }], risques: ["Suppose un plateau technique : via partenaire / site employeur"], alerte_plateau: true }, notes: n(12, 16, 8, 8, 4, 13) },
+    { idee: { titre: "Excel et Power BI pour managers (démo)", description: "Tableaux de bord bureautiques pour le suivi d’activité.", catalogue: "socle", enjeu: "Performance industrielle", secteur: "Industrie", thematique: "", public_cible: "Managers", dispositifs: ["inter"], duree_indicative: "2 jours", arguments: [], risques: [], statut: "rejetee", motif_rejet: "Thématique hors périmètre : bureautique." }, notes: n(4, 14, 2, 3, 12, 12) },
+  ];
+  for (const d of demos) {
+    const { error } = await admin.rpc("sauver_idee", { p_id: null, p_idee: d.idee, p_scores: d.notes, p_notes: [] });
+    if (error) throw new Error(`Idée de démonstration : ${error.message}`);
+  }
+  console.log(`Idées de démonstration notées ajoutées (${demos.length}).`);
+}
+
 // Fiche de référence : IA 300 transcrite du catalogue 2027 (p. 34). Elle sert à comparer
 // le rendu Forge (écran, PDF, Word) à la fiche imprimée ; ce n'est pas une génération IA.
 const { count: refRendu } = await admin.from("programmes").select("*", { count: "exact", head: true }).eq("ref", "IA 300");

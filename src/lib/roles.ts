@@ -17,7 +17,7 @@ export type EntreeNav = { href: string; libelle: string; roles: readonly Role[];
 export const NAVIGATION: EntreeNav[] = [
   { href: "/", libelle: "Tableau de bord", roles: ROLES },
   { href: "/veille", libelle: "Veille", roles: ["admin", "concepteur", "lecteur"], etape: 6 },
-  { href: "/idees", libelle: "Idées", roles: ["admin", "concepteur", "lecteur"], etape: 5 },
+  { href: "/idees", libelle: "Idées", roles: ["admin", "concepteur", "lecteur"] },
   { href: "/cartographie", libelle: "Cartographie", roles: ROLES },
   { href: "/programmes", libelle: "Programmes", roles: ROLES },
   { href: "/import", libelle: "Import", roles: ["admin", "concepteur"] },

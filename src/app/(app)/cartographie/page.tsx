@@ -17,7 +17,8 @@ export default async function PageCartographie({ searchParams }: PageProps<"/car
     supabase.from("thematiques").select("code, libelle, famille, ordre"),
     supabase.from("catalogue_existant").select("ref, titre, thematique, duree_jours"),
     supabase.from("programmes").select("id, ref, titre, thematique, statut"),
-    supabase.from("idees").select("id, titre, thematique, score_total, catalogue"), // vide pour un formateur (RLS)
+    // vide pour un formateur (RLS) ; les idées rejetées sortent de la carte
+    supabase.from("idees").select("id, titre, thematique, score_total, catalogue").neq("statut", "rejetee"),
   ]);
 
   const elements: ElementCarte[] = [
@@ -32,6 +33,7 @@ export default async function PageCartographie({ searchParams }: PageProps<"/car
     ...(idees.data ?? []).map((i) => ({
       cle: `i-${i.id}`, type: "idee" as const, ref: null, titre: i.titre, thematique: i.thematique,
       detail: [i.catalogue === "niche" ? "Niche" : "Socle", i.score_total != null ? `${i.score_total}/100` : null].filter(Boolean).join(" · "),
+      lien: `/idees/${i.id}`,
     })),
   ];
 

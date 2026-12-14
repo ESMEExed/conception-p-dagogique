@@ -12,7 +12,7 @@ Le plan complet (architecture, modèle de données, étapes) est dans [`docs/PLA
 | 2 | Génération libre → fiche catalogue → PDF / Word | **construite, en attente de la génération réelle de validation** |
 | 3 | Éditeur formateur, réécriture IA en diff, versions, commentaires | **terminée** (réécriture IA : circuit vérifié, appel réel à tester avec la clé) |
 | 4 | Import Excel / CSV / Word / PDF avec correspondance des colonnes | **terminée** |
-| 5 | Idéation avec note de pertinence détaillée | à venir |
+| 5 | Idéation avec note de pertinence détaillée | **terminée** (génération IA des idées : circuit vérifié, appel réel à tester avec la clé) |
 | 6 | Veille sourcée et planification hebdomadaire | à venir |
 | 7 | Serveur MCP (connexion avec Claude) | à venir |
 | 8 | Pipeline PROMPT4–19, déroulé détaillé, quiz | à venir |
@@ -71,6 +71,21 @@ Vérification visuelle : la fiche IA 310 importée depuis la page 35 du PDF ([`e
 
 Comparaison visuelle : [`docs/captures/etape2-fiche-ia300.png`](docs/captures/etape2-fiche-ia300.png) (rendu Forge) face à la page 34 du catalogue 2027.
 
+### Étape 5 : ce qui fonctionne
+
+- **Idées** (`/idees`, admin et concepteurs ; lecture seule pour les lecteurs, invisible pour les formateurs) : liste triée par note, filtres (statut, catalogue, enjeu), barre de note /100, motif de rejet et alerte plateau visibles dans la liste, ligne de moyennes par critère.
+- **Saisie libre** (`/idees/nouvelle`, fonctionne sans clé API) : intitulé, description, **catalogue socle ou niche (obligatoire)**, l'un des six enjeux de la signature, secteur, thématique, public, dispositifs (inter, intra, POEI, reconversion / VAE), durée indicative, 3 à 5 arguments **reliés aux notes de veille**, risques, et une note par critère sur son poids, avec justification ; le total se calcule à la saisie.
+- **Génération par Claude** (`/idees/generer`) : à partir de notes de terrain (compte rendu client, appel d'offres…) et/ou de notes de veille cochées, Claude propose 1 à 5 idées, les argumente en citant les notes (repères N1, N2… reliés aux notes en base), liste les risques et note chaque critère sur 10. Modèle de conception, sortie structurée, règles + critères + signature + catalogue mis en cache. L'outil convertit ensuite les notes sur les poids en vigueur et applique les règles ESME : le modèle ne calcule jamais le total.
+- **Règles déterministes** (testées) : une idée sur une thématique exclue (bureautique, RH, coaching / supervision d'équipes, santé avancée, restauration, négociateur technico-commercial) est **enregistrée rejetée, avec le motif affiché** (« Thématique hors périmètre : bureautique. ») et ne peut pas être retenue ni développée ; l'exclusion porte sur le sujet, pas sur le public. Une formation qui suppose un plateau technique lève l'**alerte plateau** (sauf fabrication additive). « Argent public » est refusé à la saisie et retiré des sorties du modèle.
+- **Note de pertinence** : total calculé en base (`sauver_idee`), chaque note bornée à son poids. Quand l'admin change la pondération (Réglages), les notes existantes sont **ré-échelonnées** (16/20 devient 12/15) et les totaux recalculés, en une transaction (`appliquer_poids`), avec trace au journal.
+- **Fiche idée** (`/idees/[id]`) : note détaillée critère par critère (barres, justifications), arguments avec renvois [N1] vers les notes de veille et leurs sources, risques, statut (proposée, retenue, rejetée avec motif obligatoire, développée).
+- **Développer en programme** : « Concevoir la fiche avec Claude » ouvre Nouveau programme prérempli (idée, arguments, thématique, catalogue, public) ; « Créer un brouillon de fiche » (sans IA) crée le programme relié à l'idée, à compléter dans l'éditeur. L'idée passe « développée » et renvoie à son programme.
+- **Export Excel** (bouton « Exporter en Excel », filtres repris) : une ligne par idée, une colonne par critère (note sur son poids), la note /100, statut, motif de rejet, alerte plateau, arguments, risques ; **dernière ligne « Moyenne »** avec la formule `AVERAGE` et sa valeur calculée (lisible aussi par les outils qui n'évaluent pas les formules). Fichier écrit sans dépendance supplémentaire (JSZip).
+- **Cartographie** : les idées (hors rejetées) apparaissent sous leur thématique, contour lilas, socle/niche et note /100, avec un lien vers leur fiche.
+- Démonstration locale : `npm run seed:dev` ajoute cinq idées notées (dont une rejetée pour bureautique et une avec alerte plateau).
+
+Captures : [`etape5-idees.png`](docs/captures/etape5-idees.png), [`etape5-idee-detail.png`](docs/captures/etape5-idee-detail.png), [`etape5-saisie.png`](docs/captures/etape5-saisie.png).
+
 **Reste à faire pour clore l'étape 2** : lancer la génération réelle de « IA générative pour chefs de projet industriels » une fois `ANTHROPIC_API_KEY` disponible (`npm run test:e2e` l'exécute automatiquement), puis comparer la fiche obtenue à une fiche du catalogue.
 
 Captures : [`docs/captures/`](docs/captures).
@@ -115,13 +130,13 @@ Comptes de démonstration (local uniquement) : `admin@`, `concepteur@`, `formate
 npm test
 ```
 
-Tests unitaires (règles ESME, références, format texte des sections, différences, prompt mis en cache, export Word, lecture des vrais fichiers sources : classeur Excel 2027, catalogue PDF, fiches « Fiche Prog », aller-retour Word) et tests d'intégration contre la base locale : rôles, RLS, versions simultanées, droits du formateur selon le statut, commentaires, propositions IA, import de bout en bout avec doublons (101 tests).
+Tests unitaires (règles ESME, références, format texte des sections, différences, prompt mis en cache, export Word, lecture des vrais fichiers sources : classeur Excel 2027, catalogue PDF, fiches « Fiche Prog », aller-retour Word) et tests d'intégration contre la base locale : rôles, RLS, versions simultanées, droits du formateur selon le statut, commentaires, propositions IA, import de bout en bout avec doublons, idées (calcul du score, règles d'exclusion, plateau, post-traitement de la sortie du modèle, export Excel relu, RLS, ré-échelonnement des notes) (134 tests).
 
 ```bash
 npm run build && npm run test:e2e
 ```
 
-Parcours de bout en bout dans Chromium : vrai lien magique, navigation et refus d'accès par rôle, réglages, cartographie, rendu de la fiche IA 300, exports PDF et Word, édition par section et versions, proposition IA acceptée ou refusée, circuit formateur et verrouillage à la validation, import Excel (correspondance, valeurs par défaut), import du catalogue PDF (doublons, fiche fidèle, lien depuis la cartographie), import Word (16 tests). Si `ANTHROPIC_API_KEY` est définie, un test supplémentaire génère réellement la fiche « IA générative pour chefs de projet industriels » (appel payant, quelques minutes) et enregistre sa capture et son PDF dans `docs/captures/`.
+Parcours de bout en bout dans Chromium : vrai lien magique, navigation et refus d'accès par rôle, réglages, cartographie, rendu de la fiche IA 300, exports PDF et Word, édition par section et versions, proposition IA acceptée ou refusée, circuit formateur et verrouillage à la validation, import Excel (correspondance, valeurs par défaut), import du catalogue PDF (doublons, fiche fidèle, lien depuis la cartographie), import Word, idées (saisie notée, rejet motivé, statut, brouillon de fiche depuis une idée, cartographie, export Excel avec moyennes, lecteur en lecture seule) (20 tests). Si `ANTHROPIC_API_KEY` est définie, un test supplémentaire génère réellement la fiche « IA générative pour chefs de projet industriels » (appel payant, quelques minutes) et enregistre sa capture et son PDF dans `docs/captures/`.
 
 ## Mise en production (Vercel + Supabase cloud)
 
@@ -139,8 +154,10 @@ src/proxy.ts           rafraîchissement de session et redirection des visiteurs
 src/lib/auth.ts        profil courant, contrôle de rôle des pages et actions serveur
 src/lib/roles.ts       rôles et navigation par rôle
 src/lib/scoring.ts     note de pertinence (pondération, score)
+src/lib/idees/         idéation : référentiels (enjeux, secteurs), règles d'exclusion et de plateau, enregistrement, post-traitement IA, export Excel
+src/lib/tableur.ts     écriture d'un classeur .xlsx (en-tête figé, ligne de moyennes avec formules)
 src/lib/fiche/         schéma de fiche, règles ESME (normalisation, contrôles, durées, références), fiche exemple IA 300
-src/lib/ia/            client Anthropic, prompt système mis en cache, génération de fiche
+src/lib/ia/            client Anthropic, prompts système mis en cache, génération de fiche et d'idées
 src/lib/export/        export Word (.docx) ; l'export PDF est dans src/app/api/programmes/[id]/pdf
 src/components/fiche-catalogue.tsx   rendu d'une fiche au format du catalogue (écran, impression, PDF)
 src/lib/fiche/texte.ts format texte des sections (édition) et différences mot à mot
