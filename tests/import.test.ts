@@ -221,7 +221,7 @@ describe("catalogue PDF réel", () => {
 });
 
 describe("fiches individuelles « Fiche Prog » (PDF, gabarit antérieur)", () => {
-  const TH = [...THEMATIQUES, { code: "HT", libelle: "Réseaux et infrastructures" }];
+  const TH = [...THEMATIQUES, { code: "HT", libelle: "Réseaux et infrastructures" }, { code: "STK", libelle: "Smart grids – ENR" }];
   const lire = async (nom: string) => {
     const l = await lireFichier(nom, source(`fiches-prog/${nom}`), [...new Set(TH.map((t) => t.libelle))]);
     expect(l.feuilles[0].lignes, nom).toHaveLength(1); // la page 2 complète la fiche, elle n'en crée pas une autre
@@ -268,6 +268,60 @@ describe("fiches individuelles « Fiche Prog » (PDF, gabarit antérieur)", () =
     expect(r.fiche.titre).toBe("Les règles de base en matière de cybersécurité");
     expect(r.fiche.programme[0].titre).toBe("Historique et définitions (1h)");
     expect(r.avertissements.join(" ")).toMatch(/CYB 100X1/);
+  });
+
+  it("PV 250 : titres de séquences en lettres espacées recomposés, « L E S + : » reconnu", async () => {
+    const { fiche: f } = await lire("Fiche_Prog_PV_250.pdf");
+    expect(f.programme.map((s) => s.titre)).toEqual([
+      "Rappels techniques et marché français",
+      "Valorisation financière de la production",
+      "Maîtrise des risques en phase de conception",
+      "Maîtrise des risques en phase d’exploitation",
+    ]);
+    expect(f.les_plus).toHaveLength(2);
+  });
+
+  it("PROJ 240 : préfixe « Executive Bootcamp : » gardé dans le titre, sous-titres devenus libellés", async () => {
+    const { fiche: f } = await lire("Fiche_Prog_PROJ_240.pdf");
+    expect(f.titre).toBe("Executive Bootcamp : savoir négocier un marché sous pression");
+    expect(f.programme.map((s) => s.titre)).toEqual([
+      "La crise sous l’angle du contrat", "Sauver un projet a la dérive", "Négocier un marché sous pression",
+    ]);
+    expect(f.programme[0].points[0]).toEqual({
+      label: "Les mécanismes contractuels classiques",
+      texte: "Présentation des outils et processus habituels pour la résolution des différends contractuels, limites desdits processus.",
+    });
+  });
+
+  it("PROJ 230 : programme imprimé avant sa rubrique, repris sous les infos utiles", async () => {
+    const { fiche: f } = await lire("Fiche_Prog_PROJ_230.pdf");
+    expect(f.programme.map((s) => s.titre)).toEqual([
+      "Les enjeux stratégiques du contract management",
+      "Les réflexes contractuels des managers performants",
+      "Mise en pratique et consolidation des acquis",
+    ]);
+    expect(f.programme[1].points.map((p) => p.label)).toContain("La traçabilité : clé de la preuve".replace(" : ", " – "));
+  });
+
+  it("STK 100 : titre sur deux lignes avec « : », sous-titres sans puces", async () => {
+    const { fiche: f } = await lire("Fiche_Prog_STK_100.pdf");
+    expect(f.titre).toBe("Le stockage d'énergie : un nouveau relais de croissance");
+    expect(f.programme[1].points.map((p) => p.label)).toEqual(["Point de livraison", "Architecture HTA", "Installation basse-tension"]);
+    expect(f.programme[1].points[2].texte).toBe(
+      "Tensions BT utilisées, alimentation des auxiliaires. Exercice : travail sur schémas unifilaire d’installations de stockage stand-alone.",
+    );
+  });
+
+  it("PROJ 220 et IA 420 : mention « (RUN 1) » rattachée au titre, « évaluation finale » mal orthographiée écartée", async () => {
+    const proj = (await lire("Fiche_Prog_PROJ_220.pdf")).fiche;
+    expect(proj.programme.map((s) => s.titre)).toEqual([
+      "Cadrage, prise en main et première simulation (RUN 1)",
+      "Consolidation, réadaptation et deuxième simulation (RUN 2)",
+    ]);
+    expect(proj.programme.every((s) => s.points.length === 5)).toBe(true);
+    const ia = (await lire("Fiche_Prog_IA_420.pdf")).fiche;
+    expect(ia.programme.map((s) => s.titre)).toHaveLength(3);
+    expect(ia.programme[2].points.map((p) => p.label)).toContain("Restitution collective");
   });
 });
 

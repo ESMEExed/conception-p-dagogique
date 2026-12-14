@@ -39,7 +39,7 @@ const RUBRIQUES: [RegExp, Rubrique][] = [
   [/^pre-?requis$/, "prerequis"],
   [/^methodes( et moyens)?( pedagogiques)?$/, "methodes"],
   [/^programme$/, "programme"],
-  [/^evalu?a?tion individuelle finale des acquis$/, "evaluation"],
+  [/^evalu?a?tion individuelle finale? des acquis$/, "evaluation"],
   [/^les \+$/, "les_plus"],
   [/^duree$/, "duree"],
   [/^modalites?$/, "modalite"],
@@ -58,7 +58,8 @@ const rubrique = (ligne: string): Rubrique | null => {
   const n = normaliser(ligne).replace(/\s*:$/, "");
   const trouve = (t: string) => RUBRIQUES.find(([m]) => m.test(t))?.[1] ?? null;
   const direct = trouve(n);
-  if (direct || !enMajuscules(ligne)) return direct;
+  const lettres = ligne.replace(/[^\p{L}]/gu, "");
+  if (direct || lettres.length < 3 || lettres !== lettres.toLocaleUpperCase("fr-FR")) return direct;
   const colle = n.replace(/\s+/g, "");
   return RUBRIQUES.find(([m]) => m.test(colle) || m.test(n.replace(/(\S)\s(?=\S(\s|$))/g, "$1")))?.[1]
     ?? COLLES.find(([m]) => m === colle)?.[1] ?? null;
@@ -73,10 +74,12 @@ const COLLES: [string, Rubrique][] = [
   ["methodesetmoyenspedagogiques", "methodes"],
   ["modalitesd'evaluation", "autre"],
   ["evaluationindividuellefinaledesacquis", "evaluation"],
+  ["evaluationindividuellefinaldesacquis", "evaluation"],
   ["indicateursde", "autre"],
   ["indicateursdeperformance", "autre"],
   ["ressourcespedagogiques", "autre"],
   ["infosutiles", "autre"],
+  ["les+", "les_plus"],
 ];
 
 /** Mots écrits en capitales par mise en forme, jamais des sigles. */
@@ -132,14 +135,85 @@ function casseDePhrase(titre: string, sigles: Set<string>): string {
     .join("");
 }
 
-/** Titre en lettres espacées (« C O N S T I T U T I O N … ») : illisible une fois extrait, on l'écarte. */
+/** Titre en lettres espacées (« C O N S T I T U T I O N … ») : les espaces entre mots sont perdus à l'extraction. */
 const lettresEspacees = (l: string) => {
   const mots = l.split(/\s+/);
-  return mots.length >= 8 && mots.filter((m) => m.length === 1).length / mots.length >= 0.8;
+  return mots.length >= 8 && mots.filter((m) => m.length === 1).length / mots.length >= 0.7;
 };
 
+const MOTS_OUTILS = "a à au aux avec ce ces comment dans de des du en entre et la le les leur leurs ou où par pour quel quels qui sa ses son sous sur un une vers".split(" ");
+const OUTILS = new Set(MOTS_OUTILS);
+const ELIDABLES = new Set(["le", "la", "de", "ne", "ce", "que", "sa", "se", "je", "me", "te"]);
+/** Débuts de mot possibles en français : consonne + voyelle, voyelle, ou groupe usuel (bl, ch, pr, st…). */
+const DEBUT_POSSIBLE = /^([bcdfghjklmnpqrstvwxz][aeiouyàâéèêëîïôöûüœ]|[aeiouyàâéèêîôûœ]|(bl|br|ch|cl|cr|dr|fl|fr|gl|gn|gr|kh|ph|pl|pr|ps|sc|sk|sl|sm|sn|sp|st|sw|th|tr|vr|wh))/;
+
+/**
+ * Recompose un titre en lettres espacées à partir du vocabulaire de la fiche elle-même :
+ * « R AP P E L S T E C H N I Q U E S E T M AR C H É » → « RAPPELS TECHNIQUES ET MARCHÉ ».
+ * Découpage au moindre coût : un mot connu coûte 1, un fragment inconnu beaucoup plus.
+ */
+function recomposer(ligne: string, vocabulaire: Set<string>): string {
+  const colle = ligne.replace(/\s+/g, "").toLocaleLowerCase("fr-FR");
+  const debuts = new Set([...vocabulaire].filter((w) => w.length >= 3).map((w) => w.slice(0, 2)));
+  // Élisions (« l’ », « d’ », « qu’ ») isolées d'abord : elles se collent au mot suivant
+  const morceaux = colle.split(/((?<!\p{L})(?:qu|[ldnsjc])[’']|(?<=\p{L})(?:qu|[ldnsjc])[’']|[^\p{L}’']+)/u).filter(Boolean);
+  const mots: string[] = [];
+  for (const m of morceaux) {
+    if (/[’']$/.test(m) && /\p{L}/u.test(m)) {
+      mots.push(m);
+      continue;
+    }
+    if (!/\p{L}/u.test(m)) {
+      if (/[’']/.test(m) && mots.length) mots[mots.length - 1] += m;
+      else mots.push(m.replace(/[?!:]/g, " $&").trim());
+      continue;
+    }
+    const cout = new Array<number>(m.length + 1).fill(Infinity);
+    const coupe = new Array<number>(m.length + 1).fill(0);
+    cout[0] = 0;
+    for (let i = 1; i <= m.length; i++) {
+      for (let j = Math.max(0, i - 25); j < i; j++) {
+        const w = m.slice(j, i);
+        // Mot connu : 1 (5 s'il est court et pas un mot outil, pour éviter « fin » + « ancière ») ;
+        // fragment inconnu : interdit sous 4 lettres (« r » + « appels »), sinon proportionnel à sa longueur
+        const connu = vocabulaire.has(w) ? (w.length <= 3 && !OUTILS.has(w) ? 5 : 1) : null;
+        // Un fragment inconnu doit pouvoir commencer un mot (« ngle », « rdela » : non)
+        const plausible = w.length >= 4 && (debuts.has(w.slice(0, 2)) || DEBUT_POSSIBLE.test(w));
+        // « sa » + « uver » : un mot outil suivi d'une voyelle s'élide en français, c'est un mauvais découpage
+        const hiatus = j > 0 && ELIDABLES.has(m.slice(coupe[j], j)) && /^[aeiouyéèêâîôûœh]/.test(w) ? 5 : 0;
+        const c = cout[j] + hiatus + (connu ?? (plausible ? w.length * 1.2 : 50));
+        if (c < cout[i]) [cout[i], coupe[i]] = [c, j];
+      }
+    }
+    const decoupe: string[] = [];
+    for (let i = m.length; i > 0; i = coupe[i]) decoupe.unshift(m.slice(coupe[i], i));
+    // « L’ » se colle au mot suivant
+    if (mots.length && /[’']$/.test(mots.at(-1)!)) mots[mots.length - 1] += decoupe.shift();
+    mots.push(...decoupe);
+  }
+  return mots.join(" ").replace(/\s+([,.;)])/g, "$1").replace(/\s+/g, " ").trim().toLocaleUpperCase("fr-FR");
+}
+
+/** Vocabulaire d'une fiche (mots du texte courant), pour recomposer les titres en lettres espacées. */
+function vocabulaireDe(lignes: string[]): Set<string> {
+  const v = new Set(MOTS_OUTILS);
+  for (const l of lignes) {
+    if (lettresEspacees(l) || /@|www\./.test(l)) continue;
+    for (const w of l.toLocaleLowerCase("fr-FR").split(/[^\p{L}]+/u)) {
+      if (w.length < 3) continue;
+      v.add(w);
+      v.add(w.endsWith("s") ? w.slice(0, -1) : `${w}s`);
+      if (/er$/.test(w)) v.add(w.slice(0, -1)); // maîtriser → maîtrise
+    }
+  }
+  // Mots collés dans le texte (« SmartGrids ») : on préfère leurs deux moitiés
+  for (const w of [...v]) {
+    for (let i = 4; i <= w.length - 4; i++) if (v.has(w.slice(0, i)) && v.has(w.slice(i))) v.delete(w);
+  }
+  return v;
+}
+
 function programme(lignes: string[], mode: Mode, sigles: Set<string>): string {
-  lignes = lignes.filter((l) => !lettresEspacees(l));
   const sequences: { titre: string; intro: string[]; points: string[] }[] = [];
   let dansPoint = false;
   lignes.forEach((l, i) => {
@@ -147,7 +221,7 @@ function programme(lignes: string[], mode: Mode, sigles: Set<string>): string {
     const titre =
       mode === "pdf"
         ? !estPuce(l) &&
-          ((enMajuscules(l) && !/[.,;)]$/.test(l)) || /^\p{Lu}.{2,80}\s?:$/u.test(l) || /^\d{1,2}\s*[–.)-]\s+\p{Lu}/u.test(l))
+          ((enMajuscules(l) && (!/[.,;)]$/.test(l) || /^[^(].*\S\s*\([\p{Lu}\d ]{1,12}\)$/u.test(l))) || /^\p{Lu}.{2,80}\s?:$/u.test(l) || /^\d{1,2}\s*[–.)-]\s+\p{Lu}/u.test(l))
         : !estPuce(l) && !/[.:;!?…]$/.test(l) && l.length < 100 && suivante !== undefined;
     if (titre) {
       // Titre de séquence en plusieurs lignes (PDF) : on recolle à la précédente s'il n'y a encore rien dessous
@@ -160,6 +234,11 @@ function programme(lignes: string[], mode: Mode, sigles: Set<string>): string {
       return;
     }
     const courante = sequences.at(-1) ?? sequences[sequences.push({ titre: "Programme", intro: [], points: [] }) - 1];
+    // Mention entre parenthèses sous le titre (« (RUN 1) ») : elle fait partie du titre
+    if (mode === "pdf" && !courante.intro.length && !courante.points.length && /^\([^)]{1,20}\)$/.test(l) && sequences.length) {
+      courante.titre += ` ${l}`;
+      return;
+    }
     // Titre coupé en fin de ligne (« … communiquer avec » / « l’IA ») : la suite complète le titre
     if (mode === "pdf" && !courante.intro.length && !courante.points.length && !estPuce(l) && /\b(avec|de|du|des|la|le|les|et|à|au|aux|pour|sur|en|d’|l’|d'|l')$/i.test(courante.titre)) {
       courante.titre += ` ${l}`;
@@ -174,11 +253,53 @@ function programme(lignes: string[], mode: Mode, sigles: Set<string>): string {
       courante.intro.push(l);
     }
   });
+  if (mode === "pdf") for (const s of sequences) if (!s.points.length) sousPoints(s);
   return sequences
     .map((s) =>
       [`## ${casseDePhrase(s.titre.replace(/\s+/g, " ").replace(/\s*:$/, "").replace(/^\d{1,2}\s*[–.)-]\s+/, "").trim(), sigles)}`, ...(s.intro.length ? [recoller(s.intro)] : []), ...s.points.map((p) => `- ${p.replace(/\s+/g, " ").trim()}`)].join("\n"),
     )
     .join("\n\n");
+}
+
+/**
+ * Séquence sans puces, rédigée en « sous-titre / description » (PDF) :
+ *   Puissance raccordée par domaine de tension
+ *   Rappel des cas d’usage… en HTA et en HTB.
+ * Un sous-titre commence un paragraphe et s'arrête quand la ligne suivante commence
+ * par une majuscule sans que la phrase soit finie ; il devient le libellé d'un point.
+ * Un paragraphe sans sous-titre complète le point précédent.
+ */
+function sousPoints(s: { intro: string[]; points: string[] }) {
+  const l = s.intro;
+  const intro: string[] = [];
+  const points: { label: string; texte: string[] }[] = [];
+  let i = 0;
+  while (i < l.length) {
+    // paragraphe : jusqu'à une ligne finie par . ! ? ou la fin
+    let j = i;
+    let label: string[] = [];
+    while (j < l.length - 1 && !finDePhrase(l[j]) && /^\p{Ll}/u.test(l[j + 1])) j++;
+    if (j < l.length - 1 && !finDePhrase(l[j]) && /^[\p{Lu}\d«]/u.test(l[j + 1]) && j - i < 3) {
+      label = l.slice(i, j + 1);
+      i = j + 1;
+    }
+    // Le texte s'arrête en fin de phrase, ou quand la ligne suivante ouvre un nouveau paragraphe (majuscule)
+    let k = i;
+    while (k < l.length - 1 && !finDePhrase(l[k]) && !/^[\p{Lu}\d«]/u.test(l[k + 1])) k++;
+    const texte = label.length && k >= l.length ? [] : l.slice(i, k + 1);
+    if (label.length && k >= l.length) i = l.length;
+    else i = k + 1;
+    if (label.length) points.push({ label: recoller(label).replace(/\s:\s/g, " – "), texte });
+    else if (points.length) {
+      const t = points.at(-1)!.texte;
+      if (t.length && !/[.!?…:;,]$/.test(t.at(-1)!)) t[t.length - 1] += ".";
+      t.push(...texte);
+    }
+    else intro.push(...texte);
+  }
+  if (!points.length) return;
+  s.intro = intro;
+  s.points = points.map((p) => (p.texte.length ? `${p.label} : ${recoller(p.texte)}` : p.label));
 }
 
 type Mode = "pdf" | "paragraphes";
@@ -200,6 +321,14 @@ export function analyserFiche(
     .map((l) => l.replace(/ /g, " ").trim())
     .filter(Boolean)
     .filter((l) => !/^\d{1,3}$/.test(l)); // numéros de page seuls
+  // Titres en lettres espacées : recomposés, sauf les en-têtes de module suivis de leur titre de séquence
+  const vocabulaire = vocabulaireDe(lignes);
+  for (let i = lignes.length - 1; i >= 0; i--) {
+    if (!lettresEspacees(lignes[i]) || rubrique(lignes[i])) continue;
+    const suivante = lignes[i + 1];
+    if (suivante && enMajuscules(suivante) && !lettresEspacees(suivante) && !rubrique(suivante)) lignes.splice(i, 1);
+    else lignes[i] = recomposer(lignes[i], vocabulaire);
+  }
 
   const cle = (l: string) => normaliser(l).replace(/\s*[-–—]\s*/g, " - ");
   const libelles = new Map(libellesThematiques.map((l) => [cle(l), l]));
@@ -222,6 +351,8 @@ export function analyserFiche(
       const courant = blocs.at(-1)!;
       let n = courant.lignes.length;
       while (n > 0 && !estPuce(courant.lignes[n - 1]) && !/[.!?:;]$/.test(courant.lignes[n - 1])) n--;
+      // Préfixe court terminé par « : » (« Executive Bootcamp : », « Le stockage d’énergie : »)
+      if (n > 0 && n < courant.lignes.length && /^\p{Lu}.{2,40}\s?:$/u.test(courant.lignes[n - 1]) && !rubrique(courant.lignes[n - 1])) n--;
       titreAvantRef.push(...courant.lignes.splice(n));
       blocs.push({ rubrique: "ref", lignes: [refEnLigne[1]] }, { rubrique: "libre", lignes: [] });
       continue;
@@ -233,6 +364,19 @@ export function analyserFiche(
   }
   const trouvees = new Set(blocs.map((b) => b.rubrique));
   if ([...trouvees].filter((r) => r !== "libre" && r !== "fin" && r !== "autre").length < minimumRubriques) return null;
+
+  // Programme imprimé avant sa rubrique (sous les infos utiles) : la rubrique PROGRAMME reste vide.
+  // On reprend alors, dans les blocs écartés, tout ce qui suit le premier titre en capitales.
+  const blocProgramme = blocs.find((b) => b.rubrique === "programme");
+  if (mode === "pdf" && blocProgramme && !blocProgramme.lignes.some((l) => /\p{L}{3}/u.test(l))) {
+    for (const b of blocs) {
+      if (b.rubrique !== "autre" && b.rubrique !== "fin") continue;
+      const i = b.lignes.findIndex((l) => enMajuscules(l) && l.length >= 15 && !estPuce(l) && !/@/.test(l));
+      if (i < 0) continue;
+      blocProgramme.lignes = b.lignes.splice(i);
+      break;
+    }
+  }
 
   const champs: ChampsFiche = {};
   const libres: string[] = [];
