@@ -15,9 +15,11 @@
     "seed:dev": "node --env-file=.env.local scripts/seed-dev.mts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@fontsource/kumbh-sans": "^5.3.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
+    "docx": "^9.16.2",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
