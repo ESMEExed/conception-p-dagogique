@@ -1,0 +1,8 @@
+<!-- Supabase → Authentication → Emails → Invite user. Objet : « Votre accès à ESME Forge » -->
+<div style="font-family: Arial, sans-serif; color: #172357; max-width: 520px">
+  <h2 style="color: #1b3f94">ESME Forge</h2>
+  <p>Bonjour,</p>
+  <p>Un accès à ESME Forge, l’atelier de conception pédagogique d’ESME Executive Education, vient de vous être ouvert.</p>
+  <p><a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=invite" style="display: inline-block; background: #1b3f94; color: #ffffff; padding: 12px 20px; border-radius: 999px; text-decoration: none; font-weight: bold">Activer mon accès</a></p>
+  <p style="font-size: 13px; color: #555">Ensuite, connectez-vous depuis la page de connexion d’ESME Forge : un lien vous est envoyé par e-mail à chaque connexion, sans mot de passe.</p>
+</div>

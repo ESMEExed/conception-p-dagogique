@@ -28,6 +28,11 @@ export default async function PageReglages() {
             <Link href="/reglages/pipeline" className="inline-block rounded-full bg-bleu px-5 py-2 font-bold text-white hover:bg-nuit">Modifier les consignes</Link>
           </Carte>
           <Carte>
+            <h2 className="mb-2 text-lg font-extrabold">Mise en ligne</h2>
+            <p className="mb-3 text-sm text-texte">Adresse, base, clé API, veille planifiée, export PDF : ce qui est prêt et ce qui manque.</p>
+            <Link href="/reglages/deploiement" className="inline-block rounded-full border-2 border-bleu px-5 py-2 font-bold text-bleu hover:bg-bleu hover:text-white">État du déploiement</Link>
+          </Carte>
+          <Carte>
             <h2 className="mb-2 text-lg font-extrabold">Modèles Claude</h2>
             <dl className="text-sm">
               <dt className="font-semibold">Conception</dt><dd className="mb-2 font-mono">{r.modeles?.conception}</dd>

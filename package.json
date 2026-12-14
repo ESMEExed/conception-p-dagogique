@@ -12,12 +12,14 @@
     "test:e2e": "playwright test --trace off",
     "db:start": "supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector,supavisor,postgres-meta",
     "db:reset": "supabase db reset",
-    "seed:dev": "node --env-file=.env.local scripts/seed-dev.mts"
+    "seed:dev": "node --env-file=.env.local scripts/seed-dev.mts",
+    "db:schema-complet": "node scripts/schema-complet.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
     "@fontsource/kumbh-sans": "^5.3.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@sparticuz/chromium": "^158.0.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "diff": "^9.0.0",

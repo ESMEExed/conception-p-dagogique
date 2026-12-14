@@ -1,9 +1,9 @@
 import type { NextRequest } from "next/server";
-import { chromium } from "playwright-core";
 import { profilCourant } from "@/lib/auth";
 import { supabaseServeur } from "@/lib/supabase/server";
 import { chargerFiche } from "@/lib/programmes";
 import { enTeteTelechargement } from "@/lib/export/nom-fichier";
+import { lancerNavigateurPdf } from "@/lib/export/navigateur-pdf";
 
 export const maxDuration = 60;
 
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/p
   const origine = request.nextUrl.origin;
   let navigateur;
   try {
-    navigateur = await chromium.launch({ executablePath: process.env.PDF_CHROMIUM_PATH || undefined });
+    navigateur = await lancerNavigateurPdf();
   } catch (e) {
     console.error("Export PDF : Chromium indisponible", e);
     return new Response("Export PDF indisponible sur ce serveur : utilisez « Aperçu impression » puis « Enregistrer au format PDF ».", { status: 503 });

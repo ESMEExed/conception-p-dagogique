@@ -168,4 +168,12 @@ describe("journal d'audit et accès anonyme", () => {
     const { data } = await anonyme().from("thematiques").select("*");
     expect(data ?? []).toHaveLength(0);
   });
+
+  it("personne ne peut s'inscrire seul avec la clé publique (comptes sur invitation uniquement)", async () => {
+    const { data, error } = await anonyme().auth.signUp({ email: "intrus@exemple.fr", password: "motdepasse-123456" });
+    expect(error?.code).toBe("signup_disabled");
+    expect(data.user).toBeNull();
+    const { data: liste } = await service.auth.admin.listUsers({ perPage: 1000 });
+    expect(liste.users.some((u) => u.email === "intrus@exemple.fr")).toBe(false);
+  });
 });

@@ -1,0 +1,1086 @@
+-- ESME Forge : schéma complet de la base (fichier généré, ne pas modifier à la main).
+-- À exécuter UNE fois sur un projet Supabase neuf : SQL Editor → New query → coller → Run.
+-- Source : supabase/migrations (9 migrations). Regénérer : npm run db:schema-complet
+begin;
+
+-- ===== 20261214000001_socle.sql =====
+-- ESME FORGE : socle (étape 1)
+-- Modèle de données complet, rôles, sécurité au niveau des lignes (RLS) et journal d'audit.
+-- Les tables des étapes suivantes sont créées dès maintenant pour figer le modèle ;
+-- leur logique applicative arrive avec chaque étape.
+
+-------------------------------------------------------------------------------
+-- Types
+-------------------------------------------------------------------------------
+create type public.role_utilisateur as enum ('admin', 'concepteur', 'formateur', 'lecteur');
+create type public.flux_veille as enum ('sectorielle', 'reglementaire', 'pedagogique', 'metiers');
+create type public.catalogue_type as enum ('socle', 'niche');
+create type public.dispositif as enum ('inter', 'intra', 'poei', 'reconversion_vae');
+create type public.statut_programme as enum ('brouillon', 'revue_formateur', 'valide_pedagogie', 'publie');
+create type public.origine_objet as enum ('veille', 'libre', 'import', 'mcp');
+
+-------------------------------------------------------------------------------
+-- Utilitaires
+-------------------------------------------------------------------------------
+create or replace function public.maj_updated_at() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.updated_at := now();
+  return new;
+end $$;
+
+-------------------------------------------------------------------------------
+-- Profils et rôles
+-------------------------------------------------------------------------------
+create table public.profils (
+  id          uuid primary key references auth.users (id) on delete cascade,
+  email       text not null,
+  nom         text not null default '',
+  role        public.role_utilisateur not null default 'lecteur',
+  actif       boolean not null default true,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create trigger profils_updated_at before update on public.profils
+  for each row execute function public.maj_updated_at();
+
+-- Crée le profil à la création du compte. Le rôle vient uniquement de app_metadata
+-- (modifiable seulement côté serveur avec la clé service), jamais de user_metadata.
+create or replace function public.creer_profil() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  r text := new.raw_app_meta_data ->> 'role';
+begin
+  insert into public.profils (id, email, nom, role)
+  values (
+    new.id,
+    coalesce(new.email, ''),
+    coalesce(new.raw_user_meta_data ->> 'nom', split_part(coalesce(new.email, ''), '@', 1)),
+    case when r in ('admin', 'concepteur', 'formateur', 'lecteur')
+         then r::public.role_utilisateur else 'lecteur' end
+  )
+  on conflict (id) do nothing;
+  return new;
+end $$;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.creer_profil();
+
+-- Auth écrit parfois app_metadata après l'insertion : on resynchronise le rôle
+create or replace function public.synchroniser_role() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  r text := new.raw_app_meta_data ->> 'role';
+begin
+  if r in ('admin', 'concepteur', 'formateur', 'lecteur')
+     and r is distinct from (old.raw_app_meta_data ->> 'role') then
+    update public.profils set role = r::public.role_utilisateur where id = new.id;
+  end if;
+  return new;
+end $$;
+create trigger on_auth_user_role_updated after update of raw_app_meta_data on auth.users
+  for each row execute function public.synchroniser_role();
+
+-- Fonctions d'autorisation (security definer : lisent profils sans déclencher la RLS en boucle)
+create or replace function public.role_courant() returns public.role_utilisateur
+language sql stable security definer set search_path = '' as $$
+  select p.role from public.profils p where p.id = auth.uid() and p.actif
+$$;
+
+create or replace function public.est_admin() returns boolean
+language sql stable set search_path = '' as $$
+  select coalesce(public.role_courant() = 'admin', false)
+$$;
+
+create or replace function public.est_equipe() returns boolean
+language sql stable set search_path = '' as $$
+  select coalesce(public.role_courant() in ('admin', 'concepteur'), false)
+$$;
+
+-- Équipe + lecteurs : accès en lecture à tout le portefeuille (veille, idées, programmes)
+create or replace function public.lit_portefeuille() returns boolean
+language sql stable set search_path = '' as $$
+  select coalesce(public.role_courant() in ('admin', 'concepteur', 'lecteur'), false)
+$$;
+
+-- Empêche un utilisateur non admin de changer son rôle ou son statut actif
+create or replace function public.proteger_role() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if (new.role is distinct from old.role or new.actif is distinct from old.actif
+      or new.email is distinct from old.email)
+     and auth.uid() is not null and not public.est_admin() then
+    raise exception 'Seul un administrateur peut modifier le rôle, l''email ou le statut d''un compte'
+      using errcode = '42501';
+  end if;
+  return new;
+end $$;
+create trigger profils_proteger_role before update on public.profils
+  for each row execute function public.proteger_role();
+
+-------------------------------------------------------------------------------
+-- Référentiels
+-------------------------------------------------------------------------------
+-- Familles du catalogue et leurs couleurs de fiche (relevées dans le catalogue 2027)
+create table public.familles (
+  code              text primary key,
+  libelle           text not null,
+  couleur_bandeau   text not null,
+  couleur_titre     text not null,
+  couleur_cartouche text not null,
+  couleur_ref       text not null,
+  couleur_plus      text not null,
+  ordre             int not null default 0
+);
+
+create table public.thematiques (
+  code       text primary key,          -- préfixe de référence : IA, PROJ, ENR…
+  libelle    text not null,             -- sous-thématique affichée en tête de fiche
+  famille    text not null references public.familles (code),
+  ordre      int not null default 0
+);
+
+-- Formations déjà au catalogue : évite les doublons et guide la numérotation des réf.
+create table public.catalogue_existant (
+  ref           text primary key,
+  titre         text not null,
+  thematique    text not null references public.thematiques (code),
+  modalite      text not null,
+  duree_jours   numeric(4,1) not null,
+  duree_heures  numeric(5,1) not null,
+  page          int
+);
+
+create table public.score_criteres (
+  code     text primary key,
+  libelle  text not null,
+  poids    int not null check (poids between 0 and 100),
+  ordre    int not null default 0
+);
+
+create table public.reglages (
+  cle         text primary key,
+  valeur      jsonb not null,
+  updated_at  timestamptz not null default now()
+);
+create trigger reglages_updated_at before update on public.reglages
+  for each row execute function public.maj_updated_at();
+
+-------------------------------------------------------------------------------
+-- Veille
+-------------------------------------------------------------------------------
+create table public.veille_notes (
+  id                uuid primary key default gen_random_uuid(),
+  flux              public.flux_veille not null,
+  titre             text not null,
+  resume            text not null default '',
+  date_publication  date,
+  date_veille       timestamptz not null default now(),
+  tags_enjeux       text[] not null default '{}',
+  tags_secteurs     text[] not null default '{}',
+  tags_metiers      text[] not null default '{}',
+  tags_dispositifs  public.dispositif[] not null default '{}',
+  statut            text not null default 'nouvelle',
+  cree_par          uuid references public.profils (id) on delete set null,
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now()
+);
+create trigger veille_notes_updated_at before update on public.veille_notes
+  for each row execute function public.maj_updated_at();
+
+create table public.veille_sources (
+  id                 uuid primary key default gen_random_uuid(),
+  note_id            uuid not null references public.veille_notes (id) on delete cascade,
+  url                text not null check (url ~* '^https?://'),
+  titre              text not null default '',
+  extrait_cite       text not null default '',
+  date_consultation  timestamptz not null default now()
+);
+create index on public.veille_sources (note_id);
+
+-------------------------------------------------------------------------------
+-- Idéation
+-------------------------------------------------------------------------------
+create table public.idees (
+  id                uuid primary key default gen_random_uuid(),
+  titre             text not null,
+  catalogue         public.catalogue_type not null,
+  enjeu             text not null,
+  secteur           text not null default '',
+  public_cible      text not null default '',
+  dispositifs       public.dispositif[] not null default '{}',
+  duree_indicative  text not null default '',
+  arguments         jsonb not null default '[]',   -- [{texte, note_ids[]}]
+  risques           text[] not null default '{}',
+  statut            text not null default 'proposee',
+  origine           public.origine_objet not null default 'libre',
+  score_total       numeric(5,1),
+  alerte_plateau    boolean not null default false,
+  cree_par          uuid references public.profils (id) on delete set null,
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now()
+);
+create trigger idees_updated_at before update on public.idees
+  for each row execute function public.maj_updated_at();
+
+create table public.idee_notes (
+  idee_id  uuid not null references public.idees (id) on delete cascade,
+  note_id  uuid not null references public.veille_notes (id) on delete cascade,
+  primary key (idee_id, note_id)
+);
+
+create table public.scores (
+  id             uuid primary key default gen_random_uuid(),
+  idee_id        uuid not null references public.idees (id) on delete cascade,
+  critere        text not null references public.score_criteres (code),
+  poids          int not null,
+  note           numeric(5,1) not null check (note >= 0),
+  justification  text not null default '',
+  unique (idee_id, critere),
+  check (note <= poids)
+);
+
+-------------------------------------------------------------------------------
+-- Programmes
+-------------------------------------------------------------------------------
+create table public.programmes (
+  id                uuid primary key default gen_random_uuid(),
+  idee_id           uuid references public.idees (id) on delete set null,
+  ref               text unique,
+  thematique        text references public.thematiques (code),
+  titre             text not null,
+  duree_jours       numeric(4,1),
+  duree_heures      numeric(5,1),
+  modalite          text not null default 'Présentiel',
+  catalogue         public.catalogue_type,
+  dispositifs       public.dispositif[] not null default '{}',
+  statut            public.statut_programme not null default 'brouillon',
+  version_courante  int not null default 0,
+  origine           public.origine_objet not null default 'libre',
+  cree_par          uuid references public.profils (id) on delete set null,
+  publie_par        uuid references public.profils (id) on delete set null,
+  publie_le         timestamptz,
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now()
+);
+create trigger programmes_updated_at before update on public.programmes
+  for each row execute function public.maj_updated_at();
+
+create table public.programme_formateurs (
+  programme_id  uuid not null references public.programmes (id) on delete cascade,
+  profil_id     uuid not null references public.profils (id) on delete cascade,
+  primary key (programme_id, profil_id)
+);
+create index on public.programme_formateurs (profil_id);
+
+create table public.programme_sections (
+  id            uuid primary key default gen_random_uuid(),
+  programme_id  uuid not null references public.programmes (id) on delete cascade,
+  type          text not null,
+  contenu       jsonb not null default '{}',
+  ordre         int not null default 0,
+  verrou_par    uuid references public.profils (id) on delete set null,
+  updated_at    timestamptz not null default now(),
+  unique (programme_id, type)
+);
+create trigger programme_sections_updated_at before update on public.programme_sections
+  for each row execute function public.maj_updated_at();
+
+create table public.versions (
+  id            uuid primary key default gen_random_uuid(),
+  programme_id  uuid not null references public.programmes (id) on delete cascade,
+  numero        int not null,
+  snapshot      jsonb not null,
+  auteur        uuid references public.profils (id) on delete set null,
+  motif         text not null default '',
+  created_at    timestamptz not null default now(),
+  unique (programme_id, numero)
+);
+
+create table public.commentaires (
+  id            uuid primary key default gen_random_uuid(),
+  programme_id  uuid not null references public.programmes (id) on delete cascade,
+  section_id    uuid references public.programme_sections (id) on delete cascade,
+  parent_id     uuid references public.commentaires (id) on delete cascade,
+  ancre_texte   text not null default '',
+  contenu       text not null,
+  type          text not null default 'commentaire' check (type in ('commentaire', 'suggestion')),
+  suggestion    jsonb,
+  resolu        boolean not null default false,
+  auteur        uuid references public.profils (id) on delete set null default auth.uid(),
+  created_at    timestamptz not null default now()
+);
+create index on public.commentaires (programme_id);
+
+create table public.ia_propositions (
+  id          uuid primary key default gen_random_uuid(),
+  section_id  uuid not null references public.programme_sections (id) on delete cascade,
+  action      text not null,
+  consigne    text not null default '',
+  avant       jsonb not null,
+  apres       jsonb not null,
+  statut      text not null default 'propose' check (statut in ('propose', 'accepte', 'modifie', 'refuse')),
+  auteur      uuid references public.profils (id) on delete set null default auth.uid(),
+  created_at  timestamptz not null default now()
+);
+
+create table public.pipeline_etapes (
+  id            uuid primary key default gen_random_uuid(),
+  programme_id  uuid not null references public.programmes (id) on delete cascade,
+  etape         text not null,
+  ordre         int not null default 0,
+  entree        jsonb not null default '{}',
+  sortie        jsonb,
+  modele        text,
+  statut        text not null default 'a_faire',
+  updated_at    timestamptz not null default now(),
+  unique (programme_id, etape)
+);
+
+-------------------------------------------------------------------------------
+-- Imports
+-------------------------------------------------------------------------------
+create table public.imports (
+  id          uuid primary key default gen_random_uuid(),
+  fichier     text not null,
+  type        text not null check (type in ('xlsx', 'csv', 'docx', 'pdf')),
+  cible       text not null check (cible in ('veille', 'idees', 'programmes', 'deroules')),
+  mapping     jsonb not null default '{}',
+  nb_lignes   int not null default 0,
+  statut      text not null default 'brouillon',
+  cree_par    uuid references public.profils (id) on delete set null default auth.uid(),
+  created_at  timestamptz not null default now()
+);
+
+create table public.import_lignes (
+  id               uuid primary key default gen_random_uuid(),
+  import_id        uuid not null references public.imports (id) on delete cascade,
+  numero           int not null,
+  donnees          jsonb not null,
+  objet_cree_type  text,
+  objet_cree_id    uuid,
+  statut           text not null default 'en_attente'
+);
+
+-------------------------------------------------------------------------------
+-- Jetons API (serveur MCP) et journal
+-------------------------------------------------------------------------------
+create table public.api_tokens (
+  id             uuid primary key default gen_random_uuid(),
+  profil_id      uuid not null references public.profils (id) on delete cascade default auth.uid(),
+  hash           text not null unique,          -- sha-256 du jeton, jamais le jeton en clair
+  libelle        text not null default '',
+  dernier_usage  timestamptz,
+  revoque        boolean not null default false,
+  created_at     timestamptz not null default now()
+);
+
+create table public.audit_log (
+  id          bigint generated always as identity primary key,
+  profil_id   uuid,
+  action      text not null,
+  objet_type  text not null,
+  objet_id    text,
+  details     jsonb not null default '{}',
+  created_at  timestamptz not null default now()
+);
+create index on public.audit_log (created_at desc);
+create index on public.audit_log (objet_type, objet_id);
+
+-- Trigger générique : qui, quand, quoi (champs modifiés)
+create or replace function public.journaliser_trigger() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  ancien jsonb := case when tg_op in ('UPDATE', 'DELETE') then to_jsonb(old) end;
+  nouveau jsonb := case when tg_op in ('INSERT', 'UPDATE') then to_jsonb(new) end;
+  ligne jsonb := coalesce(nouveau, ancien);
+  champs text[];
+begin
+  if tg_op = 'UPDATE' then
+    select array_agg(k) into champs
+    from jsonb_object_keys(nouveau) k
+    where k not in ('updated_at') and nouveau -> k is distinct from ancien -> k;
+    if champs is null then return new; end if;
+  end if;
+  insert into public.audit_log (profil_id, action, objet_type, objet_id, details)
+  values (
+    auth.uid(),
+    lower(tg_op),
+    tg_table_name,
+    coalesce(ligne ->> 'id', ligne ->> 'cle', ligne ->> 'code', ligne ->> 'programme_id'),
+    case when tg_op = 'UPDATE' then jsonb_build_object('champs', champs) else '{}'::jsonb end
+  );
+  return coalesce(new, old);
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array[
+    'profils', 'reglages', 'score_criteres', 'veille_notes', 'idees', 'programmes',
+    'programme_sections', 'programme_formateurs', 'versions', 'commentaires', 'imports', 'api_tokens'
+  ] loop
+    execute format(
+      'create trigger %I after insert or update or delete on public.%I
+         for each row execute function public.journaliser_trigger()', t || '_audit', t);
+  end loop;
+end $$;
+
+-- Journalisation d'une action applicative (export, génération IA, connexion MCP…)
+create or replace function public.journaliser(p_action text, p_objet_type text, p_objet_id text, p_details jsonb default '{}')
+returns void language sql security definer set search_path = '' as $$
+  insert into public.audit_log (profil_id, action, objet_type, objet_id, details)
+  select auth.uid(), p_action, p_objet_type, p_objet_id, coalesce(p_details, '{}'::jsonb)
+  where public.role_courant() is not null
+$$;
+
+-------------------------------------------------------------------------------
+-- Accès aux programmes
+-------------------------------------------------------------------------------
+create or replace function public.est_formateur_de(p_programme uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.programme_formateurs pf
+    where pf.programme_id = p_programme and pf.profil_id = auth.uid()
+  ) and coalesce(public.role_courant() = 'formateur', false)
+$$;
+
+create or replace function public.peut_lire_programme(p_programme uuid) returns boolean
+language sql stable set search_path = '' as $$
+  select public.lit_portefeuille() or public.est_formateur_de(p_programme)
+$$;
+
+-- Le formateur édite les programmes attribués tant qu'ils ne sont ni validés ni publiés
+create or replace function public.peut_editer_programme(p_programme uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.est_equipe() or (
+    public.est_formateur_de(p_programme)
+    and exists (select 1 from public.programmes p
+                where p.id = p_programme and p.statut in ('brouillon', 'revue_formateur'))
+  )
+$$;
+
+-- Workflow : seul l'équipe (admin / concepteur) change le statut ; la publication est tracée
+create or replace function public.controler_workflow() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if new.statut is distinct from old.statut then
+    if auth.uid() is not null and not public.est_equipe() then
+      raise exception 'Seuls un administrateur ou un concepteur changent le statut d''un programme'
+        using errcode = '42501';
+    end if;
+    if new.statut = 'publie' then
+      new.publie_par := auth.uid();
+      new.publie_le := now();
+    end if;
+  end if;
+  if auth.uid() is not null and not public.est_equipe() then
+    -- un formateur ne touche ni à la référence, ni au statut, ni à la traçabilité
+    if new.ref is distinct from old.ref or new.cree_par is distinct from old.cree_par
+       or new.publie_par is distinct from old.publie_par then
+      raise exception 'Champ réservé à l''équipe pédagogique' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end $$;
+create trigger programmes_workflow before update on public.programmes
+  for each row execute function public.controler_workflow();
+
+-------------------------------------------------------------------------------
+-- RLS
+-------------------------------------------------------------------------------
+alter table public.profils              enable row level security;
+alter table public.familles             enable row level security;
+alter table public.thematiques          enable row level security;
+alter table public.catalogue_existant   enable row level security;
+alter table public.score_criteres       enable row level security;
+alter table public.reglages             enable row level security;
+alter table public.veille_notes         enable row level security;
+alter table public.veille_sources       enable row level security;
+alter table public.idees                enable row level security;
+alter table public.idee_notes           enable row level security;
+alter table public.scores               enable row level security;
+alter table public.programmes           enable row level security;
+alter table public.programme_formateurs enable row level security;
+alter table public.programme_sections   enable row level security;
+alter table public.versions             enable row level security;
+alter table public.commentaires         enable row level security;
+alter table public.ia_propositions      enable row level security;
+alter table public.pipeline_etapes      enable row level security;
+alter table public.imports              enable row level security;
+alter table public.import_lignes        enable row level security;
+alter table public.api_tokens           enable row level security;
+alter table public.audit_log            enable row level security;
+
+-- Profils : chacun voit le sien ; l'équipe voit tout le monde ; seul l'admin modifie les autres
+create policy profils_select on public.profils for select to authenticated
+  using (id = auth.uid() or public.est_equipe());
+create policy profils_update on public.profils for update to authenticated
+  using (id = auth.uid() or public.est_admin())
+  with check (id = auth.uid() or public.est_admin());
+
+-- Référentiels : lecture pour tout compte actif, écriture admin
+do $$
+declare t text;
+begin
+  foreach t in array array['familles', 'thematiques', 'catalogue_existant', 'score_criteres', 'reglages'] loop
+    execute format('create policy %I on public.%I for select to authenticated using (public.role_courant() is not null)', t || '_select', t);
+    execute format('create policy %I on public.%I for all to authenticated using (public.est_admin()) with check (public.est_admin())', t || '_admin', t);
+  end loop;
+end $$;
+
+-- Veille et idées : lecture équipe + lecteurs, écriture équipe
+do $$
+declare t text;
+begin
+  foreach t in array array['veille_notes', 'veille_sources', 'idees', 'idee_notes', 'scores'] loop
+    execute format('create policy %I on public.%I for select to authenticated using (public.lit_portefeuille())', t || '_select', t);
+    execute format('create policy %I on public.%I for all to authenticated using (public.est_equipe()) with check (public.est_equipe())', t || '_ecriture', t);
+  end loop;
+end $$;
+
+-- Programmes
+create policy programmes_select on public.programmes for select to authenticated
+  using (public.peut_lire_programme(id));
+create policy programmes_insert on public.programmes for insert to authenticated
+  with check (public.est_equipe());
+create policy programmes_update on public.programmes for update to authenticated
+  using (public.peut_editer_programme(id)) with check (public.peut_lire_programme(id));
+create policy programmes_delete on public.programmes for delete to authenticated
+  using (public.est_equipe() and statut <> 'publie');
+
+create policy pf_select on public.programme_formateurs for select to authenticated
+  using (public.lit_portefeuille() or profil_id = auth.uid());
+create policy pf_ecriture on public.programme_formateurs for all to authenticated
+  using (public.est_equipe()) with check (public.est_equipe());
+
+-- Contenus rattachés à un programme
+do $$
+declare t text;
+begin
+  foreach t in array array['programme_sections', 'pipeline_etapes'] loop
+    execute format('create policy %I on public.%I for select to authenticated using (public.peut_lire_programme(programme_id))', t || '_select', t);
+    execute format('create policy %I on public.%I for all to authenticated using (public.peut_editer_programme(programme_id)) with check (public.peut_editer_programme(programme_id))', t || '_ecriture', t);
+  end loop;
+end $$;
+
+create policy versions_select on public.versions for select to authenticated
+  using (public.peut_lire_programme(programme_id));
+create policy versions_insert on public.versions for insert to authenticated
+  with check (public.peut_editer_programme(programme_id));
+-- pas d'update ni de delete : l'historique est immuable
+
+create policy commentaires_select on public.commentaires for select to authenticated
+  using (public.peut_lire_programme(programme_id));
+create policy commentaires_insert on public.commentaires for insert to authenticated
+  with check (auteur = auth.uid() and public.role_courant() <> 'lecteur'
+              and public.peut_lire_programme(programme_id));
+create policy commentaires_update on public.commentaires for update to authenticated
+  using (auteur = auth.uid() or public.est_equipe() or public.peut_editer_programme(programme_id))
+  with check (public.peut_lire_programme(programme_id));
+create policy commentaires_delete on public.commentaires for delete to authenticated
+  using (auteur = auth.uid() or public.est_equipe());
+
+create policy ia_prop_select on public.ia_propositions for select to authenticated
+  using (exists (select 1 from public.programme_sections s
+                 where s.id = section_id and public.peut_lire_programme(s.programme_id)));
+create policy ia_prop_ecriture on public.ia_propositions for all to authenticated
+  using (exists (select 1 from public.programme_sections s
+                 where s.id = section_id and public.peut_editer_programme(s.programme_id)))
+  with check (exists (select 1 from public.programme_sections s
+                      where s.id = section_id and public.peut_editer_programme(s.programme_id)));
+
+-- Imports : équipe
+create policy imports_equipe on public.imports for all to authenticated
+  using (public.est_equipe()) with check (public.est_equipe());
+create policy import_lignes_equipe on public.import_lignes for all to authenticated
+  using (public.est_equipe()) with check (public.est_equipe());
+
+-- Jetons : chacun gère les siens
+create policy tokens_select on public.api_tokens for select to authenticated
+  using (profil_id = auth.uid());
+create policy tokens_insert on public.api_tokens for insert to authenticated
+  with check (profil_id = auth.uid() and public.role_courant() is not null);
+create policy tokens_update on public.api_tokens for update to authenticated
+  using (profil_id = auth.uid()) with check (profil_id = auth.uid());
+
+-- Journal : lecture admin uniquement ; écriture par triggers / journaliser()
+create policy audit_select on public.audit_log for select to authenticated
+  using (public.est_admin());
+
+-- Aucun accès anonyme : le rôle anon n'a aucune policy, donc aucune ligne.
+revoke all on all tables in schema public from anon;
+
+-- ===== 20261214000002_referentiels.sql =====
+-- Référentiels issus du catalogue ESME Executive Education 2027 et des règles de la cellule.
+
+insert into public.familles (code, libelle, couleur_bandeau, couleur_titre, couleur_cartouche, couleur_ref, couleur_plus, ordre) values
+  ('ENERGIES',   'Énergies & services',            '#3D276E', '#FFFFFF', '#F4ABBF', '#EB63A0', '#EB63A0', 1),
+  ('INDUSTRIE',  'Industrie',                      '#174290', '#FFFFFF', '#F4ABBF', '#EB63A0', '#EB63A0', 2),
+  ('NUMERIQUE',  'Numérique',                      '#6A2B62', '#FFFFFF', '#F4ABBF', '#EB63A0', '#EB63A0', 3),
+  ('MANAGEMENT', 'Management de la transformation', '#F4ABBF', '#174290', '#FFFFFF', '#174290', '#174290', 4);
+
+insert into public.thematiques (code, libelle, famille, ordre) values
+  ('ENR',   'Smart grids – ENR',                  'ENERGIES', 1),
+  ('PV',    'Smart grids – ENR',                  'ENERGIES', 2),
+  ('SGRID', 'Smart grids – ENR',                  'ENERGIES', 3),
+  ('STK',   'Smart grids – ENR',                  'ENERGIES', 4),
+  ('HT',    'Réseaux et infrastructures',         'ENERGIES', 5),
+  ('ENRJ',  'Efficacité énergétique',             'ENERGIES', 6),
+  ('DATAC', 'Datacenter',                         'ENERGIES', 7),
+  ('FA',    'Fabrication additive',               'INDUSTRIE', 10),
+  ('DL',    'Fabrication additive',               'INDUSTRIE', 11),
+  ('IA',    'Intelligence artificielle',          'NUMERIQUE', 20),
+  ('CYB',   'Cybersécurité',                      'NUMERIQUE', 21),
+  ('LEAD',  'Leadership',                         'MANAGEMENT', 30),
+  ('INTR',  'Intrapreneuriat',                    'MANAGEMENT', 31),
+  ('PROJ',  'Management de projets complexes',    'MANAGEMENT', 32),
+  ('STRA',  'Stratégie',                          'MANAGEMENT', 33),
+  ('SOFT',  'Soft skills',                        'MANAGEMENT', 34);
+
+insert into public.catalogue_existant (ref, titre, thematique, modalite, duree_jours, duree_heures, page) values
+  ('ENR 100',   '360° sur les modèles de production d''énergies renouvelables', 'ENR', 'Présentiel', 2, 14, 12),
+  ('PV 100',    'Étude, dimensionnement et conception des installations photovoltaïques', 'PV', 'Présentiel', 3, 21, 13),
+  ('PV 110',    'Photovoltaïque : performance, maintenance et maîtrise des risques', 'PV', 'Présentiel', 1, 7, 14),
+  ('PV 250',    'Maîtrisez les risques de financement et d''assurance des installations photovoltaïques', 'PV', 'Présentiel', 1, 7, 15),
+  ('SGRID 100', 'Smart Grids : construire les réseaux de demain', 'SGRID', 'Présentiel', 1, 7, 16),
+  ('STK 100',   'Le stockage d''énergie : un nouveau relais de croissance', 'STK', 'Présentiel', 2, 14, 17),
+  ('HT 100',    'Maîtrisez les ouvrages de distribution publique BT et HTA', 'HT', 'Présentiel', 3, 21, 18),
+  ('HT 200',    'Concevez des installations électriques HTA/BT', 'HT', 'Présentiel', 3, 21, 19),
+  ('HT 300',    'Maîtrisez l''environnement des postes HTB', 'HT', 'Présentiel', 4, 28, 20),
+  ('ENRJ 200',  'Maîtrisez l''optimisation énergétique des bâtiments', 'ENRJ', 'Présentiel', 2, 14, 21),
+  ('ENRJ 210',  'Concevez un système énergétique performant pour le bâtiment', 'ENRJ', 'Présentiel ou distanciel', 2, 14, 22),
+  ('DATAC 200', 'Concevez les installations énergétiques d''un DATACENTER', 'DATAC', 'Présentiel', 2, 14, 23),
+  ('FA 400',    'Design for additive manufacturing', 'FA', 'Présentiel', 2, 14, 26),
+  ('FA 410',    'Intégrez la Fabrication additive dans vos processus de création produit', 'FA', 'Présentiel', 1, 7, 27),
+  ('FA 420',    'Numérisation 3D & Fabrication additive', 'FA', 'Présentiel', 1, 7, 28),
+  ('DL 100',    'Intégrez la découpe laser CO2 dans vos processus de création produit', 'DL', 'Présentiel', 1, 7, 29),
+  ('IA 100',    'Executive Bootcamp : concevez votre stratégie IA', 'IA', 'Présentiel', 1, 7, 32),
+  ('IA 200',    'Appels d''offres : analysez efficacement un DCE avec l''IA', 'IA', 'Présentiel', 1, 7, 33),
+  ('IA 300',    'Exploitez pleinement l''IA générative grâce au prompt engineering', 'IA', 'Distanciel ou présentiel', 0.5, 3.5, 34),
+  ('IA 310',    'Renforcez votre prospection commerciale avec l''IA', 'IA', 'Présentiel', 1, 7, 35),
+  ('IA 400',    'IA dans le BTP : ce que l''IA change pour vous', 'IA', 'Présentiel', 0.5, 3.5, 36),
+  ('IA 410',    'IA pour vos chantiers : augmentez votre productivité grâce à l''IA', 'IA', 'Présentiel', 0.5, 3.5, 37),
+  ('IA 420',    'Créez une assistance IA adaptée à votre métier', 'IA', 'Présentiel', 1, 7, 38),
+  ('CYB 100',   'Pilotez la cybersécurité au niveau stratégique', 'CYB', 'Présentiel', 1, 7, 39),
+  ('CYB 110',   'Agir en situation de cyber-crise', 'CYB', 'Présentiel', 1, 7, 40),
+  ('CYB 300',   'Sensibilisation à la cybersécurité en entreprise', 'CYB', 'Présentiel', 1, 7, 41),
+  ('LEAD 100',  'Performance collective : clés relationnelles et situationnelles', 'LEAD', 'Présentiel', 2, 14, 44),
+  ('LEAD 200',  'Développer son leadership', 'LEAD', 'Présentiel', 2, 14, 45),
+  ('LEAD 300',  'Prospective, vision stratégique & agilité décisionnelle', 'LEAD', 'Présentiel', 3, 21, 46),
+  ('INTR 100',  'Parcours Ingénieur Intrapreneur', 'INTR', 'Présentiel', 10, 70, 47),
+  ('INTR 110',  'Construire une stratégie cohérente', 'INTR', 'Présentiel', 2, 14, 48),
+  ('INTR 120',  'Décider en toutes circonstances', 'INTR', 'Présentiel', 2, 14, 49),
+  ('INTR 130',  'Décrypter l''humain pour manager', 'INTR', 'Présentiel', 2, 14, 50),
+  ('INTR 140',  'Adopter une posture adaptée', 'INTR', 'Présentiel', 2, 14, 51),
+  ('INTR 150',  'Mener les changements avec succès', 'INTR', 'Présentiel', 2, 14, 52),
+  ('PROJ 100',  'Les fondamentaux du management de projets complexes', 'PROJ', 'Présentiel', 4, 28, 53),
+  ('PROJ 210',  'Facilitez la prise de décision dans les projets complexes', 'PROJ', 'Présentiel', 1, 7, 54),
+  ('PROJ 220',  'Executive Bootcamp : simulations de projets complexes', 'PROJ', 'Présentiel', 2, 14, 55),
+  ('PROJ 230',  'Les fondamentaux du Contract Management', 'PROJ', 'Présentiel', 2, 14, 56),
+  ('PROJ 240',  'Executive Bootcamp : savoir négocier un contrat sous pression', 'PROJ', 'Présentiel', 1, 7, 57),
+  ('PROJ 250',  'Pilotez efficacement les acteurs d''un projet de construction', 'PROJ', 'Présentiel', 2, 14, 58),
+  ('STRA 100',  'Créez votre vision business et votre plan d''action', 'STRA', 'Présentiel', 2, 14, 59),
+  ('STRA 101',  'Partagez votre vision avec votre CoDir pour co-construire un plan d''action opérationnel', 'STRA', 'Présentiel', 4, 28, 60),
+  ('STRA 110',  'Créez un plan d''action immédiat sur un sujet critique', 'STRA', 'Présentiel', 4, 28, 61),
+  ('STRA 300',  'Managez en transversal pour coordonner une équipe sans lien hiérarchique', 'STRA', 'Présentiel', 2, 14, 62),
+  ('SOFT 100',  'Cohésion Intergénérationnelle', 'SOFT', 'Présentiel', 1, 7, 63),
+  ('SOFT 110',  'Prendre la parole en public : l''expérience théâtrale au service de l''impact professionnel', 'SOFT', 'Présentiel', 2, 14, 64),
+  ('SOFT 300',  'La communication au service du changement', 'SOFT', 'Présentiel', 2, 14, 65);
+
+insert into public.score_criteres (code, libelle, poids, ordre) values
+  ('alignement',      'Alignement avec les 6 enjeux et la signature pédagogique', 20, 1),
+  ('demande',         'Demande marché (secteurs, offres d''emploi, appels d''offres)', 20, 2),
+  ('urgence',         'Urgence réglementaire / obligation de compétences', 15, 3),
+  ('differenciation', 'Différenciation vs offre existante (niche, à la pointe)', 15, 4),
+  ('faisabilite',     'Faisabilité ESME (pas de plateau technique, intervenants experts)', 15, 5),
+  ('financabilite',   'Finançabilité (OPCO, CPF, POEI, FNE…)', 15, 6);
+
+insert into public.reglages (cle, valeur) values
+  ('modeles', '{"conception": "claude-opus-5-5", "courant": "claude-sonnet-5-5"}'),
+  ('mentions', '{
+     "referente_handicap": "Aude Bosvieux",
+     "contact_handicap": "aude.bosvieux@esme.fr",
+     "nda": "11941432494",
+     "nda_mention": "Cet enregistrement ne vaut pas agrément de l''État",
+     "contact": "Nous contacter : 01 56 20 62 04 – executive-education@esme.fr"
+   }'),
+  ('veille', '{"planification": "hebdomadaire", "jour": "lundi"}');
+
+-- ===== 20261214000003_idees_thematique.sql =====
+-- Rattache chaque idée à une thématique du catalogue, pour la cartographie par domaine.
+alter table public.idees add column thematique text references public.thematiques (code);
+create index on public.idees (thematique);
+
+-- ===== 20261215000001_versions_atomiques.sql =====
+-- Étape 3 : numérotation atomique des versions.
+-- Le verrou de ligne pris par l'UPDATE sérialise les enregistrements concurrents d'un même
+-- programme ; la fonction s'exécute avec les droits de l'appelant (RLS appliquée).
+create or replace function public.nouvelle_version(p_programme uuid, p_snapshot jsonb, p_motif text)
+returns int
+language plpgsql set search_path = '' as $$
+declare v_numero int;
+begin
+  update public.programmes
+     set version_courante = version_courante + 1
+   where id = p_programme
+  returning version_courante into v_numero;
+  if v_numero is null then
+    raise exception 'Programme introuvable ou non modifiable' using errcode = '42501';
+  end if;
+  insert into public.versions (programme_id, numero, snapshot, auteur, motif)
+  values (p_programme, v_numero, p_snapshot, auth.uid(), coalesce(p_motif, ''));
+  return v_numero;
+end $$;
+
+revoke execute on function public.nouvelle_version(uuid, jsonb, text) from anon, public;
+grant execute on function public.nouvelle_version(uuid, jsonb, text) to authenticated;
+
+-- ===== 20261216000001_import_messages.sql =====
+-- Étape 4 : compte rendu ligne par ligne des imports.
+alter table public.import_lignes add column message text not null default '';
+alter table public.import_lignes add column feuille text not null default '';
+create index on public.import_lignes (import_id, numero);
+
+-- ===== 20261217000001_ideation.sql =====
+-------------------------------------------------------------------------------
+-- Étape 5 : idéation
+-------------------------------------------------------------------------------
+alter table public.idees
+  add column description  text not null default '',
+  add column motif_rejet  text,
+  add column modele       text,
+  add column notes_source text not null default '';
+
+alter table public.idees
+  add constraint idees_statut_check check (statut in ('proposee', 'retenue', 'rejetee', 'developpee'));
+alter table public.idees
+  add constraint idees_rejet_motive check (statut <> 'rejetee' or coalesce(motif_rejet, '') <> '');
+
+create index on public.idees (statut);
+create index on public.idees (score_total desc nulls last);
+
+/*
+ * Enregistre une idée, ses notes par critère et ses liens vers la veille, en une transaction.
+ * p_scores : [{critere, note, justification}] ; la note est sur le poids actuel du critère
+ * (bornée entre 0 et ce poids). Le total est recalculé ici, jamais fourni par l'appelant.
+ * Exécutée avec les droits de l'appelant : la RLS s'applique (équipe uniquement).
+ */
+create or replace function public.sauver_idee(p_id uuid, p_idee jsonb, p_scores jsonb, p_notes uuid[])
+returns uuid
+language plpgsql set search_path = '' as $$
+declare
+  v_id uuid := p_id;
+  v_total numeric(5,1);
+begin
+  if v_id is null then
+    insert into public.idees (titre, description, catalogue, enjeu, secteur, thematique, public_cible, dispositifs,
+      duree_indicative, arguments, risques, statut, motif_rejet, origine, alerte_plateau, modele, notes_source, cree_par)
+    values (
+      p_idee->>'titre', coalesce(p_idee->>'description', ''), (p_idee->>'catalogue')::public.catalogue_type,
+      p_idee->>'enjeu', coalesce(p_idee->>'secteur', ''), nullif(p_idee->>'thematique', ''),
+      coalesce(p_idee->>'public_cible', ''),
+      coalesce(array(select jsonb_array_elements_text(p_idee->'dispositifs'))::public.dispositif[], '{}'),
+      coalesce(p_idee->>'duree_indicative', ''), coalesce(p_idee->'arguments', '[]'::jsonb),
+      coalesce(array(select jsonb_array_elements_text(p_idee->'risques')), '{}'),
+      coalesce(p_idee->>'statut', 'proposee'), nullif(p_idee->>'motif_rejet', ''),
+      coalesce(p_idee->>'origine', 'libre')::public.origine_objet, coalesce((p_idee->>'alerte_plateau')::boolean, false),
+      nullif(p_idee->>'modele', ''), coalesce(p_idee->>'notes_source', ''), auth.uid())
+    returning id into v_id;
+  else
+    update public.idees set
+      titre = p_idee->>'titre', description = coalesce(p_idee->>'description', ''),
+      catalogue = (p_idee->>'catalogue')::public.catalogue_type, enjeu = p_idee->>'enjeu',
+      secteur = coalesce(p_idee->>'secteur', ''), thematique = nullif(p_idee->>'thematique', ''),
+      public_cible = coalesce(p_idee->>'public_cible', ''),
+      dispositifs = coalesce(array(select jsonb_array_elements_text(p_idee->'dispositifs'))::public.dispositif[], '{}'),
+      duree_indicative = coalesce(p_idee->>'duree_indicative', ''), arguments = coalesce(p_idee->'arguments', '[]'::jsonb),
+      risques = coalesce(array(select jsonb_array_elements_text(p_idee->'risques')), '{}'),
+      statut = coalesce(p_idee->>'statut', statut), motif_rejet = nullif(p_idee->>'motif_rejet', ''),
+      alerte_plateau = coalesce((p_idee->>'alerte_plateau')::boolean, false)
+    where id = v_id;
+    if not found then
+      raise exception 'Idée introuvable ou non modifiable' using errcode = '42501';
+    end if;
+    delete from public.scores where idee_id = v_id;
+    delete from public.idee_notes where idee_id = v_id;
+  end if;
+
+  insert into public.scores (idee_id, critere, poids, note, justification)
+  select v_id, c.code, c.poids,
+         round(least(greatest(coalesce((s->>'note')::numeric, 0), 0), c.poids), 1),
+         coalesce(s->>'justification', '')
+  from jsonb_array_elements(coalesce(p_scores, '[]'::jsonb)) s
+  join public.score_criteres c on c.code = s->>'critere';
+
+  insert into public.idee_notes (idee_id, note_id)
+  select v_id, n from unnest(coalesce(p_notes, '{}')) n
+  on conflict do nothing;
+
+  select round(sum(note), 1) into v_total from public.scores where idee_id = v_id;
+  update public.idees set score_total = v_total where id = v_id;
+  return v_id;
+end;
+$$;
+
+/*
+ * Nouvelle pondération (admin) : met à jour les critères et ré-échelonne les notes déjà
+ * attribuées (une note de 16/20 devient 12/15 si le poids passe de 20 à 15), puis
+ * recalcule les totaux. Le tout en une transaction.
+ */
+create or replace function public.appliquer_poids(p_poids jsonb)
+returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_total int;
+begin
+  if not public.est_admin() then
+    raise exception 'Réservé aux administrateurs' using errcode = '42501';
+  end if;
+  select sum((value)::int) into v_total from jsonb_each_text(p_poids);
+  if v_total is distinct from 100 then
+    raise exception 'La somme des poids doit faire 100 (actuellement %)', coalesce(v_total, 0);
+  end if;
+
+  -- Ordre : on lève d'abord la contrainte note <= poids en mettant à jour les deux colonnes ensemble
+  update public.scores s set
+    note = case when s.poids = 0 then 0 else round(s.note * (p_poids->>s.critere)::int / s.poids, 1) end,
+    poids = (p_poids->>s.critere)::int
+  where p_poids ? s.critere and s.poids <> (p_poids->>s.critere)::int;
+
+  update public.score_criteres c set poids = (p_poids->>c.code)::int where p_poids ? c.code;
+
+  update public.idees i set score_total = t.total
+  from (select idee_id, round(sum(note), 1) as total from public.scores group by idee_id) t
+  where t.idee_id = i.id and i.score_total is distinct from t.total;
+
+  perform public.journaliser('ponderation', 'score_criteres', null::text, p_poids);
+end;
+$$;
+revoke all on function public.appliquer_poids(jsonb) from public, anon;
+grant execute on function public.appliquer_poids(jsonb) to authenticated;
+
+-- ===== 20261218000001_veille.sql =====
+-- Étape 6 : veille sourcée (recherche web), exécutions manuelles ou planifiées.
+
+-------------------------------------------------------------------------------
+-- Notes et sources
+-------------------------------------------------------------------------------
+alter table public.veille_notes
+  add column thematique   text references public.thematiques (code) on delete set null,
+  add column origine      text not null default 'manuelle' check (origine in ('manuelle', 'recherche_web', 'cron')),
+  add column modele       text,
+  add column aucune_source boolean not null default false;
+
+alter table public.veille_notes
+  add constraint veille_notes_statut check (statut in ('nouvelle', 'lue', 'archivee'));
+
+create index on public.veille_notes (flux, date_veille desc);
+create index on public.veille_notes (thematique);
+
+-- Chaque source porte le fait qu'elle étaye : pas d'URL, pas de fait.
+alter table public.veille_sources
+  add column fait text not null default '';
+
+-- Une note qui affirme avoir des sources doit en avoir au moins une (vérifié à la fin de la transaction).
+create or replace function public.verifier_sources_note() returns trigger
+language plpgsql set search_path = '' as $$
+declare v_note uuid;
+begin
+  v_note := coalesce(new.id, old.id);
+  if tg_table_name = 'veille_sources' then
+    v_note := coalesce(new.note_id, old.note_id);
+  end if;
+  if exists (
+    select 1 from public.veille_notes n
+    where n.id = v_note and not n.aucune_source
+      and not exists (select 1 from public.veille_sources s where s.note_id = n.id)
+  ) then
+    raise exception 'Une note de veille doit citer au moins une source (URL), ou indiquer qu’aucune source n’a été trouvée.'
+      using errcode = 'check_violation';
+  end if;
+  return null;
+end $$;
+
+create constraint trigger veille_notes_sources after insert or update on public.veille_notes
+  deferrable initially deferred for each row execute function public.verifier_sources_note();
+create constraint trigger veille_sources_presence after delete or update on public.veille_sources
+  deferrable initially deferred for each row execute function public.verifier_sources_note();
+
+/**
+ * Enregistre une note et ses sources en une transaction (invocateur : la RLS s'applique).
+ * p_sources : [{ fait, url, titre, extrait_cite }]. La contrainte de table refuse une URL non http(s).
+ */
+create or replace function public.enregistrer_note_veille(p_note jsonb, p_sources jsonb)
+returns uuid language plpgsql set search_path = '' as $$
+declare v_id uuid;
+begin
+  insert into public.veille_notes (
+    flux, titre, resume, date_publication, thematique, tags_enjeux, tags_secteurs, tags_metiers,
+    tags_dispositifs, origine, modele, aucune_source, cree_par
+  ) values (
+    (p_note ->> 'flux')::public.flux_veille,
+    p_note ->> 'titre',
+    coalesce(p_note ->> 'resume', ''),
+    nullif(p_note ->> 'date_publication', '')::date,
+    nullif(p_note ->> 'thematique', ''),
+    coalesce(array(select jsonb_array_elements_text(p_note -> 'tags_enjeux')), '{}'),
+    coalesce(array(select jsonb_array_elements_text(p_note -> 'tags_secteurs')), '{}'),
+    coalesce(array(select jsonb_array_elements_text(p_note -> 'tags_metiers')), '{}'),
+    coalesce(array(select jsonb_array_elements_text(p_note -> 'tags_dispositifs'))::public.dispositif[], '{}'),
+    coalesce(p_note ->> 'origine', 'manuelle'),
+    p_note ->> 'modele',
+    coalesce((p_note ->> 'aucune_source')::boolean, false),
+    auth.uid()
+  ) returning id into v_id;
+
+  insert into public.veille_sources (note_id, fait, url, titre, extrait_cite)
+  select v_id, coalesce(s ->> 'fait', ''), s ->> 'url', coalesce(s ->> 'titre', ''), coalesce(s ->> 'extrait_cite', '')
+  from jsonb_array_elements(coalesce(p_sources, '[]'::jsonb)) s;
+
+  return v_id;
+end $$;
+
+-------------------------------------------------------------------------------
+-- Exécutions (journal des lancements, manuels ou planifiés)
+-------------------------------------------------------------------------------
+create table public.veille_executions (
+  id             uuid primary key default gen_random_uuid(),
+  declencheur    text not null check (declencheur in ('manuel', 'cron')),
+  flux           public.flux_veille not null,
+  statut         text not null default 'en_cours' check (statut in ('en_cours', 'reussie', 'sans_source', 'echec')),
+  debut          timestamptz not null default now(),
+  fin            timestamptz,
+  message        text not null default '',
+  modele         text,
+  usage          jsonb not null default '{}',
+  faits_retenus  int not null default 0,
+  faits_rejetes  int not null default 0,
+  note_id        uuid references public.veille_notes (id) on delete set null,
+  lance_par      uuid references public.profils (id) on delete set null
+);
+create index on public.veille_executions (debut desc);
+
+alter table public.veille_executions enable row level security;
+create policy veille_executions_select on public.veille_executions for select to authenticated
+  using (public.lit_portefeuille());
+create policy veille_executions_ecriture on public.veille_executions for all to authenticated
+  using (public.est_equipe()) with check (public.est_equipe());
+
+create trigger veille_executions_audit after insert or update or delete on public.veille_executions
+  for each row execute function public.journaliser_trigger();
+
+-- Consignes de recherche par flux, modifiables par l'administrateur
+update public.reglages
+set valeur = valeur || '{"heure_utc": 5, "faits_max": 8}'::jsonb
+where cle = 'veille';
+
+-- ===== 20261219000001_mcp.sql =====
+-- Étape 7 : serveur MCP. Jetons personnels (seul le hash est stocké), gérés par leur
+-- propriétaire ; l'admin peut voir et révoquer tous les jetons (départ d'un collaborateur).
+
+alter table public.api_tokens
+  add column prefixe    text not null default '',   -- début du jeton, pour le reconnaître dans la liste
+  add column expire_le  timestamptz;                -- null : sans expiration
+
+create index on public.api_tokens (profil_id);
+
+create policy tokens_admin_select on public.api_tokens for select to authenticated
+  using (public.est_admin());
+create policy tokens_admin_update on public.api_tokens for update to authenticated
+  using (public.est_admin()) with check (public.est_admin());
+
+-- Un jeton révoqué ne peut pas être réactivé
+create or replace function public.jeton_revocation_definitive() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if old.revoque and not new.revoque then
+    raise exception 'Un jeton révoqué ne peut pas être réactivé : créez-en un nouveau.';
+  end if;
+  if new.hash is distinct from old.hash or new.profil_id is distinct from old.profil_id then
+    raise exception 'Le jeton et son propriétaire ne sont pas modifiables.';
+  end if;
+  return new;
+end $$;
+create trigger api_tokens_revocation before update on public.api_tokens
+  for each row execute function public.jeton_revocation_definitive();
+
+-- ===== 20261220000001_pipeline.sql =====
+-- Étape 8 : pipeline de conception PROMPT4 → PROMPT19.
+-- Les 16 étapes sont définies dans le code (ordre, cadre, type de sortie) avec une consigne
+-- brouillon ; l'admin peut remplacer la consigne et le modèle de chaque étape ici.
+
+create table public.pipeline_prompts (
+  code          text primary key check (code ~ '^PROMPT([4-9]|1[0-9])$'),
+  consigne      text not null check (length(btrim(consigne)) >= 20),
+  usage_modele  text not null default 'conception' check (usage_modele in ('conception', 'courant')),
+  definitif     boolean not null default false,   -- false : texte encore provisoire
+  modifie_par   uuid references public.profils (id) on delete set null default auth.uid(),
+  updated_at    timestamptz not null default now()
+);
+create trigger pipeline_prompts_updated_at before update on public.pipeline_prompts
+  for each row execute function public.maj_updated_at();
+
+alter table public.pipeline_prompts enable row level security;
+create policy pipeline_prompts_select on public.pipeline_prompts for select to authenticated
+  using (public.role_courant() is not null);
+create policy pipeline_prompts_admin on public.pipeline_prompts for all to authenticated
+  using (public.est_admin()) with check (public.est_admin());
+
+-- Exécution d'une étape pour un programme
+alter table public.pipeline_etapes
+  add column consigne_relance  text not null default '',  -- précision donnée à la dernière exécution
+  add column empreinte_prompt  text,                      -- empreinte de la consigne utilisée
+  add column controles         jsonb not null default '{}',
+  add column erreur            text,
+  add column modifie_main      boolean not null default false,
+  add column lance_par         uuid references public.profils (id) on delete set null,
+  add column termine_le        timestamptz;
+
+alter table public.pipeline_etapes
+  add constraint pipeline_etapes_statut check (statut in ('a_faire', 'en_cours', 'termine', 'obsolete', 'erreur', 'fait'));
+
+create trigger pipeline_etapes_updated_at before update on public.pipeline_etapes
+  for each row execute function public.maj_updated_at();
+
+do $$
+declare t text;
+begin
+  foreach t in array array['pipeline_prompts', 'pipeline_etapes'] loop
+    execute format(
+      'create trigger %I after insert or update or delete on public.%I
+         for each row execute function public.journaliser_trigger()', t || '_audit', t);
+  end loop;
+end $$;
+
+-- Une étape refaite (relancée ou modifiée à la main) rend obsolètes les étapes suivantes
+-- déjà terminées : elles reposaient sur l'ancienne version.
+create or replace function public.pipeline_invalider_suite(p_programme uuid, p_ordre int)
+returns int language plpgsql security invoker set search_path = '' as $$
+declare n int;
+begin
+  update public.pipeline_etapes
+     set statut = 'obsolete'
+   where programme_id = p_programme
+     and etape like 'PROMPT%'
+     and ordre > p_ordre
+     and statut = 'termine';
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- Migrations marquées comme appliquées : `npx supabase db push` n'appliquera que les suivantes.
+create schema if not exists supabase_migrations;
+create table if not exists supabase_migrations.schema_migrations (version text primary key, statements text[], name text);
+insert into supabase_migrations.schema_migrations (version, name) values
+  ('20261214000001', 'socle'),
+  ('20261214000002', 'referentiels'),
+  ('20261214000003', 'idees_thematique'),
+  ('20261215000001', 'versions_atomiques'),
+  ('20261216000001', 'import_messages'),
+  ('20261217000001', 'ideation'),
+  ('20261218000001', 'veille'),
+  ('20261219000001', 'mcp'),
+  ('20261220000001', 'pipeline')
+on conflict (version) do nothing;
+
+commit;

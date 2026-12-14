@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   },
   outputFileTracingIncludes: {
     "/**": ["./sources/signature-pedagogique.md"],
+    // Export PDF sur Vercel : Chromium allégé (lu à l'exécution, invisible pour le traçage)
+    "/api/programmes/\\[id\\]/pdf": ["./node_modules/@sparticuz/chromium/bin/**"],
   },
   turbopack: {
     rules: {
