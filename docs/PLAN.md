@@ -13,9 +13,10 @@ Ce document est le plan demandé avant de coder : architecture, modèle de donn�
 | Catalogue 2027 (68 p.) | lu (structure + ~20 fiches) | Gabarit de fiche décrit en §4. 4 thématiques, chacune avec sa couleur de bandeau. Coordonnées et accessibilité p. 68. |
 | Catalogue IA & Robotique (xlsx, 6 onglets) | lu | Colonnes réelles : Réf., Formation, Bloc, Domaine, Sous-domaine, « Pourquoi c'est pertinent », Niveau (1 Découvrir → 4 Coder), Public, Durée j/h, Statut (Existant/Nouveau/En préparation), Lancement, Outils, Évolution. → sert de jeu de test pour l'import. |
 | Nouveau catalogue IA cyber (HTML) | lu | Contient le logo en base64 (je peux l'extraire) et les variables CSS déjà alignées sur la charte. |
-| **Signature pédagogique (.docx)** | **absente** | Seul ton résumé du prompt est disponible. |
+| Signature pédagogique (PDF v2) | lue | Transcrite intégralement dans `sources/signature-pedagogique.md` pour les prompts. |
 | **PROMPT4 à PROMPT19** | **absents** | Nécessaires pour l'étape 8 (pipeline). |
-| **Logo JPG** | absent | Récupérable depuis le HTML (à confirmer en qualité print). |
+| Déroulés pédagogiques types (2 xlsx) | lus | Colonnes : Jour, Horaire, Durée, Objectifs généraux, Sous-objectifs opérationnels, Méthodes et activités, Contenus, Ressources, Modalité de suivi et d'évaluation ; test de positionnement à J-3. Modèle de sortie du déroulé (étape 8). |
+| Logo | provisoire | Extrait du HTML (180×240) et recoloré aux couleurs de la charte. À remplacer par le fichier original pour les exports PDF/Word. |
 
 ---
 
@@ -39,7 +40,7 @@ Ce document est le plan demandé avant de coder : architecture, modèle de donn�
 
 Choix et justification :
 
-- **Next.js + Tailwind + Supabase + Tiptap** : je valide ta stack. ORM **Drizzle** (migrations SQL versionnées, compatibles Supabase), validation **Zod** partout (entrées UI, sorties IA, outils MCP).
+- **Next.js + Tailwind + Supabase + Tiptap** : je valide ta stack. Migrations **SQL Supabase** versionnées (`supabase/migrations`) et accès aux données par le client Supabase, pour que **toutes les requêtes utilisateur passent par la RLS** (un ORM en connexion directe la contournerait). Validation **Zod** partout (entrées UI, sorties IA, outils MCP).
 - **Un seul schéma « Programme » (JSON typé)** est la source de vérité : la fiche écran, le PDF, le Word, l'export Dokelio et les outils MCP lisent tous ce même objet. Aucune mise en page n'est dupliquée.
 - **PDF** : rendu HTML de la fiche → PDF via Chromium (Playwright), pour une fidélité pixel au gabarit catalogue. **Word** : librairie `docx`, mêmes styles (Kumbh Sans embarquée, couleurs, encadrés).
 - **IA** :

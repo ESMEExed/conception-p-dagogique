@@ -1,0 +1,28 @@
+export const ROLES = ["admin", "concepteur", "formateur", "lecteur"] as const;
+export type Role = (typeof ROLES)[number];
+
+export const LIBELLES_ROLES: Record<Role, string> = {
+  admin: "Administratrice / administrateur",
+  concepteur: "Concepteur·rice",
+  formateur: "Formateur·rice",
+  lecteur: "Lecteur·rice",
+};
+
+export const estEquipe = (r: Role) => r === "admin" || r === "concepteur";
+
+export type EntreeNav = { href: string; libelle: string; roles: readonly Role[]; etape?: number };
+
+/** Navigation principale : chaque module n'apparaît qu'aux rôles qui peuvent l'utiliser. */
+export const NAVIGATION: EntreeNav[] = [
+  { href: "/", libelle: "Tableau de bord", roles: ROLES },
+  { href: "/veille", libelle: "Veille", roles: ["admin", "concepteur", "lecteur"], etape: 6 },
+  { href: "/idees", libelle: "Idées", roles: ["admin", "concepteur", "lecteur"], etape: 5 },
+  { href: "/programmes", libelle: "Programmes", roles: ROLES },
+  { href: "/import", libelle: "Import", roles: ["admin", "concepteur"], etape: 4 },
+  { href: "/utilisateurs", libelle: "Utilisateurs", roles: ["admin"] },
+  { href: "/reglages", libelle: "Réglages", roles: ["admin"] },
+  { href: "/journal", libelle: "Journal", roles: ["admin"] },
+];
+
+export const peutVoir = (href: string, role: Role) =>
+  NAVIGATION.find((n) => n.href === href)?.roles.includes(role) ?? false;

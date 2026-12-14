@@ -1,0 +1,44 @@
+@import "@fontsource/kumbh-sans/300.css";
+@import "@fontsource/kumbh-sans/400.css";
+@import "@fontsource/kumbh-sans/600.css";
+@import "@fontsource/kumbh-sans/700.css";
+@import "@fontsource/kumbh-sans/800.css";
+@import "tailwindcss";
+
+/* Charte graphique ESME Executive Education (mini-charte du 23 juillet 2026) */
+@theme {
+  --font-sans: "Kumbh Sans", Arial, sans-serif;
+
+  /* Couleurs principales */
+  --color-bleu: #174290;
+  --color-framboise: #eb63a0;
+  /* Couleurs secondaires */
+  --color-nuit: #162259;
+  --color-violet: #3d276e;
+  --color-prune: #6a2b62;
+  --color-lilas: #a879b4;
+  --color-rose: #f4abbf;
+  --color-gris: #d1d9e8;
+  --color-sable: #f4e4d9;
+  --color-creme: #fbf4ee;
+  /* Dérivés pour l'accessibilité (texte framboise lisible sur fond clair) */
+  --color-framboise-fonce: #b8306f;
+  --color-texte: #3a4468;
+}
+
+html,
+body {
+  background: var(--color-creme);
+  color: var(--color-nuit);
+}
+
+/* Trame de points de la charte, en fond discret */
+.trame {
+  background-image: radial-gradient(var(--color-gris) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-framboise);
+  outline-offset: 2px;
+}

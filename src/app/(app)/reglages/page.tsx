@@ -1,0 +1,43 @@
+import { exigerRole } from "@/lib/auth";
+import { supabaseServeur } from "@/lib/supabase/server";
+import { Carte, EnTete } from "@/components/ui";
+import { FormulairePoids } from "./formulaire-poids";
+
+export default async function PageReglages() {
+  await exigerRole("admin");
+  const supabase = await supabaseServeur();
+  const [{ data: criteres }, { data: reglages }] = await Promise.all([
+    supabase.from("score_criteres").select("code, libelle, poids").order("ordre"),
+    supabase.from("reglages").select("cle, valeur"),
+  ]);
+  const r = Object.fromEntries((reglages ?? []).map((x) => [x.cle, x.valeur]));
+  return (
+    <>
+      <EnTete titre="Réglages" sousTitre="Paramètres partagés par toute l’équipe." />
+      <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+        <Carte>
+          <h2 className="mb-2 text-lg font-extrabold">Note de pertinence des idées</h2>
+          <p className="mb-4 text-sm text-texte">Pondération des six critères. La somme doit faire 100.</p>
+          <FormulairePoids criteres={criteres ?? []} />
+        </Carte>
+        <div className="space-y-6">
+          <Carte>
+            <h2 className="mb-2 text-lg font-extrabold">Modèles Claude</h2>
+            <dl className="text-sm">
+              <dt className="font-semibold">Conception</dt><dd className="mb-2 font-mono">{r.modeles?.conception}</dd>
+              <dt className="font-semibold">Tâches courantes</dt><dd className="font-mono">{r.modeles?.courant}</dd>
+            </dl>
+          </Carte>
+          <Carte>
+            <h2 className="mb-2 text-lg font-extrabold">Mentions fixes des fiches</h2>
+            <dl className="text-sm">
+              <dt className="font-semibold">Référente handicap</dt><dd className="mb-2">{r.mentions?.referente_handicap}</dd>
+              <dt className="font-semibold">NDA</dt><dd className="mb-2">{r.mentions?.nda} : {r.mentions?.nda_mention}</dd>
+              <dt className="font-semibold">Contact</dt><dd>{r.mentions?.contact}</dd>
+            </dl>
+          </Carte>
+        </div>
+      </div>
+    </>
+  );
+}
