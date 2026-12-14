@@ -183,7 +183,7 @@ export async function genererDesIdees(_: EtatGeneration, form: FormData): Promis
       {
         nombre,
         notesTerrain,
-        notesVeille: choisies.map((n, i) => ({ repere: `N${i + 1}`, titre: n.titre, resume: n.resume, sources: n.sources.map((s) => s.url) })),
+        notesVeille: choisies.map((n, i) => ({ repere: `N${i + 1}`, titre: n.titre, resume: n.resume, sources: n.sources.map((s) => (s.fait ? `${s.fait} (${s.url})` : s.url)) })),
         enjeu: (ENJEUX as readonly string[]).includes(enjeu) ? enjeu : undefined,
         catalogue: catalogue === "socle" || catalogue === "niche" ? catalogue : undefined,
       },

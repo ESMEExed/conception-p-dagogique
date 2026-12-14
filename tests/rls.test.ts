@@ -135,7 +135,7 @@ describe("veille, idées, réglages", () => {
   });
 
   it("une source de veille sans URL http(s) est refusée", async () => {
-    const { data: note } = await concepteur.from("veille_notes").insert({ flux: "reglementaire", titre: "TEST note" }).select("id").single();
+    const { data: note } = await concepteur.from("veille_notes").insert({ flux: "reglementaire", titre: "TEST note", aucune_source: true }).select("id").single();
     const { error } = await concepteur.from("veille_sources").insert({ note_id: note!.id, url: "source inconnue" });
     expect(error).not.toBeNull();
     await service.from("veille_notes").delete().eq("id", note!.id);

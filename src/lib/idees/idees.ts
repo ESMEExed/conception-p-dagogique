@@ -7,7 +7,7 @@ import type { Dispositif, StatutIdee } from "./referentiel";
 /** Note saisie ou proposée pour un critère, sur le poids actuel du critère. */
 export type NoteCritere = { critere: string; note: number; justification: string };
 
-export type NoteVeille = { id: string; titre: string; resume: string; flux: string; sources: { url: string; titre: string }[] };
+export type NoteVeille = { id: string; titre: string; resume: string; flux: string; sources: { url: string; titre: string; fait?: string }[] };
 
 export type Idee = {
   id: string;
@@ -160,7 +160,9 @@ export async function chargerIdee(supabase: SupabaseClient, id: string): Promise
 export async function notesVeilleRecentes(supabase: SupabaseClient, limite = 40): Promise<NoteVeille[]> {
   const { data } = await supabase
     .from("veille_notes")
-    .select("id, titre, resume, flux, veille_sources (url, titre)")
+    .select("id, titre, resume, flux, veille_sources (url, titre, fait)")
+    .eq("aucune_source", false)
+    .neq("statut", "archivee")
     .order("date_veille", { ascending: false })
     .limit(limite);
   return (data ?? []).map(({ veille_sources, ...n }) => ({ ...n, sources: veille_sources ?? [] }));

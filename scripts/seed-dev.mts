@@ -103,3 +103,54 @@ if (!refRendu) {
   await admin.from("versions").insert({ programme_id: p.id, numero: 1, snapshot: f, motif: "Transcription du catalogue 2027 (p. 34)" });
   console.log("Fiche de référence IA 300 ajoutée.");
 }
+
+// Notes de veille de démonstration (étape 6) : faits vérifiables sur des textes officiels (EUR-Lex),
+// plus une note « aucune source » pour montrer ce cas. Saisies comme des notes manuelles.
+const { count: veilleDemo } = await admin.from("veille_notes").select("*", { count: "exact", head: true }).like("titre", "%(démo)");
+if (!veilleDemo) {
+  const eurlex = (eli: string, titre: string) => ({ url: `https://eur-lex.europa.eu/eli/${eli}/oj`, titre, extrait_cite: "" });
+  const notes = [
+    {
+      note: { flux: "reglementaire", titre: "NIS 2 : l’énergie parmi les secteurs hautement critiques (démo)", thematique: "CYB", date_publication: "2022-12-27",
+        resume: "La directive NIS 2 élargit les obligations de cybersécurité, notamment aux opérateurs d’énergie. Les entreprises concernées doivent former leurs dirigeants et leurs équipes à la gestion des risques cyber : un besoin direct pour des formations courtes en intra.",
+        tags_enjeux: ["Cybersécurité et résilience"], tags_secteurs: ["Énergie et environnement"], tags_metiers: ["responsable sûreté", "exploitant de réseau"], tags_dispositifs: ["intra", "inter"] },
+      sources: [
+        { fait: "La directive (UE) 2022/2555 du 14 décembre 2022 (NIS 2) établit des mesures en vue d’un niveau élevé commun de cybersécurité dans l’Union ; l’énergie figure parmi les secteurs hautement critiques de son annexe I.", ...eurlex("dir/2022/2555", "Directive (UE) 2022/2555 (NIS 2) – EUR-Lex") },
+        { fait: "Les États membres devaient transposer la directive au plus tard le 17 octobre 2024.", ...eurlex("dir/2022/2555", "Directive (UE) 2022/2555 (NIS 2) – EUR-Lex") },
+      ],
+    },
+    {
+      note: { flux: "reglementaire", titre: "Règlement européen sur l’IA : obligation de maîtrise de l’IA (démo)", thematique: "IA", date_publication: "2024-07-12",
+        resume: "Le règlement sur l’intelligence artificielle impose aux fournisseurs et aux déployeurs de systèmes d’IA de garantir un niveau suffisant de maîtrise de l’IA chez leur personnel. Les entreprises industrielles qui déploient des outils d’IA doivent donc former leurs équipes.",
+        tags_enjeux: ["IA et transformation numérique"], tags_secteurs: ["Industrie", "Numérique et technologies"], tags_metiers: ["chef de projet", "manager technique"], tags_dispositifs: ["inter", "intra"] },
+      sources: [
+        { fait: "Le règlement (UE) 2024/1689 du 13 juin 2024 établit des règles harmonisées concernant l’intelligence artificielle.", ...eurlex("reg/2024/1689", "Règlement (UE) 2024/1689 sur l’IA – EUR-Lex") },
+        { fait: "Son article 4 demande aux fournisseurs et déployeurs de prendre des mesures pour garantir un niveau suffisant de maîtrise de l’IA de leur personnel ; cette disposition s’applique depuis le 2 février 2025.", ...eurlex("reg/2024/1689", "Règlement (UE) 2024/1689 sur l’IA – EUR-Lex") },
+      ],
+    },
+    {
+      note: { flux: "sectorielle", titre: "CSRD : publier des informations de durabilité (démo)", thematique: "ENRJ", date_publication: "2022-12-16",
+        resume: "La CSRD impose aux entreprises concernées de publier des informations de durabilité, dont leurs émissions et leurs plans de transition. Les fonctions techniques sont sollicitées pour mesurer et réduire les consommations d’énergie.",
+        tags_enjeux: ["Transition énergétique"], tags_secteurs: ["Énergie et environnement", "Industrie"], tags_metiers: ["responsable énergie"], tags_dispositifs: ["inter"] },
+      sources: [
+        { fait: "La directive (UE) 2022/2464 du 14 décembre 2022 (CSRD) modifie les règles de publication d’informations en matière de durabilité par les entreprises.", ...eurlex("dir/2022/2464", "Directive (UE) 2022/2464 (CSRD) – EUR-Lex") },
+      ],
+    },
+    {
+      note: { flux: "metiers", titre: "Veille métiers : aucune source vérifiable (démo)", thematique: null, aucune_source: true,
+        resume: "Aucune source vérifiable n’a été trouvée pour ce flux lors de cette recherche. Aucun fait n’est rapporté.",
+        tags_enjeux: [], tags_secteurs: [], tags_metiers: [], tags_dispositifs: [] },
+      sources: [],
+    },
+  ];
+  for (const d of notes) {
+    const { data: id, error } = await admin.rpc("enregistrer_note_veille", { p_note: d.note, p_sources: d.sources });
+    if (error) throw new Error(`Note de veille de démonstration : ${error.message}`);
+    // L'idée « cyber-résilience » s'appuie sur la note NIS 2
+    if (d.note.thematique === "CYB") {
+      const { data: idee } = await admin.from("idees").select("id").eq("titre", "Cyber-résilience des réseaux énergétiques (démo)").maybeSingle();
+      if (idee) await admin.from("idee_notes").insert({ idee_id: idee.id, note_id: id });
+    }
+  }
+  console.log(`Notes de veille de démonstration ajoutées (${notes.length}).`);
+}

@@ -1,11 +1,11 @@
 // Cartographie de l'offre par domaine : familles → sous-thématiques → formations.
-// Croise le catalogue existant, les programmes en conception et les idées.
+// Croise le catalogue existant, les programmes en conception, les idées et les signaux de veille.
 
 export type Famille = { code: string; libelle: string; couleur_bandeau: string; couleur_titre: string; ordre: number };
 export type Thematique = { code: string; libelle: string; famille: string; ordre: number };
 export type ElementCarte = {
   cle: string;
-  type: "catalogue" | "programme" | "idee";
+  type: "catalogue" | "programme" | "idee" | "veille";
   ref: string | null;
   titre: string;
   thematique: string | null;
@@ -49,11 +49,11 @@ export function construireCarte(
         .sort((x, y) => ordreType(x) - ordreType(y) || (x.ref ?? "~").localeCompare(y.ref ?? "~", "fr", { numeric: true }));
     }
     const tous = blocs.flatMap((b) => b.elements);
-    const total = { catalogue: 0, programme: 0, idee: 0 };
+    const total = { catalogue: 0, programme: 0, idee: 0, veille: 0 };
     for (const e of tous) total[e.type]++;
     return { ...f, blocs, total };
   });
   return { colonnes, sansThematique };
 }
 
-const ordreType = (e: ElementCarte) => ({ catalogue: 0, programme: 1, idee: 2 })[e.type];
+const ordreType = (e: ElementCarte) => ({ catalogue: 0, programme: 1, idee: 2, veille: 3 })[e.type];

@@ -5,7 +5,7 @@ import { ENJEUX } from "@/lib/idees/referentiel";
 
 const champ = "rounded-xl border-2 border-gris bg-white px-3 py-2 font-normal";
 
-export function FormulaireGenerationIdees({ notes, iaDisponible }: { notes: { id: string; titre: string; flux: string }[]; iaDisponible: boolean }) {
+export function FormulaireGenerationIdees({ notes, iaDisponible, preselection = [] }: { notes: { id: string; titre: string; flux: string }[]; iaDisponible: boolean; preselection?: string[] }) {
   const [etat, action, enCours] = useActionState<EtatGeneration, FormData>(genererDesIdees, {});
   return (
     <form action={action} className="space-y-6">
@@ -21,13 +21,13 @@ export function FormulaireGenerationIdees({ notes, iaDisponible }: { notes: { id
           <div className="mt-2 max-h-64 space-y-1 overflow-y-auto rounded-xl bg-creme p-3">
             {notes.map((n) => (
               <label key={n.id} className="flex items-start gap-2">
-                <input type="checkbox" name="veille" value={n.id} className="mt-1 h-4 w-4 accent-bleu" />
+                <input type="checkbox" name="veille" value={n.id} defaultChecked={preselection.includes(n.id)} className="mt-1 h-4 w-4 accent-bleu" />
                 <span>{n.titre} <span className="text-xs text-texte">({n.flux})</span></span>
               </label>
             ))}
           </div>
         ) : (
-          <p className="mt-1 text-sm text-texte">Aucune note de veille pour l’instant : la veille sourcée arrive à l’étape 6. Les notes de terrain suffisent.</p>
+          <p className="mt-1 text-sm text-texte">Aucune note de veille pour l’instant : lancez une veille depuis la page Veille, ou appuyez-vous sur les notes de terrain.</p>
         )}
       </fieldset>
 

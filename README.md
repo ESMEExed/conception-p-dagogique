@@ -13,7 +13,7 @@ Le plan complet (architecture, modèle de données, étapes) est dans [`docs/PLA
 | 3 | Éditeur formateur, réécriture IA en diff, versions, commentaires | **terminée** (réécriture IA : circuit vérifié, appel réel à tester avec la clé) |
 | 4 | Import Excel / CSV / Word / PDF avec correspondance des colonnes | **terminée** |
 | 5 | Idéation avec note de pertinence détaillée | **terminée** (génération IA des idées : circuit vérifié, appel réel à tester avec la clé) |
-| 6 | Veille sourcée et planification hebdomadaire | à venir |
+| 6 | Veille sourcée et planification hebdomadaire | **terminée** (recherche web réelle : circuit vérifié sur une API simulée, appel réel à tester avec la clé) |
 | 7 | Serveur MCP (connexion avec Claude) | à venir |
 | 8 | Pipeline PROMPT4–19, déroulé détaillé, quiz | à venir |
 
@@ -86,6 +86,20 @@ Comparaison visuelle : [`docs/captures/etape2-fiche-ia300.png`](docs/captures/et
 
 Captures : [`etape5-idees.png`](docs/captures/etape5-idees.png), [`etape5-idee-detail.png`](docs/captures/etape5-idee-detail.png), [`etape5-saisie.png`](docs/captures/etape5-saisie.png).
 
+### Étape 6 : ce qui fonctionne
+
+- **Veille** (`/veille`, admin et concepteurs ; lecture seule pour les lecteurs, invisible pour les formateurs) : notes par flux (sectorielle, réglementaire, pédagogique, métiers), filtres par flux, enjeu, secteur, dispositif, métier, statut et titre, historique des derniers lancements (date, déclencheur, faits retenus et écartés).
+- **Lancement manuel** : « Lancer les 4 flux » ou un flux seul. Pour chaque flux, Claude (modèle des tâches courantes) cherche avec l'outil serveur `web_search`, lit les pages clés avec `web_fetch`, puis rend sa note par un outil `enregistrer_note_veille` au schéma strict. Les tours mis en pause par les outils serveur (`pause_turn`) sont repris automatiquement ; règles, référentiels et catalogue sont mis en cache, la date du jour reste hors du préfixe mis en cache.
+- **Pas d'URL, pas de fait** (testé) : chaque fait est stocké avec son URL dans `veille_sources`. Un fait sans URL, avec une adresse non http(s) ou avec une URL que la recherche n'a **jamais consultée** est écarté, et son motif est affiché après le lancement. S'il ne reste aucun fait vérifiable, la note l'indique (« Aucune source vérifiable n'a été trouvée… ») au lieu d'inventer. La base le garantit aussi : une note sans source doit être marquée « aucune source », et une URL non http(s) est refusée.
+- **Saisie manuelle** (`/veille/nouvelle`, sans clé API) : jusqu'à six faits, chacun avec son URL, le titre de la source et un extrait cité ; un fait sans URL bloque l'enregistrement avec un message (« Fait n° 2 : Fait sans URL… ») et la saisie est conservée.
+- **Tags** : enjeux, secteurs et dispositifs pris dans les référentiels (les valeurs inventées par le modèle sont retirées), métiers libres, thématique du catalogue.
+- **Fiche note** (`/veille/[id]`) : synthèse, faits numérotés avec lien vers la source, extrait cité et date de consultation, idées qui s'appuient sur la note, bouton « Générer des idées à partir de cette note » (note présélectionnée dans l'idéation, avec ses faits et URL transmis à Claude), statut (nouvelle, lue, archivée), suppression.
+- **Planification hebdomadaire** : `vercel.json` déclare un Vercel Cron chaque lundi à 5 h UTC sur `/api/cron/veille`, protégé par `CRON_SECRET` (en-tête `Authorization: Bearer …`, comparaison en temps constant ; 401 sans le secret). Les quatre flux tournent en parallèle avec le client service ; chaque lancement est consigné dans `veille_executions`.
+- **Cartographie** : les notes rattachées à une thématique apparaissent comme **signaux de veille** (filtre « Veille »). Une sous-thématique sans offre mais avec un signal affiche « Aucune offre : signal de veille à exploiter ».
+- Démonstration locale : `npm run seed:dev` ajoute trois notes sourcées sur des textes officiels EUR-Lex (NIS 2, règlement IA, CSRD), dont l'une reliée à l'idée « Cyber-résilience », et une note « aucune source ».
+
+Captures : [`etape6-veille.png`](docs/captures/etape6-veille.png), [`etape6-note.png`](docs/captures/etape6-note.png), [`etape6-fait-sans-url.png`](docs/captures/etape6-fait-sans-url.png), [`etape6-cartographie.png`](docs/captures/etape6-cartographie.png).
+
 **Reste à faire pour clore l'étape 2** : lancer la génération réelle de « IA générative pour chefs de projet industriels » une fois `ANTHROPIC_API_KEY` disponible (`npm run test:e2e` l'exécute automatiquement), puis comparer la fiche obtenue à une fiche du catalogue.
 
 Captures : [`docs/captures/`](docs/captures).
@@ -130,19 +144,19 @@ Comptes de démonstration (local uniquement) : `admin@`, `concepteur@`, `formate
 npm test
 ```
 
-Tests unitaires (règles ESME, références, format texte des sections, différences, prompt mis en cache, export Word, lecture des vrais fichiers sources : classeur Excel 2027, catalogue PDF, fiches « Fiche Prog », aller-retour Word) et tests d'intégration contre la base locale : rôles, RLS, versions simultanées, droits du formateur selon le statut, commentaires, propositions IA, import de bout en bout avec doublons, idées (calcul du score, règles d'exclusion, plateau, post-traitement de la sortie du modèle, export Excel relu, RLS, ré-échelonnement des notes) (134 tests).
+Tests unitaires (règles ESME, références, format texte des sections, différences, prompt mis en cache, export Word, lecture des vrais fichiers sources : classeur Excel 2027, catalogue PDF, fiches « Fiche Prog », aller-retour Word) et tests d'intégration contre la base locale : rôles, RLS, versions simultanées, droits du formateur selon le statut, commentaires, propositions IA, import de bout en bout avec doublons, idées (calcul du score, règles d'exclusion, plateau, post-traitement de la sortie du modèle, export Excel relu, RLS, ré-échelonnement des notes), veille (rejet d'un fait sans URL ou d'une URL non consultée, note « aucune source », boucle de recherche avec reprise après pause sur une API simulée, enregistrement et journal d'exécution, contraintes SQL, RLS, secret de la route planifiée) (166 tests).
 
 ```bash
 npm run build && npm run test:e2e
 ```
 
-Parcours de bout en bout dans Chromium : vrai lien magique, navigation et refus d'accès par rôle, réglages, cartographie, rendu de la fiche IA 300, exports PDF et Word, édition par section et versions, proposition IA acceptée ou refusée, circuit formateur et verrouillage à la validation, import Excel (correspondance, valeurs par défaut), import du catalogue PDF (doublons, fiche fidèle, lien depuis la cartographie), import Word, idées (saisie notée, rejet motivé, statut, brouillon de fiche depuis une idée, cartographie, export Excel avec moyennes, lecteur en lecture seule) (20 tests). Si `ANTHROPIC_API_KEY` est définie, un test supplémentaire génère réellement la fiche « IA générative pour chefs de projet industriels » (appel payant, quelques minutes) et enregistre sa capture et son PDF dans `docs/captures/`.
+Parcours de bout en bout dans Chromium : vrai lien magique, navigation et refus d'accès par rôle, réglages, cartographie, rendu de la fiche IA 300, exports PDF et Word, édition par section et versions, proposition IA acceptée ou refusée, circuit formateur et verrouillage à la validation, import Excel (correspondance, valeurs par défaut), import du catalogue PDF (doublons, fiche fidèle, lien depuis la cartographie), import Word, idées (saisie notée, rejet motivé, statut, brouillon de fiche depuis une idée, cartographie, export Excel avec moyennes, lecteur en lecture seule), veille (fait sans URL refusé avec message, note sourcée, filtres, lien vers l'idéation, signal sur la cartographie, lecteur en lecture seule, route planifiée refusée sans secret) (24 tests). Si `ANTHROPIC_API_KEY` est définie, un test supplémentaire génère réellement la fiche « IA générative pour chefs de projet industriels » (appel payant, quelques minutes) et enregistre sa capture et son PDF dans `docs/captures/`.
 
 ## Mise en production (Vercel + Supabase cloud)
 
 1. Créer le projet Supabase, puis appliquer les migrations : `npx supabase link` puis `npx supabase db push`.
 2. Dans Supabase → Authentication : URL du site = URL Vercel, ajouter `https://<domaine>/auth/callback` aux URL de redirection, configurer un SMTP d'envoi.
-3. Dans Vercel, renseigner les variables de `.env.example` (la clé service et la clé Anthropic uniquement côté serveur). La génération d'une fiche dure une à trois minutes : la page déclare `maxDuration = 300`, ce qui suppose un plan Vercel qui l'autorise.
+3. Dans Vercel, renseigner les variables de `.env.example` (la clé service, la clé Anthropic et `CRON_SECRET` uniquement côté serveur). Le Cron hebdomadaire de `vercel.json` est activé au déploiement en production. La génération d'une fiche dure une à trois minutes : la page déclare `maxDuration = 300`, ce qui suppose un plan Vercel qui l'autorise.
 4. Export PDF sur Vercel : les fonctions Vercel n'embarquent pas Chromium. Ajouter un Chromium compatible serverless (par exemple `@sparticuz/chromium`, chemin passé dans `PDF_CHROMIUM_PATH`), ou utiliser « Aperçu impression » puis « Enregistrer au format PDF » du navigateur, qui donne le même rendu.
 5. Créer le premier compte admin : inviter l'adresse depuis le tableau de bord Supabase, puis lui donner le rôle `admin` dans `app_metadata` (`{"role": "admin"}`).
 
@@ -155,9 +169,10 @@ src/lib/auth.ts        profil courant, contrôle de rôle des pages et actions s
 src/lib/roles.ts       rôles et navigation par rôle
 src/lib/scoring.ts     note de pertinence (pondération, score)
 src/lib/idees/         idéation : référentiels (enjeux, secteurs), règles d'exclusion et de plateau, enregistrement, post-traitement IA, export Excel
+src/lib/veille/        veille : flux, règle « pas d'URL, pas de fait », tags, exécution d'un flux, saisie manuelle, secret du Cron
 src/lib/tableur.ts     écriture d'un classeur .xlsx (en-tête figé, ligne de moyennes avec formules)
 src/lib/fiche/         schéma de fiche, règles ESME (normalisation, contrôles, durées, références), fiche exemple IA 300
-src/lib/ia/            client Anthropic, prompts système mis en cache, génération de fiche et d'idées
+src/lib/ia/            client Anthropic, prompts système mis en cache, génération de fiche et d'idées, recherche web de veille
 src/lib/export/        export Word (.docx) ; l'export PDF est dans src/app/api/programmes/[id]/pdf
 src/components/fiche-catalogue.tsx   rendu d'une fiche au format du catalogue (écran, impression, PDF)
 src/lib/fiche/texte.ts format texte des sections (édition) et différences mot à mot

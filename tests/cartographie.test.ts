@@ -32,7 +32,7 @@ describe("cartographie par domaine", () => {
     expect(colonnes[0].blocs[0].elements.map((e) => e.ref)).toEqual(["ENR 100", "PV 100"]);
   });
   it("ne compte pas deux fois un programme déjà au catalogue", () => {
-    expect(colonnes[1].total).toEqual({ catalogue: 1, programme: 1, idee: 1 });
+    expect(colonnes[1].total).toEqual({ catalogue: 1, programme: 1, idee: 1, veille: 0 });
   });
   it("fait pointer la fiche du catalogue vers le programme qui la reprend", () => {
     const ia = colonnes[1].blocs.find((b) => b.libelle === "Intelligence artificielle")!;

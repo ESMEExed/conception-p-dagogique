@@ -16,7 +16,7 @@ export type EntreeNav = { href: string; libelle: string; roles: readonly Role[];
 /** Navigation principale : chaque module n'apparaît qu'aux rôles qui peuvent l'utiliser. */
 export const NAVIGATION: EntreeNav[] = [
   { href: "/", libelle: "Tableau de bord", roles: ROLES },
-  { href: "/veille", libelle: "Veille", roles: ["admin", "concepteur", "lecteur"], etape: 6 },
+  { href: "/veille", libelle: "Veille", roles: ["admin", "concepteur", "lecteur"] },
   { href: "/idees", libelle: "Idées", roles: ["admin", "concepteur", "lecteur"] },
   { href: "/cartographie", libelle: "Cartographie", roles: ROLES },
   { href: "/programmes", libelle: "Programmes", roles: ROLES },

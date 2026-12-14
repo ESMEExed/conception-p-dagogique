@@ -3,6 +3,7 @@ import { exigerRole } from "@/lib/auth";
 import { supabaseServeur } from "@/lib/supabase/server";
 import { construireCarte, type ElementCarte } from "@/lib/cartographie";
 import { EnTete, LIBELLES_STATUTS } from "@/components/ui";
+import { FLUX, type Flux } from "@/lib/veille/regles";
 
 const formatDuree = (j: number) => (j === 0.5 ? "½ j" : `${String(j).replace(".", ",")} j`);
 
@@ -12,13 +13,17 @@ export default async function PageCartographie({ searchParams }: PageProps<"/car
   const filtre = (Array.isArray(voir) ? voir[0] : voir) ?? "tout";
   const supabase = await supabaseServeur();
 
-  const [familles, thematiques, catalogue, programmes, idees] = await Promise.all([
+  const [familles, thematiques, catalogue, programmes, idees, veille] = await Promise.all([
     supabase.from("familles").select("code, libelle, couleur_bandeau, couleur_titre, ordre"),
     supabase.from("thematiques").select("code, libelle, famille, ordre"),
     supabase.from("catalogue_existant").select("ref, titre, thematique, duree_jours"),
     supabase.from("programmes").select("id, ref, titre, thematique, statut"),
     // vide pour un formateur (RLS) ; les idées rejetées sortent de la carte
     supabase.from("idees").select("id, titre, thematique, score_total, catalogue").neq("statut", "rejetee"),
+    // signaux de veille rattachés à une thématique, hors notes archivées ou sans source
+    supabase.from("veille_notes").select("id, titre, thematique, flux, date_veille")
+      .not("thematique", "is", null).eq("aucune_source", false).neq("statut", "archivee")
+      .order("date_veille", { ascending: false }).limit(200),
   ]);
 
   const elements: ElementCarte[] = [
@@ -35,20 +40,25 @@ export default async function PageCartographie({ searchParams }: PageProps<"/car
       detail: [i.catalogue === "niche" ? "Niche" : "Socle", i.score_total != null ? `${i.score_total}/100` : null].filter(Boolean).join(" · "),
       lien: `/idees/${i.id}`,
     })),
+    ...(veille.data ?? []).map((v) => ({
+      cle: `v-${v.id}`, type: "veille" as const, ref: null, titre: v.titre, thematique: v.thematique,
+      detail: `${FLUX[v.flux as Flux].libelle} · ${new Date(v.date_veille).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" })}`,
+      lien: `/veille/${v.id}`,
+    })),
   ];
 
-  const types = ["catalogue", "programme", "idee"] as const;
+  const types = ["catalogue", "programme", "idee", "veille"] as const;
   const type = types.find((t) => t === filtre);
   const { colonnes, sansThematique } = construireCarte(familles.data ?? [], thematiques.data ?? [], elements, type);
   const filtres = [
-    { v: "tout", l: "Tout" }, { v: "catalogue", l: "Catalogue 2027" }, { v: "programme", l: "En conception" }, { v: "idee", l: "Idées" },
+    { v: "tout", l: "Tout" }, { v: "catalogue", l: "Catalogue 2027" }, { v: "programme", l: "En conception" }, { v: "idee", l: "Idées" }, { v: "veille", l: "Veille" },
   ];
 
   return (
     <>
       <EnTete
         titre="Cartographie de l’offre"
-        sousTitre="Vue par domaine : formations au catalogue, programmes en conception et idées, pour repérer les doublons et les zones vides."
+        sousTitre="Vue par domaine : formations au catalogue, programmes en conception, idées et signaux de veille, pour repérer les doublons, les zones vides et les sujets qui montent."
       />
       <div className="mb-5 flex flex-wrap items-center gap-6">
         <nav aria-label="Filtrer la cartographie" className="flex gap-2">
@@ -64,6 +74,7 @@ export default async function PageCartographie({ searchParams }: PageProps<"/car
           <li className="flex items-center gap-2"><i className="h-3.5 w-6 rounded bg-bleu" />Au catalogue</li>
           <li className="flex items-center gap-2"><i className="h-3.5 w-6 rounded border-2 border-dashed border-prune bg-white" />En conception</li>
           <li className="flex items-center gap-2"><i className="h-3.5 w-6 rounded border-2 border-lilas bg-creme" />Idée</li>
+          <li className="flex items-center gap-2"><i className="h-3.5 w-6 rounded border-l-4 border-rose bg-white" />Signal de veille</li>
         </ul>
       </div>
 
@@ -73,7 +84,7 @@ export default async function PageCartographie({ searchParams }: PageProps<"/car
             <header className="rounded-t-2xl px-5 py-4" style={{ background: col.couleur_bandeau, color: col.couleur_titre }}>
               <h2 id={`fam-${col.code}`} className="text-lg font-extrabold uppercase leading-tight">{col.libelle}</h2>
               <p className="mt-1 text-sm opacity-90">
-                {col.total.catalogue} au catalogue · {col.total.programme} en conception · {col.total.idee} idée{col.total.idee > 1 ? "s" : ""}
+                {col.total.catalogue} au catalogue · {col.total.programme} en conception · {col.total.idee} idée{col.total.idee > 1 ? "s" : ""} · {col.total.veille} {col.total.veille > 1 ? "signaux" : "signal"} de veille
               </p>
             </header>
             <div className="flex flex-1 flex-col gap-4 p-4">
@@ -82,12 +93,15 @@ export default async function PageCartographie({ searchParams }: PageProps<"/car
                   <h3 className="mb-2 border-b border-gris pb-1 text-xs font-extrabold uppercase tracking-wider text-bleu">
                     {b.libelle} <span className="font-normal text-texte">({b.elements.length})</span>
                   </h3>
-                  {b.elements.length ? (
+                  {b.elements.length > 0 && (
                     <ul className="flex flex-col gap-1.5">
                       {b.elements.map((e) => <Puce key={e.cle} e={e} />)}
                     </ul>
-                  ) : (
-                    <p className="rounded-lg border border-dashed border-framboise px-3 py-2 text-sm text-framboise-fonce">Zone vide : piste à explorer</p>
+                  )}
+                  {b.elements.every((e) => e.type === "veille") && (!type || !b.elements.length) && (
+                    <p className="mt-1.5 rounded-lg border border-dashed border-framboise px-3 py-2 text-sm text-framboise-fonce">
+                      {b.elements.length ? "Aucune offre : signal de veille à exploiter" : "Zone vide : piste à explorer"}
+                    </p>
                   )}
                 </div>
               ))}
@@ -111,11 +125,12 @@ function Puce({ e }: { e: ElementCarte }) {
     catalogue: "bg-bleu text-white",
     programme: "border-2 border-dashed border-prune bg-white text-nuit",
     idee: "border-2 border-lilas bg-creme text-nuit",
+    veille: "border-l-4 border-rose bg-white text-nuit shadow-sm",
   }[e.type];
   return (
     <li className={`rounded-lg px-3 py-1.5 text-sm leading-snug ${style}`}>
       <span className="flex justify-between gap-2 text-[11px] font-extrabold">
-        <span>{e.ref ?? (e.type === "idee" ? "IDÉE" : "SANS RÉF.")}</span>
+        <span>{e.ref ?? (e.type === "idee" ? "IDÉE" : e.type === "veille" ? "VEILLE" : "SANS RÉF.")}</span>
         <span className="font-semibold opacity-80">{e.detail}</span>
       </span>
       {e.lien ? <Link href={e.lien} className="hover:underline">{e.titre}</Link> : e.titre}

@@ -8,8 +8,10 @@ import { FormulaireGenerationIdees } from "./formulaire";
 
 export const maxDuration = 300;
 
-export default async function PageGenererIdees() {
+export default async function PageGenererIdees({ searchParams }: PageProps<"/idees/generer">) {
   await exigerRole("admin", "concepteur");
+  const { veille } = await searchParams;
+  const preselection = [veille].flat().filter((v): v is string => Boolean(v));
   const supabase = await supabaseServeur();
   const notes = await notesVeilleRecentes(supabase);
   const iaDisponible = iaConfiguree();
@@ -26,7 +28,7 @@ export default async function PageGenererIdees() {
           <p className="mt-1 text-texte">En attendant, vous pouvez <Link href="/idees/nouvelle" className="font-semibold text-bleu underline">saisir une idée</Link> et la noter vous-même.</p>
         </Carte>
       )}
-      <Carte><FormulaireGenerationIdees notes={notes} iaDisponible={iaDisponible} /></Carte>
+      <Carte><FormulaireGenerationIdees notes={notes} iaDisponible={iaDisponible} preselection={preselection} /></Carte>
     </>
   );
 }

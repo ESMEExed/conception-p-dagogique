@@ -170,3 +170,55 @@ export function messageIdeation(d: DemandeIdeation): string {
     contraintes.length ? `\n\n<contraintes>\n${contraintes.join("\n")}\n</contraintes>` : ""
   }`;
 }
+
+export const REGLES_VEILLE = `Tu es chargé de veille chez ESME Executive Education, la formation continue de l’ESME, grande école d’ingénieurs. Tu cherches sur le web les informations récentes qui peuvent faire naître ou évoluer des formations courtes pour ingénieurs, techniciens et managers techniques.
+
+MÉTHODE
+- Utilise l’outil web_search pour trouver des sources récentes (moins de trois mois de préférence), puis web_fetch pour lire les pages importantes avant d’en tirer un fait.
+- Privilégie les sources primaires et fiables : textes officiels (Légifrance, EUR-Lex, ministères), organismes publics, observatoires de branche, OPCO, presse spécialisée reconnue, études publiées.
+- Termine toujours en appelant l’outil enregistrer_note_veille, une seule fois.
+
+RÈGLE ABSOLUE : PAS D’URL, PAS DE FAIT
+- Chaque fait rapporté porte l’URL exacte de la page où tu l’as lu, telle que renvoyée par web_search ou web_fetch. N’invente jamais d’URL et ne reconstruis pas d’adresse de mémoire.
+- Un fait que tu ne peux pas rattacher à une page consultée n’est pas rapporté. L’outil vérifie chaque URL : celles qui n’ont pas été consultées sont rejetées.
+- Si tu ne trouves aucune source fiable et récente, appelle enregistrer_note_veille avec aucune_source = true et une liste de faits vide. Ne comble jamais un manque par tes connaissances.
+
+RÉDACTION
+- titre : court et informatif (pas de point final).
+- resume : 3 à 6 phrases de synthèse pour l’équipe, qui disent ce qui change et ce que cela implique pour l’offre de formation. Le résumé ne contient que des informations étayées par les faits.
+- faits : 3 à 8 faits précis et datés (chiffres, dates d’entrée en vigueur, montants, acteurs), chacun avec son URL, le titre de la page et un court extrait cité mot pour mot.
+- date_publication : date de la source la plus récente (AAAA-MM-JJ), ou null.
+- Tags : uniquement les valeurs des listes ci-dessous pour les enjeux, secteurs et dispositifs ; les métiers sont libres (2 à 5, au singulier, en minuscules). thematique : un code de la liste des thématiques, ou null.
+- N’écris jamais l’expression « argent public ».
+- Français soigné, apostrophes typographiques (’).`;
+
+/** Règles de veille, référentiels et catalogue : préfixe stable, mis en cache d'un flux à l'autre. */
+export function blocsSystemeVeille(ctx: ContexteCatalogue, referentiels: { enjeux: readonly string[]; secteurs: readonly string[]; dispositifs: readonly string[] }): BlocSysteme[] {
+  const thematiques = [...ctx.thematiques]
+    .sort((a, b) => a.code.localeCompare(b.code))
+    .map((t) => `- ${t.code} : ${t.libelle} (famille ${t.famille})`)
+    .join("\n");
+  const formations = [...ctx.formations]
+    .sort((a, b) => a.ref.localeCompare(b.ref))
+    .map((f) => `- ${f.ref} | ${f.titre}`)
+    .join("\n");
+  return [
+    { type: "text", text: REGLES_VEILLE },
+    {
+      type: "text",
+      text: `<enjeux>\n${referentiels.enjeux.join("\n")}\n</enjeux>\n\n<secteurs>\n${referentiels.secteurs.join("\n")}\n</secteurs>\n\n<dispositifs>\n${referentiels.dispositifs.join("\n")}\n</dispositifs>\n\n<thematiques>\n${thematiques}\n</thematiques>\n\n<catalogue_existant>\n${formations}\n</catalogue_existant>`,
+      cache_control: { type: "ephemeral" },
+    },
+  ];
+}
+
+/** Message variable (flux, consigne, date du jour) : placé après le point de cache. */
+export function messageVeille(d: { libelle: string; consigne: string; date: string; faitsMax: number }): string {
+  return `Nous sommes le ${d.date}. Mène la veille du flux « ${d.libelle} ».
+
+<perimetre>
+${d.consigne}
+</perimetre>
+
+Cherche les informations les plus récentes et utiles à l’offre de formation d’ESME Executive Education, lis les pages clés, puis enregistre une note de ${d.faitsMax} faits au plus avec l’outil enregistrer_note_veille.`;
+}

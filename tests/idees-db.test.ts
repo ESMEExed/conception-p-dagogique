@@ -39,13 +39,11 @@ beforeAll(async () => {
     ["admin", "concepteur", "lecteur", "formateur"].map((r) => connecter(`${r}@esme-forge.test`)),
   );
   poidsInitiaux = Object.fromEntries((await criteres(service)).map((c) => [c.code, c.poids]));
-  const { data } = await service
-    .from("veille_notes")
-    .insert({ flux: "metiers", titre: "TEST note : offres d’emploi IA en hausse", resume: "Résumé" })
-    .select("id")
-    .single();
-  noteId = data!.id;
-  await service.from("veille_sources").insert({ note_id: noteId, url: "https://exemple.fr/offres", titre: "Exemple" });
+  const { data } = await service.rpc("enregistrer_note_veille", {
+    p_note: { flux: "metiers", titre: "TEST note : offres d’emploi IA en hausse", resume: "Résumé" },
+    p_sources: [{ fait: "Offres en hausse", url: "https://exemple.fr/offres", titre: "Exemple" }],
+  });
+  noteId = data as string;
 });
 
 afterAll(async () => {
