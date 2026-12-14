@@ -14,7 +14,7 @@ Le plan complet (architecture, modèle de données, étapes) est dans [`docs/PLA
 | 4 | Import Excel / CSV / Word / PDF avec correspondance des colonnes | **terminée** |
 | 5 | Idéation avec note de pertinence détaillée | **terminée** (génération IA des idées : circuit vérifié, appel réel à tester avec la clé) |
 | 6 | Veille sourcée et planification hebdomadaire | **terminée** (recherche web réelle : circuit vérifié sur une API simulée, appel réel à tester avec la clé) |
-| 7 | Serveur MCP (connexion avec Claude) | à venir |
+| 7 | Serveur MCP (connexion avec Claude) | **terminée** (vérifiée avec l'inspecteur MCP et un client MCP réel ; branchement depuis votre Claude à faire après déploiement) |
 | 8 | Pipeline PROMPT4–19, déroulé détaillé, quiz | à venir |
 
 ### Étape 1 : ce qui fonctionne
@@ -100,6 +100,23 @@ Captures : [`etape5-idees.png`](docs/captures/etape5-idees.png), [`etape5-idee-d
 
 Captures : [`etape6-veille.png`](docs/captures/etape6-veille.png), [`etape6-note.png`](docs/captures/etape6-note.png), [`etape6-fait-sans-url.png`](docs/captures/etape6-fait-sans-url.png), [`etape6-cartographie.png`](docs/captures/etape6-cartographie.png).
 
+### Étape 7 : ce qui fonctionne
+
+- **Serveur MCP** sur `/api/mcp` (SDK officiel `@modelcontextprotocol/sdk`, transport Streamable HTTP, sans état : un serveur par requête). Cinq outils :
+  - `list_programmes` : programmes accessibles (filtres statut, thématique, texte dans le titre ou la référence), avec lien vers l'application ;
+  - `get_programme` : fiche complète par identifiant ou par référence (« IA 300 », « ia300 ») ;
+  - `create_programme_from_table` : brouillons créés depuis un tableau, avec **la même conversion que l'import** (correspondance des colonnes proposée et corrigeable, rien d'inventé, doublons écartés) ; aperçu d'abord, création avec `creer: true` ; origine « mcp » ;
+  - `add_idee` : idée ajoutée au portefeuille avec les règles ESME (thématique exclue → rejetée avec motif, alerte plateau, « argent public » refusé), notes sur 10 converties selon la pondération, note /100 calculée par la base, liens vers les notes de veille ;
+  - `search_veille` : notes de veille avec **chaque fait et son URL**.
+- **Jetons personnels** (page « Accès Claude (MCP) », admin, concepteurs, lecteurs) : jeton aléatoire de 256 bits affiché une seule fois avec la commande Claude Code prête à copier ; seul son hash SHA-256 est stocké ; validité 30 jours, 90 jours, 1 an ou sans expiration ; dernier usage affiché ; révocation définitive (un jeton révoqué ne peut pas être réactivé). L'admin voit et peut révoquer les jetons actifs de tous les comptes. Un compte désactivé ne peut plus utiliser ses jetons.
+- **Droits** : chaque appel agit avec la session Supabase du propriétaire du jeton, ouverte côté serveur (aucun e-mail envoyé) et gardée en mémoire jusqu'à son expiration. **Toutes les requêtes passent donc par la RLS de son rôle** : un lecteur lit sans écrire, un formateur ne voit que ses programmes et pas la veille, la création est réservée à l'équipe. Les lectures de fiche, créations et ajouts d'idées sont inscrits au journal (`via: mcp`). Sans jeton valide : 401 avec `WWW-Authenticate: Bearer`.
+- **Brancher Claude Code** : créer un jeton, puis lancer la commande affichée :
+  `claude mcp add --transport http esme-forge https://<domaine>/api/mcp --header "Authorization: Bearer forge_…"`.
+  Les connecteurs partagés de claude.ai exigent OAuth, prévu plus tard (voir le plan).
+- Vérifications : l'inspecteur MCP officiel (`npx @modelcontextprotocol/inspector --cli … --method tools/list`, puis `tools/call search_veille`) liste les cinq outils et renvoie les faits avec leurs URL ; un client MCP réel est utilisé dans les tests d'intégration et de bout en bout.
+
+Captures : [`etape7-jeton.png`](docs/captures/etape7-jeton.png), [`etape7-acces-claude.png`](docs/captures/etape7-acces-claude.png).
+
 **Reste à faire pour clore l'étape 2** : lancer la génération réelle de « IA générative pour chefs de projet industriels » une fois `ANTHROPIC_API_KEY` disponible (`npm run test:e2e` l'exécute automatiquement), puis comparer la fiche obtenue à une fiche du catalogue.
 
 Captures : [`docs/captures/`](docs/captures).
@@ -144,19 +161,19 @@ Comptes de démonstration (local uniquement) : `admin@`, `concepteur@`, `formate
 npm test
 ```
 
-Tests unitaires (règles ESME, références, format texte des sections, différences, prompt mis en cache, export Word, lecture des vrais fichiers sources : classeur Excel 2027, catalogue PDF, fiches « Fiche Prog », aller-retour Word) et tests d'intégration contre la base locale : rôles, RLS, versions simultanées, droits du formateur selon le statut, commentaires, propositions IA, import de bout en bout avec doublons, idées (calcul du score, règles d'exclusion, plateau, post-traitement de la sortie du modèle, export Excel relu, RLS, ré-échelonnement des notes), veille (rejet d'un fait sans URL ou d'une URL non consultée, note « aucune source », boucle de recherche avec reprise après pause sur une API simulée, enregistrement et journal d'exécution, contraintes SQL, RLS, secret de la route planifiée) (166 tests).
+Tests unitaires (règles ESME, références, format texte des sections, différences, prompt mis en cache, export Word, lecture des vrais fichiers sources : classeur Excel 2027, catalogue PDF, fiches « Fiche Prog », aller-retour Word) et tests d'intégration contre la base locale : rôles, RLS, versions simultanées, droits du formateur selon le statut, commentaires, propositions IA, import de bout en bout avec doublons, idées (calcul du score, règles d'exclusion, plateau, post-traitement de la sortie du modèle, export Excel relu, RLS, ré-échelonnement des notes), veille (rejet d'un fait sans URL ou d'une URL non consultée, note « aucune source », boucle de recherche avec reprise après pause sur une API simulée, enregistrement et journal d'exécution, contraintes SQL, RLS, secret de la route planifiée), serveur MCP (jetons hachés, révocation définitive, expiration, session au nom du propriétaire soumise à la RLS, les cinq outils appelés par un client MCP réel, droits par rôle) (180 tests).
 
 ```bash
 npm run build && npm run test:e2e
 ```
 
-Parcours de bout en bout dans Chromium : vrai lien magique, navigation et refus d'accès par rôle, réglages, cartographie, rendu de la fiche IA 300, exports PDF et Word, édition par section et versions, proposition IA acceptée ou refusée, circuit formateur et verrouillage à la validation, import Excel (correspondance, valeurs par défaut), import du catalogue PDF (doublons, fiche fidèle, lien depuis la cartographie), import Word, idées (saisie notée, rejet motivé, statut, brouillon de fiche depuis une idée, cartographie, export Excel avec moyennes, lecteur en lecture seule), veille (fait sans URL refusé avec message, note sourcée, filtres, lien vers l'idéation, signal sur la cartographie, lecteur en lecture seule, route planifiée refusée sans secret) (24 tests). Si `ANTHROPIC_API_KEY` est définie, un test supplémentaire génère réellement la fiche « IA générative pour chefs de projet industriels » (appel payant, quelques minutes) et enregistre sa capture et son PDF dans `docs/captures/`.
+Parcours de bout en bout dans Chromium : vrai lien magique, navigation et refus d'accès par rôle, réglages, cartographie, rendu de la fiche IA 300, exports PDF et Word, édition par section et versions, proposition IA acceptée ou refusée, circuit formateur et verrouillage à la validation, import Excel (correspondance, valeurs par défaut), import du catalogue PDF (doublons, fiche fidèle, lien depuis la cartographie), import Word, idées (saisie notée, rejet motivé, statut, brouillon de fiche depuis une idée, cartographie, export Excel avec moyennes, lecteur en lecture seule), veille (fait sans URL refusé avec message, note sourcée, filtres, lien vers l'idéation, signal sur la cartographie, lecteur en lecture seule, route planifiée refusée sans secret), serveur MCP (jeton créé dans l'interface, appels par un client MCP en HTTP, idée créée depuis Claude visible dans l'application, révocation effective, 401 sans jeton) (27 tests). Si `ANTHROPIC_API_KEY` est définie, un test supplémentaire génère réellement la fiche « IA générative pour chefs de projet industriels » (appel payant, quelques minutes) et enregistre sa capture et son PDF dans `docs/captures/`.
 
 ## Mise en production (Vercel + Supabase cloud)
 
 1. Créer le projet Supabase, puis appliquer les migrations : `npx supabase link` puis `npx supabase db push`.
 2. Dans Supabase → Authentication : URL du site = URL Vercel, ajouter `https://<domaine>/auth/callback` aux URL de redirection, configurer un SMTP d'envoi.
-3. Dans Vercel, renseigner les variables de `.env.example` (la clé service, la clé Anthropic et `CRON_SECRET` uniquement côté serveur). Le Cron hebdomadaire de `vercel.json` est activé au déploiement en production. La génération d'une fiche dure une à trois minutes : la page déclare `maxDuration = 300`, ce qui suppose un plan Vercel qui l'autorise.
+3. Dans Vercel, renseigner les variables de `.env.example` (la clé service, la clé Anthropic et `CRON_SECRET` uniquement côté serveur). Le Cron hebdomadaire de `vercel.json` est activé au déploiement en production. Le serveur MCP n'a besoin d'aucun secret de plus (clé service déjà présente) ; `NEXT_PUBLIC_SITE_URL` doit être l'adresse publique, car c'est elle qui est affichée dans la commande Claude Code. La génération d'une fiche dure une à trois minutes : la page déclare `maxDuration = 300`, ce qui suppose un plan Vercel qui l'autorise.
 4. Export PDF sur Vercel : les fonctions Vercel n'embarquent pas Chromium. Ajouter un Chromium compatible serverless (par exemple `@sparticuz/chromium`, chemin passé dans `PDF_CHROMIUM_PATH`), ou utiliser « Aperçu impression » puis « Enregistrer au format PDF » du navigateur, qui donne le même rendu.
 5. Créer le premier compte admin : inviter l'adresse depuis le tableau de bord Supabase, puis lui donner le rôle `admin` dans `app_metadata` (`{"role": "admin"}`).
 
@@ -170,6 +187,7 @@ src/lib/roles.ts       rôles et navigation par rôle
 src/lib/scoring.ts     note de pertinence (pondération, score)
 src/lib/idees/         idéation : référentiels (enjeux, secteurs), règles d'exclusion et de plateau, enregistrement, post-traitement IA, export Excel
 src/lib/veille/        veille : flux, règle « pas d'URL, pas de fait », tags, exécution d'un flux, saisie manuelle, secret du Cron
+src/lib/mcp/           serveur MCP : jetons (hash, session au nom du propriétaire), outils, déclaration des outils et de leurs schémas
 src/lib/tableur.ts     écriture d'un classeur .xlsx (en-tête figé, ligne de moyennes avec formules)
 src/lib/fiche/         schéma de fiche, règles ESME (normalisation, contrôles, durées, références), fiche exemple IA 300
 src/lib/ia/            client Anthropic, prompts système mis en cache, génération de fiche et d'idées, recherche web de veille

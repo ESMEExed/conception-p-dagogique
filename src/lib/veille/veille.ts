@@ -57,10 +57,19 @@ export class NoteInvalide extends Error {
 const COLONNES_NOTE =
   "id, flux, titre, resume, date_publication, date_veille, thematique, tags_enjeux, tags_secteurs, tags_metiers, tags_dispositifs, statut, origine, modele, aucune_source, veille_sources (id, fait, url, titre, extrait_cite, date_consultation)";
 
-export type FiltresVeille = { flux?: string; enjeu?: string; secteur?: string; dispositif?: string; metier?: string; statut?: string; q?: string };
+export type FiltresVeille = {
+  flux?: string; enjeu?: string; secteur?: string; dispositif?: string; metier?: string; statut?: string;
+  /** Titre contient */
+  q?: string;
+  /** Titre ou résumé contient (recherche MCP) */
+  texte?: string;
+  /** Notes de veille datées de ce jour ou après (AAAA-MM-JJ) */
+  depuis?: string;
+  limite?: number;
+};
 
 export async function listerNotes(supabase: SupabaseClient, f: FiltresVeille = {}): Promise<NoteVeille[]> {
-  let req = supabase.from("veille_notes").select(COLONNES_NOTE).order("date_veille", { ascending: false }).limit(200);
+  let req = supabase.from("veille_notes").select(COLONNES_NOTE).order("date_veille", { ascending: false }).limit(f.limite ?? 200);
   if (f.flux) req = req.eq("flux", f.flux);
   if (f.enjeu) req = req.contains("tags_enjeux", [f.enjeu]);
   if (f.secteur) req = req.contains("tags_secteurs", [f.secteur]);
@@ -69,6 +78,12 @@ export async function listerNotes(supabase: SupabaseClient, f: FiltresVeille = {
   if (f.statut) req = req.eq("statut", f.statut);
   else req = req.neq("statut", "archivee");
   if (f.q) req = req.ilike("titre", `%${f.q.replace(/[%_]/g, "")}%`);
+  if (f.texte) {
+    // Caractères réservés de la syntaxe « or » de PostgREST retirés
+    const t = f.texte.replace(/[%_,()*\\"]/g, " ").trim();
+    if (t) req = req.or(`titre.ilike.%${t}%,resume.ilike.%${t}%`);
+  }
+  if (f.depuis && /^\d{4}-\d{2}-\d{2}$/.test(f.depuis)) req = req.gte("date_veille", f.depuis);
   const { data, error } = await req;
   if (error) throw new Error(error.message);
   return (data ?? []) as NoteVeille[];

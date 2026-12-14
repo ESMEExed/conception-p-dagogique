@@ -55,7 +55,7 @@ export class RefDejaPrise extends Error {}
 export async function creerProgramme(
   supabase: SupabaseClient,
   fiche: Fiche,
-  options: { auteur: string; origine: "libre" | "import"; motif: string; ref?: string | null },
+  options: { auteur: string; origine: "libre" | "import" | "mcp"; motif: string; ref?: string | null },
 ): Promise<string> {
   let programmeId: string | null = null;
   for (let essai = 0; essai < 3 && !programmeId; essai++) {
