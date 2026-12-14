@@ -28,6 +28,7 @@ Le plan complet (architecture, modèle de données, étapes) est dans [`docs/PLA
 - **Modèle de données complet** (toutes les tables des étapes 1 à 8), avec les référentiels du catalogue 2027 : 4 familles et leurs couleurs de fiche, 16 thématiques, les 48 formations existantes, les 6 critères de pertinence et les mentions fixes.
 - **Journal d'audit** automatique (qui, quand, quels champs) sur les tables métier, consultable par l'admin.
 - **Administration** : invitation et rôles des utilisateurs, pondération des critères (contrôle somme = 100), journal.
+- **Cartographie par domaine** (`/cartographie`) : l'offre en 4 familles et leurs sous-thématiques, en croisant le catalogue 2027, les programmes en conception et les idées ; filtres, zones vides signalées. Vue mise à jour à chaque étape.
 - **Interface à la charte** : Kumbh Sans, bleu ESME `#174290`, framboise `#EB63A0`, couleurs secondaires, trame de points.
 
 Captures : [`docs/captures/`](docs/captures).
@@ -72,13 +73,13 @@ Comptes de démonstration (local uniquement) : `admin@`, `concepteur@`, `formate
 npm test
 ```
 
-Tests unitaires et tests d'intégration des rôles contre la base locale (25 tests).
+Tests unitaires et tests d'intégration des rôles contre la base locale (30 tests).
 
 ```bash
 npm run build && npm run test:e2e
 ```
 
-Parcours de bout en bout dans Chromium : vrai lien magique, navigation et refus d'accès par rôle, réglages (5 tests).
+Parcours de bout en bout dans Chromium : vrai lien magique, navigation et refus d'accès par rôle, réglages, cartographie (6 tests).
 
 ## Mise en production (Vercel + Supabase cloud)
 

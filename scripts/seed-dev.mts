@@ -48,3 +48,18 @@ for (const c of COMPTES_DEMO) {
 const adminEmail = process.env.ADMIN_EMAIL;
 if (adminEmail) console.log(`admin       ${adminEmail} : ${await assurerCompte(adminEmail, "Administratrice", "admin")}`);
 console.log(`\nMot de passe des comptes de démonstration (local uniquement) : ${MOT_DE_PASSE_DEMO}`);
+
+// Quelques objets de démonstration pour illustrer la cartographie (local uniquement)
+const { count } = await admin.from("programmes").select("*", { count: "exact", head: true }).like("titre", "%(démo)");
+if (!count) {
+  await admin.from("programmes").insert({
+    titre: "Pilotez vos projets industriels avec l'IA générative (démo)", thematique: "IA", statut: "brouillon",
+  });
+  await admin.from("idees").insert([
+    { titre: "Cyber-résilience des réseaux énergétiques (démo)", thematique: "CYB", catalogue: "niche",
+      enjeu: "Cybersécurité et résilience", score_total: 82 },
+    { titre: "Orchestrer des agents IA pour ingénieurs (démo)", thematique: "IA", catalogue: "niche",
+      enjeu: "IA et transformation numérique", score_total: 88 },
+  ]);
+  console.log("Objets de démonstration ajoutés (1 programme, 2 idées).");
+}

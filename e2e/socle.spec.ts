@@ -52,7 +52,7 @@ test("une adresse inconnue reçoit la même réponse, sans e-mail", async ({ pag
 test("admin : tableau de bord, administration et pondération", async ({ page }) => {
   await seConnecter(page, "admin");
   const nav = page.getByRole("navigation", { name: "Navigation principale" });
-  for (const l of ["Tableau de bord", "Veille", "Idées", "Programmes", "Import", "Utilisateurs", "Réglages", "Journal"]) {
+  for (const l of ["Tableau de bord", "Cartographie", "Veille", "Idées", "Programmes", "Import", "Utilisateurs", "Réglages", "Journal"]) {
     await expect(nav.getByRole("link", { name: new RegExp(`^${l}`) })).toBeVisible();
   }
   await page.screenshot({ path: "docs/captures/etape1-tableau-de-bord.png", fullPage: true });
@@ -77,7 +77,7 @@ test("admin : tableau de bord, administration et pondération", async ({ page })
 test("formateur : accès limité à ses programmes", async ({ page }) => {
   await seConnecter(page, "formateur");
   const nav = page.getByRole("navigation", { name: "Navigation principale" });
-  await expect(nav.getByRole("link")).toHaveCount(2);
+  await expect(nav.getByRole("link")).toHaveCount(3);
   await page.goto("/utilisateurs");
   await expect(page).toHaveURL(/\/\?refus=1$/);
   await expect(page.getByText("Cette page est réservée à un autre rôle.")).toBeVisible();
@@ -91,4 +91,18 @@ test("se déconnecter ramène à la page de connexion", async ({ page }) => {
   await expect(page).toHaveURL(/\/connexion$/);
   await page.goto("/");
   await expect(page).toHaveURL(/\/connexion$/);
+});
+
+test("cartographie : l'offre par domaine, filtrable", async ({ page }) => {
+  await seConnecter(page, "concepteur");
+  await page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Cartographie" }).click();
+  for (const f of ["Énergies & services", "Industrie", "Numérique", "Management de la transformation"]) {
+    await expect(page.getByRole("heading", { name: f, level: 2 })).toBeVisible();
+  }
+  await expect(page.getByText("IA 100", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.screenshot({ path: "docs/captures/cartographie.png", fullPage: true });
+  await page.getByRole("link", { name: "Idées" , exact: true }).last().click();
+  await expect(page).toHaveURL(/voir=idee/);
+  await expect(page.getByText("IA 100", { exact: true })).toHaveCount(0);
 });

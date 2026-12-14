@@ -134,6 +134,16 @@ Tests : Vitest (règles, schémas, score, mapping), Playwright (parcours et rend
 
 ---
 
+## 5 bis. Vue transversale : cartographie par domaine (toujours présente)
+
+Page `/cartographie`, visible par tous les rôles : l'offre en 4 colonnes (Énergies & services, Industrie, Numérique, Management de la transformation), découpées par sous-thématique, avec trois natures d'éléments, filtrables :
+
+- **au catalogue 2027** (pavé plein) ;
+- **en conception** (pointillés, avec le statut) ;
+- **idées** (contour lilas, avec socle/niche et note sur 100).
+
+Une sous-thématique sans rien est signalée « zone vide : piste à explorer ». Chaque étape alimente cette vue : programmes générés (étape 2), lignes importées (étape 4), idées notées (étape 5). Un programme publié dont la référence est déjà au catalogue n'est pas compté deux fois.
+
 ## 6. Contraintes techniques de cette session à connaître
 
 - Le réseau de cette session cloud **n'autorise pas `api.anthropic.com` ni `*.supabase.co`**. Pour vérifier une vraie génération (exigée à l'étape 2), il faut autoriser l'hôte Anthropic et fournir une clé (formulaire sécurisé, jamais dans le chat ni dans le code).
