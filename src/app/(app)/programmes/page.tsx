@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { exigerRole } from "@/lib/auth";
 import { supabaseServeur } from "@/lib/supabase/server";
 import { estEquipe } from "@/lib/roles";
@@ -17,9 +18,9 @@ export default async function PageProgrammes() {
         titre="Programmes"
         sousTitre={profil.role === "formateur" ? "Les programmes qui vous sont attribués." : "Le portefeuille de fiches, du brouillon à la publication."}
         actions={estEquipe(profil.role) && (
-          <button disabled title="Disponible à l’étape 2" className="rounded-full bg-bleu px-5 py-2.5 font-bold text-white opacity-50">
+          <Link href="/programmes/nouveau" className="rounded-full bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit">
             Nouveau programme
-          </button>
+          </Link>
         )}
       />
       <Carte className="p-0">
@@ -33,7 +34,7 @@ export default async function PageProgrammes() {
               return (
                 <tr key={p.id}>
                   <td className="px-5 py-3 font-bold text-bleu">{p.ref ?? "—"}</td>
-                  <td>{p.titre}</td>
+                  <td><Link href={`/programmes/${p.id}`} className="font-semibold text-nuit hover:text-bleu hover:underline">{p.titre}</Link></td>
                   <td>
                     {t && <span className="inline-flex items-center gap-2"><i className="h-3 w-3 rounded-full" style={{ background: t.familles.couleur_bandeau }} />{t.libelle}</span>}
                   </td>

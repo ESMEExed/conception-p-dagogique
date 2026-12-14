@@ -1,6 +1,7 @@
 // Crée les comptes de démonstration (un par rôle) sur l'instance Supabase locale.
 // Usage : npm run seed:dev   (lit .env.local)
 import { createClient } from "@supabase/supabase-js";
+import { FICHE_IA_300 } from "../src/lib/fiche/exemples.ts";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -62,4 +63,21 @@ if (!count) {
       enjeu: "IA et transformation numérique", score_total: 88 },
   ]);
   console.log("Objets de démonstration ajoutés (1 programme, 2 idées).");
+}
+
+// Fiche de référence : IA 300 transcrite du catalogue 2027 (p. 34). Elle sert à comparer
+// le rendu Forge (écran, PDF, Word) à la fiche imprimée ; ce n'est pas une génération IA.
+const { count: refRendu } = await admin.from("programmes").select("*", { count: "exact", head: true }).eq("ref", "IA 300");
+if (!refRendu) {
+  const f = FICHE_IA_300;
+  const { data: p, error } = await admin.from("programmes").insert({
+    ref: "IA 300", thematique: f.thematique, titre: f.titre, duree_jours: f.duree_jours, duree_heures: f.duree_jours * 7,
+    modalite: f.modalite, catalogue: f.catalogue, dispositifs: f.dispositifs, statut: "publie", origine: "import",
+    version_courante: 1,
+  }).select("id").single();
+  if (error) throw error;
+  const types = ["public_cible", "objectif_general", "objectifs", "prerequis", "methodes", "programme", "les_plus", "plateau_technique", "note_conception"] as const;
+  await admin.from("programme_sections").insert(types.map((type, ordre) => ({ programme_id: p.id, type, ordre, contenu: { valeur: f[type] } })));
+  await admin.from("versions").insert({ programme_id: p.id, numero: 1, snapshot: f, motif: "Transcription du catalogue 2027 (p. 34)" });
+  console.log("Fiche de référence IA 300 ajoutée.");
 }

@@ -9,7 +9,7 @@ Le plan complet (architecture, modèle de données, étapes) est dans [`docs/PLA
 | Étape | Contenu | État |
 |---|---|---|
 | 1 | Socle : authentification, rôles, modèle de données, charte | **terminée** |
-| 2 | Génération libre → fiche catalogue → PDF / Word | à venir |
+| 2 | Génération libre → fiche catalogue → PDF / Word | **construite, en attente de la génération réelle de validation** |
 | 3 | Éditeur formateur, réécriture IA en diff, versions, commentaires | à venir |
 | 4 | Import Excel / CSV / Word / PDF avec correspondance des colonnes | à venir |
 | 5 | Idéation avec note de pertinence détaillée | à venir |
@@ -30,6 +30,22 @@ Le plan complet (architecture, modèle de données, étapes) est dans [`docs/PLA
 - **Administration** : invitation et rôles des utilisateurs, pondération des critères (contrôle somme = 100), journal.
 - **Cartographie par domaine** (`/cartographie`) : l'offre en 4 familles et leurs sous-thématiques, en croisant le catalogue 2027, les programmes en conception et les idées ; filtres, zones vides signalées. Vue mise à jour à chaque étape.
 - **Interface à la charte** : Kumbh Sans, bleu ESME `#174290`, framboise `#EB63A0`, couleurs secondaires, trame de points.
+
+### Étape 2 : ce qui fonctionne
+
+- **Nouveau programme** (`/programmes/nouveau`, admin et concepteurs) : une idée libre (« IA générative pour chefs de projet industriels »), des contraintes facultatives (thématique, durée, modalité, catalogue, public), et Claude (`claude-opus-5-5`, réflexion adaptative, effort élevé) rédige la fiche complète en sortie structurée (schéma Zod validé).
+- **Mise en cache du prompt** : règles ESME, signature pédagogique intégrale, liste des 48 formations du catalogue et fiche exemple IA 300 forment un préfixe stable avec un point de cache ; seule l'idée change d'une génération à l'autre. Les jetons relus depuis le cache sont affichés sur chaque programme.
+- **Repli côté serveur** (`fallbacks: "default"`) : si le modèle décline une demande, l'API la rejoue sur un modèle de repli au lieu d'échouer ; les refus et les réponses tronquées sont détectés et expliqués.
+- **Règles ESME appliquées après génération**, de façon déterministe : prérequis terminés par « Auto-positionnement individuel initial. », méthodes introduites par « Une pédagogie active et expérientielle combinant : », ligne « Évaluation individuelle finale des acquis », durée à la demi-journée. Alertes **à corriger** (« argent public », thématique exclue, plateau technique sans « via partenaire / site employeur », sauf fabrication additive) et **à vérifier** (titre non impératif, nombre d'objectifs…).
+- **Référence attribuée automatiquement** (pas de 10 après la plus haute de la thématique, catalogue imprimé compris : la prochaine en IA est IA 430).
+- **Rendu au format catalogue** : bandeau à la couleur de la famille, cartouches durée/modalité et réf., colonne crème, encart « Les + », programme séquencé, contact, mentions handicap et NDA.
+- **Exports** : PDF A4 (Chromium, police Kumbh Sans embarquée, une page) et Word `.docx` (même structure et mêmes couleurs ; installer la police Kumbh Sans pour une typographie identique). Chaque export est journalisé.
+- **Traçabilité** : version 1 enregistrée, étape « generation_fiche » (idée, contraintes, modèle, alertes, jetons) et entrée de journal.
+- **Fiche de référence IA 300** transcrite du catalogue (p. 34) dans les données de démonstration : elle sert à comparer le rendu Forge à la fiche imprimée.
+
+Comparaison visuelle : [`docs/captures/etape2-fiche-ia300.png`](docs/captures/etape2-fiche-ia300.png) (rendu Forge) face à la page 34 du catalogue 2027.
+
+**Reste à faire pour clore l'étape 2** : lancer la génération réelle de « IA générative pour chefs de projet industriels » une fois `ANTHROPIC_API_KEY` disponible (`npm run test:e2e` l'exécute automatiquement), puis comparer la fiche obtenue à une fiche du catalogue.
 
 Captures : [`docs/captures/`](docs/captures).
 
@@ -73,20 +89,21 @@ Comptes de démonstration (local uniquement) : `admin@`, `concepteur@`, `formate
 npm test
 ```
 
-Tests unitaires et tests d'intégration des rôles contre la base locale (30 tests).
+Tests unitaires (règles ESME, références, sections, prompt mis en cache, export Word) et tests d'intégration des rôles contre la base locale (47 tests).
 
 ```bash
 npm run build && npm run test:e2e
 ```
 
-Parcours de bout en bout dans Chromium : vrai lien magique, navigation et refus d'accès par rôle, réglages, cartographie (6 tests).
+Parcours de bout en bout dans Chromium : vrai lien magique, navigation et refus d'accès par rôle, réglages, cartographie, rendu de la fiche IA 300, exports PDF et Word (9 tests). Si `ANTHROPIC_API_KEY` est définie, un dixième test génère réellement la fiche « IA générative pour chefs de projet industriels » (appel payant, quelques minutes) et enregistre sa capture et son PDF dans `docs/captures/`.
 
 ## Mise en production (Vercel + Supabase cloud)
 
 1. Créer le projet Supabase, puis appliquer les migrations : `npx supabase link` puis `npx supabase db push`.
 2. Dans Supabase → Authentication : URL du site = URL Vercel, ajouter `https://<domaine>/auth/callback` aux URL de redirection, configurer un SMTP d'envoi.
-3. Dans Vercel, renseigner les variables de `.env.example` (la clé service et la clé Anthropic uniquement côté serveur).
-4. Créer le premier compte admin : inviter l'adresse depuis le tableau de bord Supabase, puis lui donner le rôle `admin` dans `app_metadata` (`{"role": "admin"}`).
+3. Dans Vercel, renseigner les variables de `.env.example` (la clé service et la clé Anthropic uniquement côté serveur). La génération d'une fiche dure une à trois minutes : la page déclare `maxDuration = 300`, ce qui suppose un plan Vercel qui l'autorise.
+4. Export PDF sur Vercel : les fonctions Vercel n'embarquent pas Chromium. Ajouter un Chromium compatible serverless (par exemple `@sparticuz/chromium`, chemin passé dans `PDF_CHROMIUM_PATH`), ou utiliser « Aperçu impression » puis « Enregistrer au format PDF » du navigateur, qui donne le même rendu.
+5. Créer le premier compte admin : inviter l'adresse depuis le tableau de bord Supabase, puis lui donner le rôle `admin` dans `app_metadata` (`{"role": "admin"}`).
 
 ## Organisation du code
 
@@ -96,6 +113,10 @@ src/proxy.ts           rafraîchissement de session et redirection des visiteurs
 src/lib/auth.ts        profil courant, contrôle de rôle des pages et actions serveur
 src/lib/roles.ts       rôles et navigation par rôle
 src/lib/scoring.ts     note de pertinence (pondération, score)
+src/lib/fiche/         schéma de fiche, règles ESME (normalisation, contrôles, durées, références), fiche exemple IA 300
+src/lib/ia/            client Anthropic, prompt système mis en cache, génération de fiche
+src/lib/export/        export Word (.docx) ; l'export PDF est dans src/app/api/programmes/[id]/pdf
+src/components/fiche-catalogue.tsx   rendu d'une fiche au format du catalogue (écran, impression, PDF)
 src/app/(app)/         pages de l'application connectée
 sources/               documents de référence (charte, catalogue, signature pédagogique, déroulés types)
 tests/  e2e/           Vitest (unitaires + RLS) et Playwright

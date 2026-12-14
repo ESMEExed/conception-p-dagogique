@@ -42,3 +42,18 @@ body {
   outline: 3px solid var(--color-framboise);
   outline-offset: 2px;
 }
+
+/* Impression et export PDF des fiches : A4 sans marge, couleurs conservées */
+@page {
+  size: A4;
+  margin: 0;
+}
+@media print {
+  body {
+    background: white;
+  }
+  .fiche-catalogue {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

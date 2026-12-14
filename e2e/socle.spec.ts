@@ -1,37 +1,7 @@
 // Parcours réel : lien magique via la boîte de test locale (Mailpit), navigation et accès par rôle.
 // Prérequis : Supabase local démarré, `npm run seed:dev`, application construite (`npm run build`).
-import { test, expect, type Page } from "@playwright/test";
-
-const MAILPIT = "http://127.0.0.1:54324";
-
-async function viderBoite() {
-  await fetch(`${MAILPIT}/api/v1/messages`, { method: "DELETE" });
-}
-
-async function lienMagique(email: string): Promise<string> {
-  for (let i = 0; i < 30; i++) {
-    const r = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`);
-    const { messages } = await r.json();
-    if (messages?.length) {
-      const msg = await (await fetch(`${MAILPIT}/api/v1/message/${messages[0].ID}`)).json();
-      const lien = (msg.Text as string).match(/https?:\/\/\S+/)?.[0];
-      if (lien) return lien.replace(/&amp;/g, "&");
-    }
-    await new Promise((res) => setTimeout(res, 500));
-  }
-  throw new Error(`Aucun e-mail reçu pour ${email}`);
-}
-
-async function seConnecter(page: Page, role: string) {
-  const email = `${role}@esme-forge.test`;
-  await viderBoite();
-  await page.goto("/connexion");
-  await page.getByLabel("Adresse e-mail professionnelle").fill(email);
-  await page.getByRole("button", { name: "Recevoir mon lien de connexion" }).click();
-  await expect(page.getByRole("status")).toContainText("lien de connexion vient d’être envoyé");
-  await page.goto(await lienMagique(email));
-  await expect(page.getByRole("navigation", { name: "Navigation principale" })).toBeVisible();
-}
+import { test, expect } from "@playwright/test";
+import { MAILPIT, seConnecter, viderBoite } from "./outils";
 
 test("un visiteur non connecté est redirigé vers la connexion", async ({ page }) => {
   await page.goto("/programmes");

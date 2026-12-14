@@ -1,0 +1,64 @@
+"use server";
+import { redirect } from "next/navigation";
+import * as z from "zod/v4";
+import { exigerRole } from "@/lib/auth";
+import { supabaseServeur } from "@/lib/supabase/server";
+import { genererFiche } from "@/lib/ia/generer-fiche";
+import { messageErreurIA } from "@/lib/ia/client";
+import { contexteCatalogue, enregistrerNouvelleFiche, modeles } from "@/lib/programmes";
+
+export type Etat = { erreur?: string; idee?: string };
+
+const Demande = z.object({
+  idee: z.string().trim().min(15, "Décrivez l’idée en une ou deux phrases (15 caractères minimum).").max(4000),
+  thematique: z.string().optional(),
+  duree_jours: z.coerce.number().refine((n) => [0.5, 1, 2, 3, 4, 5].includes(n)).optional(),
+  modalite: z.string().max(60).optional(),
+  catalogue: z.enum(["socle", "niche"]).optional(),
+  public: z.string().max(300).optional(),
+});
+
+const vide = (v: FormDataEntryValue | null) => (v === null || v === "" ? undefined : String(v));
+
+export async function genererProgramme(_: Etat, form: FormData): Promise<Etat> {
+  const profil = await exigerRole("admin", "concepteur");
+  const brut = {
+    idee: String(form.get("idee") ?? ""),
+    thematique: vide(form.get("thematique")),
+    duree_jours: vide(form.get("duree_jours")),
+    modalite: vide(form.get("modalite")),
+    catalogue: vide(form.get("catalogue")),
+    public: vide(form.get("public")),
+  };
+  const lu = Demande.safeParse(brut);
+  if (!lu.success) return { erreur: lu.error.issues[0].message, idee: brut.idee };
+  const demande = lu.data;
+
+  const supabase = await supabaseServeur();
+  let id: string;
+  try {
+    const [ctx, m] = await Promise.all([contexteCatalogue(supabase), modeles(supabase)]);
+    const resultat = await genererFiche(demande, ctx, m.conception);
+    const fiche = demande.thematique ? { ...resultat.fiche, thematique: demande.thematique } : resultat.fiche;
+    if (!ctx.thematiques.some((t) => t.code === fiche.thematique)) {
+      return { erreur: `Thématique inconnue proposée par le modèle : ${fiche.thematique}.`, idee: brut.idee };
+    }
+    const { idee, ...contraintes } = demande;
+    id = await enregistrerNouvelleFiche(
+      supabase,
+      fiche,
+      { idee, contraintes, modele: resultat.modele, alertes: resultat.alertes, usage: resultat.usage },
+      profil.id,
+    );
+    await supabase.rpc("journaliser", {
+      p_action: "generation_fiche",
+      p_objet_type: "programme",
+      p_objet_id: id,
+      p_details: { modele: resultat.modele, usage: resultat.usage, alertes: resultat.alertes.length },
+    });
+  } catch (e) {
+    console.error("Génération de fiche :", e);
+    return { erreur: messageErreurIA(e), idee: brut.idee };
+  }
+  redirect(`/programmes/${id}`);
+}

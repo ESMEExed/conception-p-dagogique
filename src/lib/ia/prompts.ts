@@ -1,0 +1,91 @@
+import "server-only";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import type Anthropic from "@anthropic-ai/sdk";
+import { FICHE_IA_300 } from "@/lib/fiche/exemples";
+import { INTRO_METHODES, LIGNE_EVALUATION, PREREQUIS_FINAL, THEMES_EXCLUS } from "@/lib/fiche/regles";
+
+type BlocSysteme = Anthropic.Beta.Messages.BetaTextBlockParam;
+
+export type ContexteCatalogue = {
+  thematiques: { code: string; libelle: string; famille: string }[];
+  formations: { ref: string; titre: string; duree_jours: number; modalite: string }[];
+};
+
+let signature: string | null = null;
+async function signaturePedagogique(): Promise<string> {
+  signature ??= await readFile(path.join(process.cwd(), "sources", "signature-pedagogique.md"), "utf8");
+  return signature;
+}
+
+export const REGLES_CONCEPTION = `Tu es concepteur pédagogique senior chez ESME Executive Education, la formation continue de l’ESME, grande école d’ingénieurs. Tu rédiges des fiches programmes au format exact du catalogue 2027.
+
+RÈGLES DE PÉRIMÈTRE
+- Thématiques exclues (ne jamais proposer) : ${THEMES_EXCLUS.map((t) => t.libelle).join(", ")}.
+- Aucune formation nécessitant un plateau technique (manipulation d’équipements, machines, bancs d’essai) : si l’idée en suppose un, reformule la formation sans manipulation, ou indique plateau_technique.necessaire = true avec la mention « via partenaire / site employeur ». Seule exception : la fabrication additive (thématique FA).
+- Deux catalogues : « socle » (besoins larges et récurrents) et « niche » (expertise pointue, public restreint). Dispositifs possibles : inter, intra, poei, reconversion_vae.
+- N’écris jamais l’expression « argent public ».
+
+RÈGLES DE RÉDACTION (format catalogue)
+- Titre à l’impératif, en vouvoiement, orienté bénéfice (ex. « Pilotez… », « Sécurisez… », « Exploitez… »). Un préfixe « Executive Bootcamp : » est possible pour les formats intensifs.
+- Public cible : court, au pluriel, métiers et niveaux concrets.
+- Objectif général : une phrase, sans point final, qui dit ce que le participant saura faire.
+- Objectifs pédagogiques : 3 à 5, chacun commençant par un verbe d’action observable, terminés par un point. Ils complètent la phrase « ${"À l’issue de la formation, le participant sera capable de :"} ».
+- Prérequis : liste courte et réaliste. La liste se termine toujours par « ${PREREQUIS_FINAL} » (ajouté automatiquement : ne l’écris pas).
+- Méthodes : la section commence toujours par « ${INTRO_METHODES} » (ajouté automatiquement) ; donne 3 à 5 modalités actives concrètes (cas réels, mises en situation, ateliers, retours d’expérience…).
+- Programme : 3 à 6 séquences. Chaque séquence a un titre court, une phrase d’introduction, puis 2 à 4 points. Un point peut commencer par un libellé en gras (champ label) suivi de son texte.
+- La fiche se termine toujours par « ${LIGNE_EVALUATION} » (ajoutée automatiquement : ne crée pas de séquence d’évaluation).
+- Les + : 2 ou 3 phrases courtes, différenciantes, concrètes (livrables, outils remis, cas réels, expertise des intervenants).
+- Durée : ½ journée (0.5), 1 jour, 2 jours ou plus ; cohérente avec le volume du programme. 7 heures par jour.
+- Ton : sobre, précis, professionnel ; pas de superlatifs creux ; français soigné avec apostrophes typographiques (’).
+- Ancre la fiche dans la signature pédagogique ci-dessous (Maîtrise, Terrain, Opérationnalité ; modalités actives).
+- Évite tout doublon avec les formations déjà au catalogue ; si l’idée est proche d’une formation existante, différencie-la et explique-le dans note_conception.
+- note_conception : 2 à 5 phrases pour l’équipe (choix de thématique, de durée, de catalogue, points à valider). Elle n’est pas publiée.`;
+
+/**
+ * Blocs système, du plus stable au plus variable. Le point de cache est posé sur le
+ * dernier : signature, règles et catalogue sont relus depuis le cache d'une génération
+ * à l'autre (le catalogue ne change qu'à l'ajout d'une formation).
+ */
+export async function blocsSystemeConception(ctx: ContexteCatalogue): Promise<BlocSysteme[]> {
+  const thematiques = [...ctx.thematiques]
+    .sort((a, b) => a.code.localeCompare(b.code))
+    .map((t) => `- ${t.code} : ${t.libelle} (famille ${t.famille})`)
+    .join("\n");
+  const formations = [...ctx.formations]
+    .sort((a, b) => a.ref.localeCompare(b.ref))
+    .map((f) => `- ${f.ref} | ${f.titre} | ${f.duree_jours} j | ${f.modalite}`)
+    .join("\n");
+
+  return [
+    { type: "text", text: REGLES_CONCEPTION },
+    { type: "text", text: `<signature_pedagogique>\n${await signaturePedagogique()}\n</signature_pedagogique>` },
+    {
+      type: "text",
+      text: `<thematiques>\n${thematiques}\n</thematiques>\n\n<catalogue_existant>\n${formations}\n</catalogue_existant>\n\n<exemple_fiche_catalogue ref="IA 300">\n${JSON.stringify(FICHE_IA_300, null, 2)}\n</exemple_fiche_catalogue>`,
+      cache_control: { type: "ephemeral" },
+    },
+  ];
+}
+
+export type DemandeGeneration = {
+  idee: string;
+  duree_jours?: number;
+  modalite?: string;
+  catalogue?: "socle" | "niche";
+  thematique?: string;
+  public?: string;
+};
+
+export function messageDemande(d: DemandeGeneration): string {
+  const contraintes = [
+    d.thematique && `Thématique imposée : ${d.thematique}`,
+    d.duree_jours && `Durée imposée : ${d.duree_jours} jour(s)`,
+    d.modalite && `Modalité imposée : ${d.modalite}`,
+    d.catalogue && `Catalogue : ${d.catalogue}`,
+    d.public && `Public visé : ${d.public}`,
+  ].filter(Boolean);
+  return `Conçois la fiche programme complète pour l’idée suivante.\n\n<idee>\n${d.idee.trim()}\n</idee>${
+    contraintes.length ? `\n\n<contraintes>\n${contraintes.join("\n")}\n</contraintes>` : ""
+  }`;
+}

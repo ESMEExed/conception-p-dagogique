@@ -1,0 +1,83 @@
+"use client";
+import { useActionState } from "react";
+import { genererProgramme, type Etat } from "./actions";
+
+const champ = "rounded-xl border-2 border-gris bg-white px-3 py-2";
+
+type Thematique = { code: string; libelle: string; famille: string };
+
+export function FormulaireGeneration({ thematiques, iaDisponible }: { thematiques: Thematique[]; iaDisponible: boolean }) {
+  const [etat, action, enCours] = useActionState<Etat, FormData>(genererProgramme, {});
+  return (
+    <form action={action} className="space-y-5">
+      <label className="flex flex-col gap-1 font-semibold">
+        Idée de formation
+        <textarea
+          name="idee"
+          required
+          rows={4}
+          defaultValue={etat.idee}
+          placeholder="Ex. : IA générative pour chefs de projet industriels"
+          className={`${champ} font-normal`}
+        />
+        <span className="text-sm font-normal text-texte">Une phrase suffit ; précisez si besoin le contexte, le public ou un enjeu.</span>
+      </label>
+
+      <details className="rounded-xl bg-creme px-4 py-3">
+        <summary className="cursor-pointer font-semibold text-bleu">Contraintes facultatives</summary>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <label className="flex flex-col gap-1 text-sm font-semibold">Thématique
+            <select name="thematique" defaultValue="" className={champ}>
+              <option value="">Laisser l’IA proposer</option>
+              {thematiques.map((t) => <option key={t.code} value={t.code}>{t.code} : {t.libelle}</option>)}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-semibold">Durée
+            <select name="duree_jours" defaultValue="" className={champ}>
+              <option value="">Laisser l’IA proposer</option>
+              <option value="0.5">½ journée</option>
+              <option value="1">1 jour</option>
+              <option value="2">2 jours</option>
+              <option value="3">3 jours</option>
+              <option value="4">4 jours</option>
+              <option value="5">5 jours</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-semibold">Modalité
+            <select name="modalite" defaultValue="" className={champ}>
+              <option value="">Laisser l’IA proposer</option>
+              <option>Présentiel</option>
+              <option>Distanciel</option>
+              <option>Distanciel ou présentiel</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-semibold">Catalogue
+            <select name="catalogue" defaultValue="" className={champ}>
+              <option value="">Laisser l’IA proposer</option>
+              <option value="socle">Socle</option>
+              <option value="niche">Niche</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-semibold md:col-span-2">Public visé
+            <input name="public" className={champ} placeholder="Ex. : chefs de projet et PMO de sites industriels" />
+          </label>
+        </div>
+      </details>
+
+      <div className="flex flex-wrap items-center gap-4">
+        <button
+          disabled={enCours || !iaDisponible}
+          className="rounded-full bg-bleu px-6 py-3 font-bold text-white hover:bg-nuit disabled:opacity-60"
+        >
+          {enCours ? "Conception en cours…" : "Générer la fiche"}
+        </button>
+        {enCours && (
+          <p role="status" className="text-texte">
+            Claude rédige la fiche au format catalogue : comptez une à trois minutes.
+          </p>
+        )}
+      </div>
+      {etat.erreur && <p role="alert" className="font-semibold text-framboise-fonce">{etat.erreur}</p>}
+    </form>
+  );
+}
