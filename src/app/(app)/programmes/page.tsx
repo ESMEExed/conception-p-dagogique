@@ -18,7 +18,15 @@ export default async function PageProgrammes() {
         titre="Programmes"
         sousTitre={profil.role === "formateur" ? "Les programmes qui vous sont attribués." : "Le portefeuille de fiches, du brouillon à la publication."}
         actions={estEquipe(profil.role) && (
-          <div className="flex gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <form action="/programmes/export-queoval" className="flex items-center gap-2 rounded-full bg-white py-1 pl-4 pr-1 shadow-sm">
+              <label htmlFor="perimetre" className="text-sm font-semibold">Queoval</label>
+              <select id="perimetre" name="perimetre" defaultValue="publie" className="rounded-lg border border-gris px-2 py-1 text-sm">
+                <option value="publie">Programmes publiés</option>
+                <option value="valide">Publiés et validés pédagogie</option>
+              </select>
+              <button className="rounded-full bg-nuit px-4 py-2 text-sm font-bold text-white hover:bg-bleu">Exporter</button>
+            </form>
             <Link href="/import" className="rounded-full bg-rose px-5 py-2.5 font-bold text-nuit hover:bg-framboise">
               Importer
             </Link>

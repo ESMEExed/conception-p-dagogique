@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { exigerRole } from "@/lib/auth";
 import { supabaseServeur } from "@/lib/supabase/server";
 import { Carte, EnTete } from "@/components/ui";
@@ -21,6 +22,11 @@ export default async function PageReglages() {
           <FormulairePoids criteres={criteres ?? []} />
         </Carte>
         <div className="space-y-6">
+          <Carte>
+            <h2 className="mb-2 text-lg font-extrabold">Pipeline de conception</h2>
+            <p className="mb-3 text-sm text-texte">Consignes et modèle des 16 étapes PROMPT4 → PROMPT19.</p>
+            <Link href="/reglages/pipeline" className="inline-block rounded-full bg-bleu px-5 py-2 font-bold text-white hover:bg-nuit">Modifier les consignes</Link>
+          </Carte>
           <Carte>
             <h2 className="mb-2 text-lg font-extrabold">Modèles Claude</h2>
             <dl className="text-sm">

@@ -44,6 +44,7 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
           p.fiche && (
             <div className="flex flex-wrap gap-2">
               <Link href={`/programmes/${p.id}/editer`} className={`${bouton} bg-nuit text-white hover:bg-bleu`}>{editable ? "Éditer" : "Sections et commentaires"}</Link>
+              <Link href={`/programmes/${p.id}/pipeline`} className={`${bouton} bg-prune text-white hover:bg-violet`}>Pipeline de conception</Link>
               <a href={`/api/programmes/${p.id}/pdf`} className={`${bouton} bg-bleu text-white hover:bg-nuit`}>Exporter en PDF</a>
               <a href={`/api/programmes/${p.id}/docx`} className={`${bouton} bg-framboise text-nuit hover:bg-rose`}>Exporter en Word</a>
               <Link href={`/impression/programmes/${p.id}`} target="_blank" className={`${bouton} border-2 border-bleu text-bleu`}>Aperçu impression</Link>

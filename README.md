@@ -15,7 +15,7 @@ Le plan complet (architecture, modèle de données, étapes) est dans [`docs/PLA
 | 5 | Idéation avec note de pertinence détaillée | **terminée** (génération IA des idées : circuit vérifié, appel réel à tester avec la clé) |
 | 6 | Veille sourcée et planification hebdomadaire | **terminée** (recherche web réelle : circuit vérifié sur une API simulée, appel réel à tester avec la clé) |
 | 7 | Serveur MCP (connexion avec Claude) | **terminée** (vérifiée avec l'inspecteur MCP et un client MCP réel ; branchement depuis votre Claude à faire après déploiement) |
-| 8 | Pipeline PROMPT4–19, déroulé détaillé, quiz | à venir |
+| 8 | Pipeline PROMPT4–19, déroulé détaillé, quiz, export Queoval | **terminée** (circuit complet vérifié avec un modèle simulé ; consignes PROMPT4–19 livrées en brouillon, à remplacer ; exécution réelle à tester avec la clé) |
 
 ### Étape 1 : ce qui fonctionne
 
@@ -117,6 +117,34 @@ Captures : [`etape6-veille.png`](docs/captures/etape6-veille.png), [`etape6-note
 
 Captures : [`etape7-jeton.png`](docs/captures/etape7-jeton.png), [`etape7-acces-claude.png`](docs/captures/etape7-acces-claude.png).
 
+### Étape 8 : ce qui fonctionne
+
+- **Pipeline de conception** (bouton « Pipeline de conception » sur chaque programme) : 16 étapes PROMPT4 à PROMPT19, exécutées **dans l'ordre** à partir de la fiche :
+  - analyse : besoin et public, situations cibles (rétro-ingénierie), objectifs (Mager), niveaux (Bloom révisée), alignement constructif (Biggs), architecture en modules ;
+  - les quatre piliers de Dehaene : attention, engagement actif, retour sur l'erreur, consolidation ;
+  - ressources, **déroulé détaillé** (PROMPT15), **quiz de positionnement J-3** (PROMPT16), **évaluation des acquis** (PROMPT17), contrôle Qualiopi, retour sur la fiche.
+- Chaque étape reçoit la fiche et toutes les sorties précédentes. Le prompt système (signature ESME, catalogue, règles du pipeline) et le contexte commun sont **mis en cache** ; seule la consigne de l'étape change d'un appel à l'autre. Les étapes de conception utilisent le modèle « conception », les étapes courantes (ressources, quiz, Qualiopi) le modèle « courant » ; le choix est modifiable par étape.
+- Une étape se lance seule (avec une précision facultative pour cette exécution) ou toutes à la suite (« Enchaîner les étapes restantes », qui s'arrête à la première erreur).
+- **Contrôles automatiques** de chaque sortie :
+  - erreurs bloquantes : « argent public » ; durée totale des modules différente de la durée de la fiche ; déroulé sans positionnement J-3 en tête ou sans évaluation des acquis au dernier module ; quiz sans 4 propositions distinctes, sans bonne réponse valable ou qui ne couvre pas chaque objectif ;
+  - alertes : plateau technique sans la mention « via partenaire / site employeur » (sauf fabrication additive), pas de questionnaire de satisfaction, nombre de modules différent d'un par demi-journée, quiz trop centré sur la mémorisation, bonne réponse toujours à la même place.
+- **Corriger à la main** une étape d'analyse, ou la relancer : les étapes suivantes passent « À relancer ». On peut les relancer, ou les **garder telles quelles**.
+- **Consignes modifiables** (Réglages → Pipeline de conception, admin) : texte, modèle, case « Texte définitif ». Les étapes déjà exécutées signalent que leur consigne a changé. « Revenir au brouillon livré » restaure le texte d'origine.
+- **Exports** :
+  - déroulé détaillé en Excel, au format du déroulé type ESME (formation, dispositif, modalité, durée, objectif stratégique, 9 colonnes, un bloc par module, total) ;
+  - quiz en Excel : onglets « Positionnement J-3 » et « Évaluation des acquis », avec bonne réponse, objectif visé, niveau de Bloom et explication ;
+  - **Queoval** (page Programmes, équipe) : classeur au format du modèle « Reprise données » (onglets « Reprise catégorie » et « Reprise Produits »), pour les programmes publiés ou publiés et validés.
+- Un export est refusé tant que l'étape correspondante n'est pas terminée ou présente des erreurs.
+- Droits : seuls l'admin et les concepteurs exécutent ; les lecteurs consultent ; les formateurs n'ont pas accès au pipeline. Toutes les exécutions, corrections et modifications de consignes sont journalisées.
+
+**À faire par l'équipe** :
+- **Remplacer les consignes PROMPT4–19** : les textes livrés sont des brouillons (repérés « Brouillon »), écrits faute d'avoir trouvé les prompts d'origine. Les coller dans Réglages → Pipeline de conception et cocher « Texte définitif ».
+- **Valider la correspondance Queoval** : spécialité NSF par thématique, niveau « Autres formations professionnelles », nature de l'action. Les capacités et les tarifs sont laissés vides (à compléter dans Queoval).
+
+**Limites** : l'export Dokelio / Carif-Oref (LHEO) n'est pas fait. L'exécution réelle des étapes demande `ANTHROPIC_API_KEY` ; le circuit est vérifié avec un modèle simulé.
+
+Captures : [`etape8-pipeline.png`](docs/captures/etape8-pipeline.png), [`etape8-deroule.png`](docs/captures/etape8-deroule.png), [`etape8-consignes.png`](docs/captures/etape8-consignes.png).
+
 **Reste à faire pour clore l'étape 2** : lancer la génération réelle de « IA générative pour chefs de projet industriels » une fois `ANTHROPIC_API_KEY` disponible (`npm run test:e2e` l'exécute automatiquement), puis comparer la fiche obtenue à une fiche du catalogue.
 
 Captures : [`docs/captures/`](docs/captures).
@@ -161,13 +189,13 @@ Comptes de démonstration (local uniquement) : `admin@`, `concepteur@`, `formate
 npm test
 ```
 
-Tests unitaires (règles ESME, références, format texte des sections, différences, prompt mis en cache, export Word, lecture des vrais fichiers sources : classeur Excel 2027, catalogue PDF, fiches « Fiche Prog », aller-retour Word) et tests d'intégration contre la base locale : rôles, RLS, versions simultanées, droits du formateur selon le statut, commentaires, propositions IA, import de bout en bout avec doublons, idées (calcul du score, règles d'exclusion, plateau, post-traitement de la sortie du modèle, export Excel relu, RLS, ré-échelonnement des notes), veille (rejet d'un fait sans URL ou d'une URL non consultée, note « aucune source », boucle de recherche avec reprise après pause sur une API simulée, enregistrement et journal d'exécution, contraintes SQL, RLS, secret de la route planifiée), serveur MCP (jetons hachés, révocation définitive, expiration, session au nom du propriétaire soumise à la RLS, les cinq outils appelés par un client MCP réel, droits par rôle) (180 tests).
+Tests unitaires (règles ESME, références, format texte des sections, différences, prompt mis en cache, export Word, lecture des vrais fichiers sources : classeur Excel 2027, catalogue PDF, fiches « Fiche Prog », aller-retour Word) et tests d'intégration contre la base locale : rôles, RLS, versions simultanées, droits du formateur selon le statut, commentaires, propositions IA, import de bout en bout avec doublons, idées (calcul du score, règles d'exclusion, plateau, post-traitement de la sortie du modèle, export Excel relu, RLS, ré-échelonnement des notes), veille (rejet d'un fait sans URL ou d'une URL non consultée, note « aucune source », boucle de recherche avec reprise après pause sur une API simulée, enregistrement et journal d'exécution, contraintes SQL, RLS, secret de la route planifiée), serveur MCP (jetons hachés, révocation définitive, expiration, session au nom du propriétaire soumise à la RLS, les cinq outils appelés par un client MCP réel, droits par rôle), pipeline (définition des 16 étapes, contrôles du déroulé et des quiz, placement du cache, exports déroulé, quiz et Queoval relus, ordre imposé, enchaînement complet avec un modèle simulé, étapes à relancer, correction à la main, consignes modifiables, RLS, journal) (214 tests).
 
 ```bash
 npm run build && npm run test:e2e
 ```
 
-Parcours de bout en bout dans Chromium : vrai lien magique, navigation et refus d'accès par rôle, réglages, cartographie, rendu de la fiche IA 300, exports PDF et Word, édition par section et versions, proposition IA acceptée ou refusée, circuit formateur et verrouillage à la validation, import Excel (correspondance, valeurs par défaut), import du catalogue PDF (doublons, fiche fidèle, lien depuis la cartographie), import Word, idées (saisie notée, rejet motivé, statut, brouillon de fiche depuis une idée, cartographie, export Excel avec moyennes, lecteur en lecture seule), veille (fait sans URL refusé avec message, note sourcée, filtres, lien vers l'idéation, signal sur la cartographie, lecteur en lecture seule, route planifiée refusée sans secret), serveur MCP (jeton créé dans l'interface, appels par un client MCP en HTTP, idée créée depuis Claude visible dans l'application, révocation effective, 401 sans jeton) (27 tests). Si `ANTHROPIC_API_KEY` est définie, un test supplémentaire génère réellement la fiche « IA générative pour chefs de projet industriels » (appel payant, quelques minutes) et enregistre sa capture et son PDF dans `docs/captures/`.
+Parcours de bout en bout dans Chromium : vrai lien magique, navigation et refus d'accès par rôle, réglages, cartographie, rendu de la fiche IA 300, exports PDF et Word, édition par section et versions, proposition IA acceptée ou refusée, circuit formateur et verrouillage à la validation, import Excel (correspondance, valeurs par défaut), import du catalogue PDF (doublons, fiche fidèle, lien depuis la cartographie), import Word, idées (saisie notée, rejet motivé, statut, brouillon de fiche depuis une idée, cartographie, export Excel avec moyennes, lecteur en lecture seule), veille (fait sans URL refusé avec message, note sourcée, filtres, lien vers l'idéation, signal sur la cartographie, lecteur en lecture seule, route planifiée refusée sans secret), serveur MCP (jeton créé dans l'interface, appels par un client MCP en HTTP, idée créée depuis Claude visible dans l'application, révocation effective, 401 sans jeton), pipeline (16 étapes, déroulé et quiz téléchargés, correction puis étapes à relancer, consignes modifiées par l'admin, export Queoval, droits du formateur et du lecteur) (31 tests). Si `ANTHROPIC_API_KEY` est définie, un test supplémentaire génère réellement la fiche « IA générative pour chefs de projet industriels » (appel payant, quelques minutes) et enregistre sa capture et son PDF dans `docs/captures/`.
 
 ## Mise en production (Vercel + Supabase cloud)
 
@@ -188,7 +216,7 @@ src/lib/scoring.ts     note de pertinence (pondération, score)
 src/lib/idees/         idéation : référentiels (enjeux, secteurs), règles d'exclusion et de plateau, enregistrement, post-traitement IA, export Excel
 src/lib/veille/        veille : flux, règle « pas d'URL, pas de fait », tags, exécution d'un flux, saisie manuelle, secret du Cron
 src/lib/mcp/           serveur MCP : jetons (hash, session au nom du propriétaire), outils, déclaration des outils et de leurs schémas
-src/lib/tableur.ts     écriture d'un classeur .xlsx (en-tête figé, ligne de moyennes avec formules)
+src/lib/tableur.ts     écriture d'un classeur .xlsx (plusieurs onglets, préambule, en-tête figé, ligne de moyennes avec formules)
 src/lib/fiche/         schéma de fiche, règles ESME (normalisation, contrôles, durées, références), fiche exemple IA 300
 src/lib/ia/            client Anthropic, prompts système mis en cache, génération de fiche et d'idées, recherche web de veille
 src/lib/export/        export Word (.docx) ; l'export PDF est dans src/app/api/programmes/[id]/pdf
@@ -196,6 +224,7 @@ src/components/fiche-catalogue.tsx   rendu d'une fiche au format du catalogue (�
 src/lib/fiche/texte.ts format texte des sections (édition) et différences mot à mot
 src/lib/edition.ts     enregistrement des sections et de l'en-tête, versions, restauration
 src/lib/ia/reecrire-section.ts       réécriture d'une section par l'IA (proposition, jamais appliquée d'office)
+src/lib/pipeline/      pipeline PROMPT4–19 : étapes et consignes brouillon, schémas de sortie, contrôles, exécution, exports déroulé, quiz et Queoval
 src/lib/import/        lecture des fichiers (Excel, CSV, Word, PDF), en-têtes et correspondances, conversion en fiche, import
 src/app/(app)/         pages de l'application connectée
 sources/               documents de référence (charte, catalogue, signature pédagogique, déroulés types)
