@@ -108,6 +108,7 @@ describe("post-traitement de la sortie du modèle", () => {
       {
         titre: "Pilotez vos projets industriels avec l’IA générative.",
         description: "Former les chefs de projet aux assistants d’IA. Le tout payé par l’argent public.",
+        objectif: "Rédiger un cahier des charges avec un assistant d’IA. Financé par l’argent public.",
         enjeu: "IA et transformation numérique",
         secteur: "Industrie",
         thematique: "IA",
@@ -133,6 +134,7 @@ describe("post-traitement de la sortie du modèle", () => {
       {
         titre: "Excel avancé pour ingénieurs",
         description: "Tableaux croisés et macros.",
+        objectif: "",
         enjeu: "Performance industrielle",
         secteur: "Industrie",
         thematique: "XYZ",
@@ -161,6 +163,7 @@ describe("post-traitement de la sortie du modèle", () => {
   it("retire les phrases contenant « argent public » et nettoie le titre", () => {
     expect(ia.saisie.arguments.map((a) => a.texte)).not.toContain("Finançable via l’argent public.");
     expect(ia.saisie.description).toBe("Former les chefs de projet aux assistants d’IA.");
+    expect(ia.saisie.objectif).toBe("Rédiger un cahier des charges avec un assistant d’IA.");
     expect(ia.saisie.titre).toBe("Pilotez vos projets industriels avec l’IA générative");
     expect(ia.saisie.dispositifs).toEqual(["inter", "intra"]);
     expect(ia.verdict.erreurs).toEqual([]);
@@ -227,7 +230,7 @@ describe("export Excel", () => {
     const lignes = await readXlsxFile(Buffer.from(octets));
     const donnees = lignes[0].data;
     const entete = donnees[0] as string[];
-    expect(entete.slice(0, 3)).toEqual(["Idée", "Statut", "Catalogue"]);
+    expect(entete.slice(0, 4)).toEqual(["Idée", "Objectif", "Statut", "Catalogue"]);
     expect(entete).toContain("Alignement (/20)");
     expect(entete).toContain("Note /100");
     expect(donnees).toHaveLength(5); // en-tête + 3 idées + moyennes

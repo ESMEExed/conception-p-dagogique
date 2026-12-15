@@ -5,6 +5,7 @@ import { moyenne } from "./regles";
 
 export type IdeeExport = {
   titre: string;
+  objectif?: string;
   statut: StatutIdee;
   catalogue: string;
   enjeu: string;
@@ -29,6 +30,7 @@ export type IdeeExport = {
 export async function ideesVersXlsx(idees: IdeeExport[], criteres: Critere[]): Promise<Uint8Array> {
   const fixes = [
     { titre: "Idée", largeur: 42 },
+    { titre: "Objectif", largeur: 48 },
     { titre: "Statut", largeur: 14 },
     { titre: "Catalogue", largeur: 11 },
     { titre: "Enjeu", largeur: 26 },
@@ -53,6 +55,7 @@ export async function ideesVersXlsx(idees: IdeeExport[], criteres: Critere[]): P
     const note = (code: string) => i.scores.find((s) => s.critere === code)?.note ?? null;
     return [
       i.titre,
+      i.objectif ?? "",
       STATUTS_IDEE[i.statut] ?? i.statut,
       i.catalogue === "niche" ? "Niche" : "Socle",
       i.enjeu,

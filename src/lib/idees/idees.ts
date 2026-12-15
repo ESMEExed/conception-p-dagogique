@@ -13,6 +13,7 @@ export type Idee = {
   id: string;
   titre: string;
   description: string;
+  objectif: string;
   enjeu: string;
   secteur: string;
   thematique: string | null;
@@ -69,6 +70,7 @@ export async function sauverIdee(
     p_idee: {
       titre: saisie.titre.trim(),
       description: saisie.description.trim(),
+      objectif: (saisie.objectif ?? "").trim(),
       catalogue: saisie.catalogue,
       enjeu: saisie.enjeu,
       secteur: saisie.secteur,
@@ -108,7 +110,7 @@ export async function changerStatut(supabase: SupabaseClient, id: string, statut
   if (error) throw new Error(error.message);
 }
 
-const COLONNES = "id, titre, description, enjeu, secteur, thematique, catalogue, public_cible, dispositifs, duree_indicative, arguments, risques, statut, motif_rejet, origine, alerte_plateau, score_total, modele, notes_source, created_at, updated_at";
+const COLONNES = "id, titre, description, objectif, enjeu, secteur, thematique, catalogue, public_cible, dispositifs, duree_indicative, arguments, risques, statut, motif_rejet, origine, alerte_plateau, score_total, modele, notes_source, created_at, updated_at";
 
 type Ligne = Omit<Idee, "scores" | "notes" | "programme" | "score_total"> & { score_total: number | string | null };
 

@@ -31,6 +31,11 @@ export default async function PageIdee({ params }: PageProps<"/idees/[id]">) {
         actions={<Link href="/idees" className="font-semibold text-bleu underline">Retour aux idées</Link>}
       />
 
+      {idee.objectif && (
+        <p className="mb-6 rounded-xl border-l-8 border-bleu bg-white p-4">
+          <strong className="text-bleu">Objectif.</strong> {idee.objectif}
+        </p>
+      )}
       {idee.motif_rejet && (
         <p role="alert" className="mb-6 rounded-xl border-l-8 border-framboise bg-white p-4 font-semibold text-framboise-fonce">
           Idée rejetée : {idee.motif_rejet}

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { exigerRole } from "@/lib/auth";
 import { supabaseServeur } from "@/lib/supabase/server";
 import { iaConfiguree } from "@/lib/ia/client";
-import { LISTE_FLUX, NB_FAITS_SAISIE, STATUTS_NOTE, type FaitPropose, type Flux, type StatutNote } from "@/lib/veille/regles";
+import { FLUX_ACTIFS, NB_FAITS_SAISIE, STATUTS_NOTE, type FaitPropose, type Flux, type StatutNote } from "@/lib/veille/regles";
 import { changerStatutNote, creerNoteManuelle, executerVeille, NoteInvalide, type BilanFlux } from "@/lib/veille/veille";
 
 export type EtatNote = { erreurs?: string[] };
@@ -43,12 +43,12 @@ export async function creerNote(_: EtatNote, form: FormData): Promise<EtatNote> 
   redirect(`/veille/${id}`);
 }
 
-/** Lancement manuel : un flux ou les quatre, en parallèle. */
+/** Lancement manuel : un flux ou tous les flux actifs, en parallèle. */
 export async function lancerVeille(_: EtatLancement, form: FormData): Promise<EtatLancement> {
   const profil = await exigerRole("admin", "concepteur");
   if (!iaConfiguree()) return { erreur: "La clé ANTHROPIC_API_KEY n’est pas configurée sur ce serveur : la recherche web est indisponible." };
   const choix = texte(form, "flux");
-  const flux = choix === "tous" ? LISTE_FLUX : LISTE_FLUX.filter((f) => f === choix);
+  const flux = choix === "tous" ? FLUX_ACTIFS : FLUX_ACTIFS.filter((f) => f === choix);
   if (!flux.length) return { erreur: "Flux inconnu." };
   const supabase = await supabaseServeur();
   const bilans = await executerVeille(supabase, flux, { declencheur: "manuel", lancePar: profil.id });

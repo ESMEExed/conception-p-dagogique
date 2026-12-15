@@ -145,7 +145,7 @@ describe("post-traitement d'une note générée", () => {
 });
 
 describe("saisie manuelle", () => {
-  const base = { flux: "sectorielle", titre: "Plan de filière hydrogène", resume: "Résumé." };
+  const base = { flux: "metiers", titre: "Plan de filière hydrogène", resume: "Résumé." };
 
   it("refuse la note si un fait n'a pas d'URL, avec un message visible", () => {
     const r = verifierSaisieNote({ ...base, faits: [{ texte: "Fait sourcé", url: A }, { texte: "Fait sans source", url: "" }] });
@@ -220,7 +220,7 @@ describe("boucle de recherche web (API simulée)", () => {
 
   it("signale un refus du modèle", async () => {
     reponses = [msg("refusal", [])];
-    await expect(rechercherVeille("sectorielle", ctx, options)).rejects.toThrow("décliné");
+    await expect(rechercherVeille("metiers", ctx, options)).rejects.toThrow("décliné");
   });
 });
 

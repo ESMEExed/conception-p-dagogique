@@ -5,7 +5,7 @@ import { rechercherVeille, type ResultatRecherche } from "@/lib/ia/rechercher-ve
 import { contexteCatalogue, modeles } from "@/lib/programmes";
 import {
   filtrerTags,
-  LISTE_FLUX,
+  FLUX_ACTIFS,
   traiterNoteGeneree,
   verifierSaisieNote,
   type FaitRejete,
@@ -221,7 +221,7 @@ export async function executerFlux(
 /** Lance plusieurs flux en parallèle. */
 export async function executerVeille(
   supabase: SupabaseClient,
-  flux: readonly Flux[] = LISTE_FLUX,
+  flux: readonly Flux[] = FLUX_ACTIFS,
   options: Parameters<typeof executerFlux>[2],
 ): Promise<BilanFlux[]> {
   return Promise.all(flux.map((f) => executerFlux(supabase, f, options)));

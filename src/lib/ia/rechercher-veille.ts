@@ -104,8 +104,8 @@ export async function rechercherVeille(
         output_config: { effort: "medium" },
         system,
         tools: [
-          { type: "web_search_20260318", name: "web_search", max_uses: 6, user_location: { type: "approximate", country: "FR", timezone: "Europe/Paris" } },
-          { type: "web_fetch_20260318", name: "web_fetch", max_uses: 6, max_content_tokens: 20000 },
+          { type: "web_search_20260318", name: "web_search", max_uses: 4, user_location: { type: "approximate", country: "FR", timezone: "Europe/Paris" } },
+          { type: "web_fetch_20260318", name: "web_fetch", max_uses: 3, max_content_tokens: 12000 },
           OUTIL_ENREGISTRER,
         ],
         tool_choice: { type: "auto" },

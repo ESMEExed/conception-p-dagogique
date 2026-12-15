@@ -88,13 +88,13 @@ Captures : [`etape5-idees.png`](docs/captures/etape5-idees.png), [`etape5-idee-d
 
 ### Étape 6 : ce qui fonctionne
 
-- **Veille** (`/veille`, admin et concepteurs ; lecture seule pour les lecteurs, invisible pour les formateurs) : notes par flux (sectorielle, réglementaire, pédagogique, métiers), filtres par flux, enjeu, secteur, dispositif, métier, statut et titre, historique des derniers lancements (date, déclencheur, faits retenus et écartés).
-- **Lancement manuel** : « Lancer les 4 flux » ou un flux seul. Pour chaque flux, Claude (modèle des tâches courantes) cherche avec l'outil serveur `web_search`, lit les pages clés avec `web_fetch`, puis rend sa note par un outil `enregistrer_note_veille` au schéma strict. Les tours mis en pause par les outils serveur (`pause_turn`) sont repris automatiquement ; règles, référentiels et catalogue sont mis en cache, la date du jour reste hors du préfixe mis en cache.
+- **Veille** (`/veille`, admin et concepteurs ; lecture seule pour les lecteurs, invisible pour les formateurs) : notes par flux (métiers et secteurs, réglementaire des secteurs, formation professionnelle, qualité Qualiopi, opportunités de formation ; les anciens flux « sectorielle » et « pédagogique » restent lisibles), filtres par flux, enjeu, secteur, dispositif, métier, statut et titre, historique des derniers lancements (date, déclencheur, faits retenus et écartés).
+- **Lancement manuel** : « Lancer les 5 flux » ou un flux seul. Pour chaque flux, Claude (modèle des tâches courantes) cherche avec l'outil serveur `web_search`, lit les pages clés avec `web_fetch`, puis rend sa note par un outil `enregistrer_note_veille` au schéma strict. Les tours mis en pause par les outils serveur (`pause_turn`) sont repris automatiquement ; règles, référentiels et catalogue sont mis en cache, la date du jour reste hors du préfixe mis en cache.
 - **Pas d'URL, pas de fait** (testé) : chaque fait est stocké avec son URL dans `veille_sources`. Un fait sans URL, avec une adresse non http(s) ou avec une URL que la recherche n'a **jamais consultée** est écarté, et son motif est affiché après le lancement. S'il ne reste aucun fait vérifiable, la note l'indique (« Aucune source vérifiable n'a été trouvée… ») au lieu d'inventer. La base le garantit aussi : une note sans source doit être marquée « aucune source », et une URL non http(s) est refusée.
 - **Saisie manuelle** (`/veille/nouvelle`, sans clé API) : jusqu'à six faits, chacun avec son URL, le titre de la source et un extrait cité ; un fait sans URL bloque l'enregistrement avec un message (« Fait n° 2 : Fait sans URL… ») et la saisie est conservée.
 - **Tags** : enjeux, secteurs et dispositifs pris dans les référentiels (les valeurs inventées par le modèle sont retirées), métiers libres, thématique du catalogue.
 - **Fiche note** (`/veille/[id]`) : synthèse, faits numérotés avec lien vers la source, extrait cité et date de consultation, idées qui s'appuient sur la note, bouton « Générer des idées à partir de cette note » (note présélectionnée dans l'idéation, avec ses faits et URL transmis à Claude), statut (nouvelle, lue, archivée), suppression.
-- **Planification hebdomadaire** : `vercel.json` déclare un Vercel Cron chaque lundi à 5 h UTC sur `/api/cron/veille`, protégé par `CRON_SECRET` (en-tête `Authorization: Bearer …`, comparaison en temps constant ; 401 sans le secret). Les quatre flux tournent en parallèle avec le client service ; chaque lancement est consigné dans `veille_executions`.
+- **Planification hebdomadaire** : `vercel.json` déclare un Vercel Cron chaque lundi à 5 h UTC sur `/api/cron/veille`, protégé par `CRON_SECRET` (en-tête `Authorization: Bearer …`, comparaison en temps constant ; 401 sans le secret). Les cinq flux tournent en parallèle avec le client service ; chaque lancement est consigné dans `veille_executions`.
 - **Cartographie** : les notes rattachées à une thématique apparaissent comme **signaux de veille** (filtre « Veille »). Une sous-thématique sans offre mais avec un signal affiche « Aucune offre : signal de veille à exploiter ».
 - Démonstration locale : `npm run seed:dev` ajoute trois notes sourcées sur des textes officiels EUR-Lex (NIS 2, règlement IA, CSRD), dont l'une reliée à l'idée « Cyber-résilience », et une note « aucune source ».
 
@@ -148,6 +148,14 @@ Captures : [`etape8-pipeline.png`](docs/captures/etape8-pipeline.png), [`etape8-
 **Reste à faire pour clore l'étape 2** : lancer la génération réelle de « IA générative pour chefs de projet industriels » une fois `ANTHROPIC_API_KEY` disponible (`npm run test:e2e` l'exécute automatiquement), puis comparer la fiche obtenue à une fiche du catalogue.
 
 Captures : [`docs/captures/`](docs/captures).
+
+### Après la mise en ligne : améliorations
+
+- **Rapidité** : les fonctions Vercel tournent à Londres (`regions: ["lhr1"]`), à côté de la base Supabase (eu-west-2) ; un indicateur « Chargement… » s'affiche dès le clic sur une rubrique.
+- **Idées** : champ **Objectif** (saisi ou proposé par l'IA), repris comme objectif général quand l'idée est développée en programme, et dans l'export Excel.
+- **Veille, 5 flux** : métiers et secteurs, réglementaire des secteurs, formation professionnelle, qualité Qualiopi, opportunités de formation. Coût maîtrisé : 4 recherches web et 3 pages lues au plus par flux. Les notes sourcées alimentent la génération d'idées de programmes.
+- **Newsletter des formateurs** (`/newsletters`) : chaque trimestre, Claude (modèle « conception ») rédige un brouillon à partir des notes de veille sourcées du trimestre (édito, rubriques avec sources, quiz de 5 à 10 questions). L'équipe relit, corrige, puis publie. Les formateurs lisent et répondent au quiz une seule fois ; le score est calculé par la base, le corrigé n'est visible qu'après avoir répondu. L'équipe suit qui a répondu et avec quel score. Brouillon automatique le 1er janvier, avril, juillet et octobre (`/api/cron/newsletter`, protégé par `CRON_SECRET`), ou à la demande.
+- **Modèles** : Haiku est accepté dans les réglages (sans le repli automatique, qu'il ne prend pas en charge), mais la conception reste sur Opus.
 
 ## Démarrer en local
 

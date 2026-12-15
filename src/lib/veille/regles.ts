@@ -2,30 +2,57 @@
 // http(s), et, pour une note produite par recherche web, une URL réellement consultée.
 import { DISPOSITIFS, ENJEUX, SECTEURS, type Dispositif } from "@/lib/idees/referentiel";
 
+// Flux de veille. « actif » : lancé par la veille planifiée et proposé au lancement manuel.
+// Les flux inactifs restent lisibles pour les notes déjà enregistrées.
 export const FLUX = {
+  metiers: {
+    libelle: "Métiers et secteurs",
+    actif: true,
+    consigne:
+      "Évolution des métiers et des secteurs couverts par le catalogue ESME (énergie et environnement, industrie, numérique et IA, cybersécurité, management de projet) : investissements et plans de filière, tensions de recrutement, nouveaux métiers, compétences émergentes, technologies qui se diffusent en entreprise. Sources à privilégier : observatoires de branche, OPCO, France Stratégie, APEC, fédérations professionnelles.",
+  },
+  reglementaire: {
+    libelle: "Réglementaire des secteurs",
+    actif: true,
+    consigne:
+      "Textes et décisions qui créent de nouvelles obligations pour les entreprises de ces secteurs, donc des besoins de formation : lois, décrets, arrêtés, directives et règlements européens (IA Act, NIS2, CSRD, cybersécurité, sécurité des installations, transition énergétique), avec leurs dates d’entrée en vigueur.",
+  },
+  formation_pro: {
+    libelle: "Formation professionnelle",
+    actif: true,
+    consigne:
+      "Réglementation et financement de la formation professionnelle continue : réforme, France compétences, CPF, OPCO, plan de développement des compétences, Pro-A, POEI, VAE, certifications RNCP et RS, obligations des organismes de formation.",
+  },
+  qualite: {
+    libelle: "Qualité Qualiopi",
+    actif: true,
+    consigne:
+      "Certification Qualiopi et qualité des organismes de formation : évolutions du référentiel national qualité et de ses indicateurs, guide de lecture, pratiques d’audit, contrôles, retours d’expérience, obligations d’accessibilité et de handicap.",
+  },
+  opportunites: {
+    libelle: "Opportunités de formation",
+    actif: true,
+    consigne:
+      "Nouvelles opportunités de formation dans ces secteurs : appels à projets et appels à manifestation d’intérêt, actions collectives des OPCO, besoins exprimés par les branches et les grandes entreprises, plans de compétences de filière, nouveaux publics à former. Pour chaque opportunité, indique le public, l’échéance et le porteur.",
+  },
   sectorielle: {
     libelle: "Sectorielle",
+    actif: false,
     consigne:
       "Actualité des secteurs énergie et environnement, industrie, numérique : investissements, plans de filière, tensions de recrutement, technologies qui se diffusent en entreprise et créent des besoins de compétences.",
   },
-  reglementaire: {
-    libelle: "Réglementaire",
-    consigne:
-      "Textes et décisions qui changent les obligations des entreprises ou le financement de la formation : lois, décrets, directives européennes (IA Act, NIS2, CSRD…), réforme de la formation professionnelle, France Travail, OPCO, CPF, Qualiopi, certifications RNCP / RS.",
-  },
   pedagogique: {
     libelle: "Pédagogique",
+    actif: false,
     consigne:
       "Pratiques et tendances de la formation des adultes et de l’enseignement supérieur : modalités hybrides, apprentissage par projet, IA en formation, évaluation des compétences, études sur l’efficacité des formats courts.",
   },
-  metiers: {
-    libelle: "Métiers",
-    consigne:
-      "Évolution des métiers d’ingénieurs, de techniciens et de managers techniques : nouveaux métiers, compétences émergentes, études prospectives (France Stratégie, observatoires de branche, APEC, OPCO), reconversions.",
-  },
 } as const;
 export type Flux = keyof typeof FLUX;
+/** Tous les flux, y compris ceux qui ne sont plus lancés (filtres, affichage). */
 export const LISTE_FLUX = Object.keys(FLUX) as Flux[];
+/** Flux lancés par la veille planifiée et proposés au lancement ou à la saisie. */
+export const FLUX_ACTIFS = LISTE_FLUX.filter((f) => FLUX[f].actif);
 
 export const STATUTS_NOTE = { nouvelle: "Nouvelle", lue: "Lue", archivee: "Archivée" } as const;
 export type StatutNote = keyof typeof STATUTS_NOTE;
@@ -256,7 +283,7 @@ export type SaisieNote = {
  */
 export function verifierSaisieNote(s: SaisieNote): { erreurs: string[]; sources: SourceRetenue[] } {
   const erreurs: string[] = [];
-  if (!(LISTE_FLUX as string[]).includes(s.flux)) erreurs.push("Choisissez le flux de veille.");
+  if (!(FLUX_ACTIFS as string[]).includes(s.flux)) erreurs.push("Choisissez le flux de veille.");
   if (s.titre.trim().length < 5) erreurs.push("Le titre doit faire au moins 5 caractères.");
   if (/argent\s+public/i.test(`${s.titre} ${s.resume}`)) erreurs.push("L’expression « argent public » est proscrite.");
   const faits = s.faits.filter((f) => (f.texte ?? "").trim() || (f.url ?? "").trim());

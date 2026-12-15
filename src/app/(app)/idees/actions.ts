@@ -37,6 +37,7 @@ function lireFormulaire(form: FormData, poids: Map<string, number>): { saisie: I
     saisie: {
       titre: texte(form, "titre"),
       description: texte(form, "description"),
+      objectif: texte(form, "objectif"),
       enjeu: texte(form, "enjeu"),
       secteur: texte(form, "secteur"),
       thematique: texte(form, "thematique") || null,
@@ -136,7 +137,7 @@ export async function developperEnBrouillon(id: string) {
     catalogue: idee.catalogue,
     dispositifs: idee.dispositifs,
     public_cible: idee.public_cible,
-    objectif_general: "",
+    objectif_general: idee.objectif,
     objectifs: [],
     prerequis: [],
     methodes: [],

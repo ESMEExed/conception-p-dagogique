@@ -10,6 +10,7 @@ export const IdeesGenereesSchema = z.object({
     z.object({
       titre: z.string().describe("Intitulé de travail de la formation, court et concret"),
       description: z.string().describe("2 à 4 phrases : besoin, contenu envisagé, résultat pour le participant"),
+      objectif: z.string().describe("Objectif de la formation en 1 à 2 phrases : ce que le participant saura faire et ce que l'entreprise y gagne"),
       enjeu: z.enum(ENJEUX),
       secteur: z.enum(SECTEURS),
       thematique: z.string().describe("Code de sous-thématique du catalogue (IA, PROJ, ENR…)"),
@@ -60,6 +61,7 @@ export function traiterIdeesGenerees(
     const saisie: IdeeSaisie = {
       titre: g.titre.trim().replace(/\.$/, ""),
       description: sansArgentPublic(g.description.split(/(?<=[.!?])\s+/)).join(" ").trim(),
+      objectif: sansArgentPublic(g.objectif.split(/(?<=[.!?])\s+/)).join(" ").trim(),
       enjeu: g.enjeu,
       secteur: g.secteur,
       thematique: ctx.thematiques.includes(g.thematique) ? g.thematique : null,

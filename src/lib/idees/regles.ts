@@ -12,6 +12,8 @@ export type Argument = { texte: string; note_ids: string[] };
 export type IdeeSaisie = {
   titre: string;
   description: string;
+  /** Ce que la formation doit permettre : résultat attendu pour l'entreprise et le participant. */
+  objectif?: string;
   enjeu: string;
   secteur: string;
   thematique: string | null;
@@ -34,7 +36,7 @@ export type Verdict = {
 };
 
 const texteIdee = (i: IdeeSaisie) =>
-  [i.titre, i.description, i.public_cible, i.duree_indicative, ...i.arguments.map((a) => a.texte), ...i.risques].join("\n");
+  [i.titre, i.description, i.objectif ?? "", i.public_cible, i.duree_indicative, ...i.arguments.map((a) => a.texte), ...i.risques].join("\n");
 
 export function verifierIdee(i: IdeeSaisie): Verdict {
   const erreurs: string[] = [];

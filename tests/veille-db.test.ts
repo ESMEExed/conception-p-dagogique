@@ -93,14 +93,14 @@ describe("exécution d'un flux", () => {
 
 describe("saisie manuelle et contraintes", () => {
   it("refuse une note dont un fait n'a pas d'URL", async () => {
-    const saisie = { flux: "sectorielle", titre: "TEST veille manuelle", resume: "", faits: [{ texte: "Sans source", url: "" }] };
+    const saisie = { flux: "metiers", titre: "TEST veille manuelle", resume: "", faits: [{ texte: "Sans source", url: "" }] };
     await expect(creerNoteManuelle(concepteur, saisie)).rejects.toThrow(NoteInvalide);
     expect((await listerNotes(concepteur, { q: "TEST veille manuelle" })).length).toBe(0);
   });
 
   it("enregistre une note manuelle sourcée, filtrable par tag", async () => {
     const id = await creerNoteManuelle(concepteur, {
-      flux: "sectorielle", titre: "TEST veille manuelle sourcée", resume: "R", faits: [{ texte: "Fait", url: A }],
+      flux: "metiers", titre: "TEST veille manuelle sourcée", resume: "R", faits: [{ texte: "Fait", url: A }],
       tags_secteurs: ["Industrie", "Inventé"], tags_metiers: ["technicien de maintenance"],
     });
     const note = (await chargerNote(concepteur, id))!;

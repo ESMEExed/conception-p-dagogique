@@ -138,7 +138,7 @@ export function creerServeurMcp(supabase: SupabaseClient, identite: Identite): M
     "search_veille",
     {
       title: "Chercher dans la veille",
-      description: "Cherche dans les notes de veille sourcées (sectorielle, réglementaire, pédagogique, métiers). Chaque fait est renvoyé avec son URL : citez-la. Une note « aucune_source » ne rapporte aucun fait.",
+      description: "Cherche dans les notes de veille sourcées (métiers et secteurs, réglementaire des secteurs, formation professionnelle, qualité Qualiopi, opportunités de formation). Chaque fait est renvoyé avec son URL : citez-la. Une note « aucune_source » ne rapporte aucun fait.",
       inputSchema: {
         recherche: z.string().max(100).optional().describe("Texte cherché dans le titre ou le résumé"),
         flux: z.enum(LISTE_FLUX as [string, ...string[]]).optional(),

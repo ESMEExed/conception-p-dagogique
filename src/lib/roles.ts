@@ -20,6 +20,7 @@ export const NAVIGATION: EntreeNav[] = [
   { href: "/idees", libelle: "Idées", roles: ["admin", "concepteur", "lecteur"] },
   { href: "/cartographie", libelle: "Cartographie", roles: ROLES },
   { href: "/programmes", libelle: "Programmes", roles: ROLES },
+  { href: "/newsletters", libelle: "Newsletter", roles: ROLES },
   { href: "/import", libelle: "Import", roles: ["admin", "concepteur"] },
   { href: "/acces-claude", libelle: "Accès Claude (MCP)", roles: ["admin", "concepteur", "lecteur"] },
   { href: "/utilisateurs", libelle: "Utilisateurs", roles: ["admin"] },

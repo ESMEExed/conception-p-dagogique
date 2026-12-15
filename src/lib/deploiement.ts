@@ -8,7 +8,7 @@ export type Controle = { code: string; libelle: string; niveau: Niveau; detail: 
 
 /** Tables créées par la dernière migration de chaque étape : leur présence prouve que la base est à jour. */
 export const TABLES_ATTENDUES = [
-  "profils", "programmes", "versions", "imports", "idees", "veille_executions", "api_tokens", "pipeline_prompts",
+  "profils", "programmes", "versions", "imports", "idees", "veille_executions", "api_tokens", "pipeline_prompts", "newsletters",
 ] as const;
 
 export type Sondes = {

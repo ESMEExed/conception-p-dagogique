@@ -21,7 +21,7 @@ describe("pondération de la note de pertinence", () => {
 describe("navigation par rôle", () => {
   it("le formateur ne voit ni la veille, ni les idées, ni l'import, ni l'administration", () => {
     const visibles = NAVIGATION.filter((n) => n.roles.includes("formateur")).map((n) => n.href);
-    expect(visibles).toEqual(["/", "/cartographie", "/programmes"]);
+    expect(visibles).toEqual(["/", "/cartographie", "/programmes", "/newsletters"]);
   });
   it("seul l'admin voit utilisateurs, réglages et journal", () => {
     for (const href of ["/utilisateurs", "/reglages", "/journal"]) {

@@ -2,7 +2,7 @@
 import { startTransition, useActionState } from "react";
 import { creerNote, type EtatNote } from "../actions";
 import { DISPOSITIFS, ENJEUX, SECTEURS } from "@/lib/idees/referentiel";
-import { FLUX, LISTE_FLUX, NB_FAITS_SAISIE } from "@/lib/veille/regles";
+import { FLUX, FLUX_ACTIFS, NB_FAITS_SAISIE } from "@/lib/veille/regles";
 
 const champ = "rounded-xl border-2 border-gris bg-white px-3 py-2 font-normal";
 
@@ -30,7 +30,7 @@ export function FormulaireNote({ thematiques }: { thematiques: { code: string; l
         <label className="flex flex-col gap-1 font-semibold">Flux
           <select name="flux" required defaultValue="" className={champ}>
             <option value="" disabled>Choisir…</option>
-            {LISTE_FLUX.map((f) => <option key={f} value={f}>{FLUX[f].libelle}</option>)}
+            {FLUX_ACTIFS.map((f) => <option key={f} value={f}>{FLUX[f].libelle}</option>)}
           </select>
         </label>
         <label className="flex flex-col gap-1 font-semibold">Date de publication

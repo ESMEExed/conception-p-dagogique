@@ -1,6 +1,6 @@
 -- ESME Forge : schéma complet de la base (fichier généré, ne pas modifier à la main).
 -- À exécuter UNE fois sur un projet Supabase neuf : SQL Editor → New query → coller → Run.
--- Source : supabase/migrations (10 migrations). Regénérer : npm run db:schema-complet
+-- Source : supabase/migrations (13 migrations). Regénérer : npm run db:schema-complet
 begin;
 
 -- ===== 20261214000001_socle.sql =====
@@ -1087,6 +1087,207 @@ alter default privileges in schema public
 
 revoke all on all tables in schema public from anon;
 
+-- ===== 20261222000001_idees_objectif.sql =====
+-- Objectif de l'idée : ce que la formation doit permettre (résultat attendu pour l'entreprise
+-- et pour le participant). Saisi à la main ou proposé par l'IA.
+alter table public.idees add column objectif text not null default '';
+
+create or replace function public.sauver_idee(p_id uuid, p_idee jsonb, p_scores jsonb, p_notes uuid[])
+returns uuid
+language plpgsql set search_path = '' as $$
+declare
+  v_id uuid := p_id;
+  v_total numeric(5,1);
+begin
+  if v_id is null then
+    insert into public.idees (titre, description, objectif, catalogue, enjeu, secteur, thematique, public_cible, dispositifs,
+      duree_indicative, arguments, risques, statut, motif_rejet, origine, alerte_plateau, modele, notes_source, cree_par)
+    values (
+      p_idee->>'titre', coalesce(p_idee->>'description', ''), coalesce(p_idee->>'objectif', ''), (p_idee->>'catalogue')::public.catalogue_type,
+      p_idee->>'enjeu', coalesce(p_idee->>'secteur', ''), nullif(p_idee->>'thematique', ''),
+      coalesce(p_idee->>'public_cible', ''),
+      coalesce(array(select jsonb_array_elements_text(p_idee->'dispositifs'))::public.dispositif[], '{}'),
+      coalesce(p_idee->>'duree_indicative', ''), coalesce(p_idee->'arguments', '[]'::jsonb),
+      coalesce(array(select jsonb_array_elements_text(p_idee->'risques')), '{}'),
+      coalesce(p_idee->>'statut', 'proposee'), nullif(p_idee->>'motif_rejet', ''),
+      coalesce(p_idee->>'origine', 'libre')::public.origine_objet, coalesce((p_idee->>'alerte_plateau')::boolean, false),
+      nullif(p_idee->>'modele', ''), coalesce(p_idee->>'notes_source', ''), auth.uid())
+    returning id into v_id;
+  else
+    update public.idees set
+      titre = p_idee->>'titre', description = coalesce(p_idee->>'description', ''),
+      objectif = coalesce(p_idee->>'objectif', ''),
+      catalogue = (p_idee->>'catalogue')::public.catalogue_type, enjeu = p_idee->>'enjeu',
+      secteur = coalesce(p_idee->>'secteur', ''), thematique = nullif(p_idee->>'thematique', ''),
+      public_cible = coalesce(p_idee->>'public_cible', ''),
+      dispositifs = coalesce(array(select jsonb_array_elements_text(p_idee->'dispositifs'))::public.dispositif[], '{}'),
+      duree_indicative = coalesce(p_idee->>'duree_indicative', ''), arguments = coalesce(p_idee->'arguments', '[]'::jsonb),
+      risques = coalesce(array(select jsonb_array_elements_text(p_idee->'risques')), '{}'),
+      statut = coalesce(p_idee->>'statut', statut), motif_rejet = nullif(p_idee->>'motif_rejet', ''),
+      alerte_plateau = coalesce((p_idee->>'alerte_plateau')::boolean, false)
+    where id = v_id;
+    if not found then
+      raise exception 'Idée introuvable ou non modifiable' using errcode = '42501';
+    end if;
+    delete from public.scores where idee_id = v_id;
+    delete from public.idee_notes where idee_id = v_id;
+  end if;
+
+  insert into public.scores (idee_id, critere, poids, note, justification)
+  select v_id, c.code, c.poids,
+         round(least(greatest(coalesce((s->>'note')::numeric, 0), 0), c.poids), 1),
+         coalesce(s->>'justification', '')
+  from jsonb_array_elements(coalesce(p_scores, '[]'::jsonb)) s
+  join public.score_criteres c on c.code = s->>'critere';
+
+  insert into public.idee_notes (idee_id, note_id)
+  select v_id, n from unnest(coalesce(p_notes, '{}')) n
+  on conflict do nothing;
+
+  select round(sum(note), 1) into v_total from public.scores where idee_id = v_id;
+  update public.idees set score_total = v_total where id = v_id;
+  return v_id;
+end;
+$$;
+
+-- ===== 20261222000002_flux_veille.sql =====
+-- Nouveaux flux de veille : formation professionnelle, qualité Qualiopi, opportunités de formation.
+-- « sectorielle » et « pedagogique » restent valides pour les notes déjà enregistrées.
+alter type public.flux_veille add value if not exists 'formation_pro';
+alter type public.flux_veille add value if not exists 'qualite';
+alter type public.flux_veille add value if not exists 'opportunites';
+
+-- ===== 20261222000003_newsletters.sql =====
+-- Newsletter trimestrielle des formateurs, rédigée à partir de la veille sourcée,
+-- avec un quiz obligatoire. Le corrigé est rangé à part : un formateur ne le voit
+-- qu'après avoir répondu, et son score est calculé par la base, pas par le navigateur.
+
+create table public.newsletters (
+  id             uuid primary key default gen_random_uuid(),
+  titre          text not null check (length(trim(titre)) > 0),
+  periode_debut  date not null,
+  periode_fin    date not null,
+  edito          text not null default '',
+  -- [{ "titre": "…", "texte": "…", "sources": [{ "url": "https://…", "titre": "…" }] }]
+  rubriques      jsonb not null default '[]',
+  -- [{ "question": "…", "choix": ["…", "…", "…"] }] : sans les bonnes réponses
+  quiz           jsonb not null default '[]',
+  statut         text not null default 'brouillon' check (statut in ('brouillon', 'publiee')),
+  modele         text,
+  cree_par       uuid references public.profils (id) on delete set null default auth.uid(),
+  publiee_le     timestamptz,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now(),
+  check (periode_fin >= periode_debut)
+);
+create index on public.newsletters (periode_fin desc);
+
+create table public.newsletter_corriges (
+  newsletter_id  uuid primary key references public.newsletters (id) on delete cascade,
+  -- [{ "bonne": 0, "explication": "…" }], dans l'ordre des questions
+  reponses       jsonb not null default '[]'
+);
+
+create table public.newsletter_reponses (
+  id             uuid primary key default gen_random_uuid(),
+  newsletter_id  uuid not null references public.newsletters (id) on delete cascade,
+  profil_id      uuid not null references public.profils (id) on delete cascade,
+  reponses       int[] not null,
+  score          int not null,
+  total          int not null,
+  created_at     timestamptz not null default now(),
+  unique (newsletter_id, profil_id)
+);
+
+create trigger newsletters_maj before update on public.newsletters
+  for each row execute function public.maj_updated_at();
+create trigger newsletters_audit after insert or update or delete on public.newsletters
+  for each row execute function public.journaliser_trigger();
+create trigger newsletter_reponses_audit after insert or update or delete on public.newsletter_reponses
+  for each row execute function public.journaliser_trigger();
+
+alter table public.newsletters         enable row level security;
+alter table public.newsletter_corriges enable row level security;
+alter table public.newsletter_reponses enable row level security;
+
+-- Lecture : l'équipe et les lecteurs voient tout ; les formateurs, les numéros publiés
+create policy newsletters_lecture on public.newsletters for select to authenticated
+  using (public.lit_portefeuille() or (statut = 'publiee' and public.role_courant() is not null));
+create policy newsletters_ecriture on public.newsletters for all to authenticated
+  using (public.est_equipe()) with check (public.est_equipe());
+
+create policy corriges_equipe on public.newsletter_corriges for all to authenticated
+  using (public.est_equipe()) with check (public.est_equipe());
+
+-- Chacun voit ses réponses ; l'équipe voit le suivi de tous. L'écriture passe par repondre_quiz.
+create policy reponses_lecture on public.newsletter_reponses for select to authenticated
+  using (profil_id = auth.uid() or public.est_equipe());
+
+/*
+ * Enregistre les réponses de l'utilisateur connecté à un numéro publié et calcule son score
+ * avec le corrigé. Une seule participation par personne et par numéro.
+ */
+create or replace function public.repondre_quiz(p_newsletter uuid, p_reponses int[])
+returns table (score int, total int)
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_corrige jsonb;
+  v_total int;
+  v_score int := 0;
+  i int;
+begin
+  if public.role_courant() is null then
+    raise exception 'Connexion requise' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.newsletters n where n.id = p_newsletter and n.statut = 'publiee') then
+    raise exception 'Newsletter introuvable ou non publiée' using errcode = 'P0002';
+  end if;
+  if exists (select 1 from public.newsletter_reponses r where r.newsletter_id = p_newsletter and r.profil_id = auth.uid()) then
+    raise exception 'Vous avez déjà répondu à ce quiz' using errcode = '23505';
+  end if;
+
+  select c.reponses into v_corrige from public.newsletter_corriges c where c.newsletter_id = p_newsletter;
+  v_total := coalesce(jsonb_array_length(v_corrige), 0);
+  if v_total = 0 then
+    raise exception 'Ce numéro n’a pas de quiz' using errcode = 'P0002';
+  end if;
+  if coalesce(array_length(p_reponses, 1), 0) <> v_total then
+    raise exception 'Répondez à toutes les questions' using errcode = '22023';
+  end if;
+
+  for i in 1 .. v_total loop
+    if p_reponses[i] = (v_corrige -> (i - 1) ->> 'bonne')::int then
+      v_score := v_score + 1;
+    end if;
+  end loop;
+
+  insert into public.newsletter_reponses (newsletter_id, profil_id, reponses, score, total)
+  values (p_newsletter, auth.uid(), p_reponses, v_score, v_total);
+
+  return query select v_score, v_total;
+end $$;
+
+/* Corrigé d'un numéro : pour l'équipe, ou pour qui a déjà répondu. */
+create or replace function public.corrige_quiz(p_newsletter uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not (public.est_equipe() or exists (
+    select 1 from public.newsletter_reponses r where r.newsletter_id = p_newsletter and r.profil_id = auth.uid()
+  )) then
+    raise exception 'Le corrigé est visible après avoir répondu' using errcode = '42501';
+  end if;
+  return coalesce((select c.reponses from public.newsletter_corriges c where c.newsletter_id = p_newsletter), '[]'::jsonb);
+end $$;
+
+revoke all on function public.repondre_quiz(uuid, int[]) from public, anon;
+revoke all on function public.corrige_quiz(uuid) from public, anon;
+grant execute on function public.repondre_quiz(uuid, int[]) to authenticated;
+grant execute on function public.corrige_quiz(uuid) to authenticated;
+
+grant select, insert, update, delete on public.newsletters, public.newsletter_corriges, public.newsletter_reponses
+  to authenticated, service_role;
+
 -- Migrations marquées comme appliquées : `npx supabase db push` n'appliquera que les suivantes.
 create schema if not exists supabase_migrations;
 create table if not exists supabase_migrations.schema_migrations (version text primary key, statements text[], name text);
@@ -1100,7 +1301,10 @@ insert into supabase_migrations.schema_migrations (version, name) values
   ('20261218000001', 'veille'),
   ('20261219000001', 'mcp'),
   ('20261220000001', 'pipeline'),
-  ('20261221000001', 'droits_api')
+  ('20261221000001', 'droits_api'),
+  ('20261222000001', 'idees_objectif'),
+  ('20261222000002', 'flux_veille'),
+  ('20261222000003', 'newsletters')
 on conflict (version) do nothing;
 
 commit;

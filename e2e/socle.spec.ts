@@ -47,7 +47,8 @@ test("admin : tableau de bord, administration et pondération", async ({ page })
 test("formateur : accès limité à ses programmes", async ({ page }) => {
   await seConnecter(page, "formateur");
   const nav = page.getByRole("navigation", { name: "Navigation principale" });
-  await expect(nav.getByRole("link")).toHaveCount(3);
+  await expect(nav.getByRole("link")).toHaveCount(4);
+  await expect(nav.getByRole("link", { name: "Newsletter" })).toBeVisible();
   await page.goto("/utilisateurs");
   await expect(page).toHaveURL(/\/\?refus=1$/);
   await expect(page.getByText("Cette page est réservée à un autre rôle.")).toBeVisible();

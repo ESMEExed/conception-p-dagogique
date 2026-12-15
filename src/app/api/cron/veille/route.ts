@@ -3,12 +3,12 @@ import { supabaseService } from "@/lib/supabase/server";
 import { autoriseCron } from "@/lib/veille/cron";
 import { executerVeille } from "@/lib/veille/veille";
 
-// Les quatre flux tournent en parallèle ; chacun fait quelques recherches et lectures web.
+// Les cinq flux actifs tournent en parallèle ; chacun fait quelques recherches et lectures web.
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 /**
- * Veille hebdomadaire planifiée (vercel.json) : lance les quatre flux avec le client
+ * Veille hebdomadaire planifiée (vercel.json) : lance les cinq flux actifs avec le client
  * service, car aucune session utilisateur n'existe. Chaque lancement est consigné
  * dans veille_executions.
  */

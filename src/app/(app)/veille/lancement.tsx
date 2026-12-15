@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { lancerVeille, type EtatLancement } from "./actions";
-import { FLUX, LISTE_FLUX } from "@/lib/veille/regles";
+import { FLUX, FLUX_ACTIFS } from "@/lib/veille/regles";
 
 const STATUT_BILAN = { reussie: "Note enregistrée", sans_source: "Aucune source vérifiable", echec: "Échec", en_cours: "En cours" } as const;
 
@@ -13,9 +13,9 @@ export function LancementVeille({ iaDisponible }: { iaDisponible: boolean }) {
       <div className="flex flex-wrap items-center gap-2">
         <button name="flux" value="tous" disabled={enCours || !iaDisponible}
           className="rounded-full bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit disabled:opacity-60">
-          Lancer les 4 flux
+          Lancer les 5 flux
         </button>
-        {LISTE_FLUX.map((f) => (
+        {FLUX_ACTIFS.map((f) => (
           <button key={f} name="flux" value={f} disabled={enCours || !iaDisponible}
             className="rounded-full border-2 border-bleu px-4 py-2 text-sm font-bold text-bleu hover:bg-bleu hover:text-white disabled:opacity-60">
             {FLUX[f].libelle}

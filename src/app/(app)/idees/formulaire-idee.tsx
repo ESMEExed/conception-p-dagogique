@@ -10,6 +10,7 @@ type Note = { id: string; titre: string };
 export type ValeursIdee = {
   titre: string;
   description: string;
+  objectif: string;
   enjeu: string;
   secteur: string;
   thematique: string | null;
@@ -56,6 +57,10 @@ export function FormulaireIdee({
         <label className="flex flex-col gap-1 font-semibold md:col-span-2">Description
           <textarea name="description" rows={3} defaultValue={valeurs?.description} className={champ}
             placeholder="Le besoin, le contenu envisagé, ce que le participant saura faire." />
+        </label>
+        <label className="flex flex-col gap-1 font-semibold md:col-span-2">Objectif
+          <textarea name="objectif" rows={2} defaultValue={valeurs?.objectif} className={champ}
+            placeholder="Ce que la formation doit permettre : compétence acquise par le participant, gain pour l’entreprise." />
         </label>
         <fieldset className="md:col-span-2">
           <legend className="font-semibold">Catalogue <span className="font-normal text-texte">(obligatoire)</span></legend>
