@@ -97,3 +97,12 @@ describe("consignes de rédaction", () => {
     expect(m).toContain("- F1");
   });
 });
+
+describe("lendemain (borne de fin incluse)", () => {
+  it("passe au jour suivant, y compris en fin de mois et d’année", async () => {
+    const { lendemain } = await import("@/lib/newsletter/newsletter");
+    expect(lendemain("2026-12-15")).toBe("2026-12-16");
+    expect(lendemain("2026-02-28")).toBe("2026-03-01");
+    expect(lendemain("2026-12-31")).toBe("2027-01-01");
+  });
+});

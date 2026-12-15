@@ -41,6 +41,13 @@ export async function chargerNewsletter(supabase: SupabaseClient, id: string): P
   return { ...n, etat: statutAffiche(n.statut, n.created_at, Date.now()) };
 }
 
+/** Jour suivant une date AAAA-MM-JJ : la borne de fin inclut toute la journée. */
+export function lendemain(jour: string): string {
+  const d = new Date(`${jour}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
 /** Notes de veille sourcées de la période, avec leurs repères N1, N2… et les sources de chaque repère. */
 export async function notesDeLaPeriode(supabase: SupabaseClient, debut: string, fin: string) {
   const { data, error } = await supabase
@@ -49,7 +56,7 @@ export async function notesDeLaPeriode(supabase: SupabaseClient, debut: string, 
     .eq("aucune_source", false)
     .neq("statut", "archivee")
     .gte("date_veille", debut)
-    .lte("date_veille", fin)
+    .lt("date_veille", lendemain(fin))
     .order("date_veille", { ascending: false })
     .limit(NOTES_MAX);
   if (error) throw new Error(error.message);
