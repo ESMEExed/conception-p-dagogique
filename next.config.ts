@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   // Import de fichiers (étape 4) : 4 Mo maximum, la limite des fonctions Vercel étant 4,5 Mo.
   experimental: {
     serverActions: { bodySizeLimit: "4mb" },
+    // Navigation instantanée : les rubriques du menu sont préchargées en entier (prefetch),
+    // et une page déjà vue reste réutilisable 30 s (60 s si préchargée). Toute modification
+    // faite dans l'application vide ce cache (revalidatePath dans les actions).
+    staleTimes: { dynamic: 30, static: 60 },
   },
   outputFileTracingIncludes: {
     "/**": ["./sources/signature-pedagogique.md"],

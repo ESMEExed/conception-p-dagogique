@@ -1,5 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import * as z from "zod/v4";
 import { exigerRole } from "@/lib/auth";
 import { supabaseServeur } from "@/lib/supabase/server";
@@ -66,5 +67,6 @@ export async function genererProgramme(_: Etat, form: FormData): Promise<Etat> {
     console.error("Génération de fiche :", e);
     return { erreur: messageErreurIA(e), idee: brut.idee };
   }
+  revalidatePath("/", "layout");
   redirect(`/programmes/${id}`);
 }

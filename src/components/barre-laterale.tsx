@@ -22,7 +22,7 @@ export function BarreLaterale({ entrees, nom, role, deconnecter }: {
           const actif = e.href === "/" ? chemin === "/" : chemin.startsWith(e.href);
           return (
             <Link
-              key={e.href} href={e.href} aria-current={actif ? "page" : undefined}
+              key={e.href} href={e.href} prefetch aria-current={actif ? "page" : undefined}
               className={`flex items-center justify-between rounded-full px-4 py-2 text-[15px] font-semibold transition ${
                 actif ? "bg-framboise text-nuit" : "hover:bg-white/10"}`}
             >
