@@ -52,8 +52,15 @@ body {
   body {
     background: white;
   }
-  .fiche-catalogue {
+  .fiche-catalogue,
+  .fiche-page {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
+  }
+  .fiche-page {
+    break-after: page;
+  }
+  .fiche-page:last-child {
+    break-after: auto;
   }
 }

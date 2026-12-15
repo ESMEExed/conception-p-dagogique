@@ -87,7 +87,7 @@ test("PDF du catalogue : une fiche par page, doublons repérés, fiche fidèle",
   await page.screenshot({ path: "docs/captures/etape4-apercu-pdf.png", fullPage: true });
 
   await page.getByRole("link", { name: "Renforcez votre prospection commerciale avec l’IA" }).click();
-  const fiche = page.getByTestId("fiche-catalogue");
+  const fiche = page.getByTestId("fiche-programme");
   await expect(fiche).toContainText("IA 310");
   await expect(fiche).toContainText("Commerciaux, chargés d’affaires");
   await expect(fiche).toContainText("Auto-positionnement individuel initial.");
@@ -119,7 +119,7 @@ test("Word : relecture d'une fiche au format ESME", async ({ page }) => {
   await page.getByRole("button", { name: "Importer les lignes cochées" }).click();
   await expect(page.getByRole("status")).toContainText("1 programme(s) créé(s)");
   await page.getByRole("link", { name: titre }).click();
-  await expect(page.getByTestId("fiche-catalogue")).toContainText("La méthode R·C·T·F·C·E");
+  await expect(page.getByTestId("fiche-programme")).toContainText("La méthode R·C·T·F·C·E");
 });
 
 test("un formateur n'a pas accès à l'import", async ({ page }) => {

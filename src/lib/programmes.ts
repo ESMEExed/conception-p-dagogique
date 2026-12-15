@@ -126,6 +126,8 @@ export type FicheChargee = {
   sousThematique: string;
   couleurs: CouleursFamille;
   mentions: Mentions;
+  /** Dernière modification du programme ou d'une de ses sections (pied de la fiche). */
+  majLe: string;
   generation: { idee: string; modele: string | null; alertes: Alerte[]; usage: Record<string, number> } | null;
 };
 
@@ -143,7 +145,7 @@ export async function chargerFiche(supabase: SupabaseClient, id: string): Promis
   const { data: p } = await supabase
     .from("programmes")
     .select(
-      "id, ref, statut, titre, thematique, duree_jours, modalite, catalogue, dispositifs, version_courante, thematiques(libelle, familles(couleur_bandeau, couleur_titre, couleur_cartouche, couleur_ref, couleur_plus))",
+      "id, ref, statut, titre, updated_at, thematique, duree_jours, modalite, catalogue, dispositifs, version_courante, thematiques(libelle, familles(couleur_bandeau, couleur_titre, couleur_cartouche, couleur_ref, couleur_plus))",
     )
     .eq("id", id)
     .maybeSingle();
@@ -182,6 +184,7 @@ export async function chargerFiche(supabase: SupabaseClient, id: string): Promis
     sousThematique: t?.libelle ?? "",
     couleurs: t?.familles ?? COULEURS_NEUTRES,
     mentions: m,
+    majLe: [p.updated_at as string, ...(sections ?? []).map((s) => s.updated_at as string)].sort().at(-1)!,
     generation: etape
       ? {
           idee: String((etape.entree as { idee?: string })?.idee ?? ""),

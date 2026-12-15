@@ -4,7 +4,7 @@ import { exigerRole } from "@/lib/auth";
 import { supabaseServeur } from "@/lib/supabase/server";
 import { chargerFiche } from "@/lib/programmes";
 import { Carte, EnTete, LIBELLES_STATUTS, Pastille } from "@/components/ui";
-import { FicheCatalogue } from "@/components/fiche-catalogue";
+import { FicheProgramme } from "@/components/fiche-programme";
 import { controler } from "@/lib/fiche/regles";
 import { estEquipe } from "@/lib/roles";
 import { peutEditer } from "@/lib/edition";
@@ -48,6 +48,7 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
               <a href={`/api/programmes/${p.id}/pdf`} className={`${bouton} bg-bleu text-white hover:bg-nuit`}>Exporter en PDF</a>
               <a href={`/api/programmes/${p.id}/docx`} className={`${bouton} bg-framboise text-nuit hover:bg-rose`}>Exporter en Word</a>
               <Link href={`/impression/programmes/${p.id}`} target="_blank" className={`${bouton} border-2 border-bleu text-bleu`}>Aperçu impression</Link>
+              <Link href={`/impression/programmes/${p.id}?format=catalogue`} target="_blank" className={`${bouton} border-2 border-gris text-texte`}>Page catalogue</Link>
             </div>
           )
         }
@@ -65,7 +66,7 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
       ) : (
         <div className="grid gap-6 2xl:grid-cols-[820px_1fr]">
           <div className="overflow-x-auto rounded-2xl bg-gris/50 p-3">
-            <div className="shadow-lg"><FicheCatalogue fiche={p.fiche} reference={p.ref} sousThematique={p.sousThematique} couleurs={p.couleurs} mentions={p.mentions} /></div>
+            <div className="[&_.fiche-page]:shadow-lg"><FicheProgramme fiche={p.fiche} reference={p.ref} mentions={p.mentions} majLe={p.majLe} /></div>
           </div>
           <div className="space-y-6">
             {equipe && (

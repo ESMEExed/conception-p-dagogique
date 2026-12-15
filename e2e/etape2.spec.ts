@@ -6,18 +6,26 @@ import { seConnecter } from "./outils";
 
 const avecCle = Boolean(process.env.ANTHROPIC_API_KEY);
 
-test("la fiche IA 300 s'affiche au format catalogue et s'exporte en PDF et en Word", async ({ page }) => {
+test("la fiche IA 300 s'affiche au format fiche programme ESME et s'exporte en PDF et en Word", async ({ page }) => {
   await seConnecter(page, "concepteur");
   await page.goto("/programmes");
   await page.getByRole("link", { name: /Exploitez pleinement l’IA générative/ }).click();
   await expect(page.getByTestId("fiche-ref")).toHaveText("IA 300");
   await expect(page.getByTestId("fiche-titre")).toHaveText("Exploitez pleinement l’IA générative grâce au prompt engineering");
-  const fiche = page.locator(".fiche-catalogue");
+  const fiche = page.getByTestId("fiche-programme");
   await expect(fiche).toContainText("Auto-positionnement individuel initial.");
   await expect(fiche).toContainText("Une pédagogie active et expérientielle combinant :");
   await expect(fiche).toContainText("Évaluation individuelle finale des acquis", { ignoreCase: true });
   await expect(fiche).toContainText("Aude Bosvieux");
   await expect(fiche).toContainText("NDA 11941432494");
+  // Recto-verso au modèle « Fiche Prog » : colonne d'informations pratiques et pied de page
+  await expect(fiche.locator(".fiche-page")).toHaveCount(2);
+  for (const bloc of ["Public concerné", "Prérequis", "Durée", "Modalité", "Tarifs", "Objectifs", "Méthodes et moyens pédagogiques",
+    "Modalités d’évaluation", "Ressources pédagogiques", "Accessibilité", "Infos utiles", "Indicateurs de performance", "Adresse", "Programme"]) {
+    await expect(fiche.getByRole("heading", { name: bloc, exact: true })).toBeVisible();
+  }
+  await expect(fiche).toContainText("½ journée (3,5 heures)");
+  await expect(fiche).toContainText(/Dernière mise à jour \d{2}\/\d{2}\/\d{4}/);
   await page.screenshot({ path: "docs/captures/etape2-programme.png", fullPage: true });
 
   const id = page.url().split("/").pop();
@@ -69,7 +77,7 @@ test("génération réelle : « IA générative pour chefs de projet industriels
   const id = page.url().split("/").pop();
   await page.goto(`/impression/programmes/${id}`);
   await page.evaluate(() => document.fonts.ready);
-  await page.locator(".fiche-catalogue").screenshot({ path: "docs/captures/etape2-fiche-generee.png" });
+  await page.getByTestId("fiche-programme").screenshot({ path: "docs/captures/etape2-fiche-generee.png" });
   const pdf = await page.request.get(`/api/programmes/${id}/pdf`);
   expect(pdf.status()).toBe(200);
   await writeFile("docs/captures/etape2-fiche-generee.pdf", await pdf.body());
