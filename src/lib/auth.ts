@@ -3,8 +3,9 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { supabaseServeur } from "@/lib/supabase/server";
 import type { Role } from "@/lib/roles";
+import { mdpProvisoire } from "@/lib/mot-de-passe";
 
-export type Profil = { id: string; email: string; nom: string; role: Role };
+export type Profil = { id: string; email: string; nom: string; role: Role; mdpProvisoire: boolean };
 
 /** Profil de l'utilisateur connecté (une seule lecture par requête). */
 export const profilCourant = cache(async (): Promise<Profil | null> => {
@@ -14,7 +15,7 @@ export const profilCourant = cache(async (): Promise<Profil | null> => {
   if (!id) return null;
   const { data } = await supabase.from("profils").select("id, email, nom, role, actif").eq("id", id).single();
   if (!data || !data.actif) return null;
-  return { id: data.id, email: data.email, nom: data.nom, role: data.role as Role };
+  return { id: data.id, email: data.email, nom: data.nom, role: data.role as Role, mdpProvisoire: mdpProvisoire(claims?.claims?.app_metadata) };
 });
 
 /** À appeler en tête de page ou d'action serveur : redirige si non connecté ou rôle insuffisant. */

@@ -35,9 +35,12 @@ export function BarreLaterale({ entrees, nom, role, deconnecter }: {
       <div className="border-t border-white/10 p-5">
         <p className="truncate font-semibold">{nom}</p>
         <p className="text-sm text-rose">{role}</p>
-        <form action={deconnecter}>
-          <button className="mt-3 text-sm text-gris underline-offset-4 hover:underline">Se déconnecter</button>
-        </form>
+        <div className="mt-3 flex flex-col items-start gap-1 text-sm text-gris">
+          <Link href="/mot-de-passe" className="underline-offset-4 hover:underline">Changer de mot de passe</Link>
+          <form action={deconnecter}>
+            <button className="underline-offset-4 hover:underline">Se déconnecter</button>
+          </form>
+        </div>
       </div>
     </aside>
   );

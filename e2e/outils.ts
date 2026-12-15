@@ -24,7 +24,7 @@ async function lienMagique(email: string): Promise<string> {
 export async function seConnecter(page: Page, role: string) {
   const email = `${role}@esme-forge.test`;
   await viderBoite();
-  await page.goto("/connexion");
+  await page.goto("/connexion?mode=lien");
   // Le serveur d'authentification refuse deux liens pour la même adresse à moins d'une seconde
   // d'intervalle : quand deux tests se suivent avec le même compte, on attend puis on réessaie.
   for (let essai = 0; ; essai++) {

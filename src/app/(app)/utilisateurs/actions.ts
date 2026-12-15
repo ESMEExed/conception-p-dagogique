@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { exigerRole } from "@/lib/auth";
 import { supabaseServeur, supabaseService } from "@/lib/supabase/server";
 import { ROLES } from "@/lib/roles";
-import { SITE_URL } from "@/lib/env";
+import { genererMotDePasse } from "@/lib/mot-de-passe";
 
-export type Etat = { ok?: string; erreur?: string };
+export type Etat = { ok?: string; erreur?: string; mdp?: string };
 
 const invitation = z.object({
   email: z.string().trim().toLowerCase().email("Adresse e-mail invalide"),
@@ -14,24 +14,42 @@ const invitation = z.object({
   role: z.enum(ROLES),
 });
 
-export async function inviter(_: Etat, form: FormData): Promise<Etat> {
+/** Crée un compte avec un mot de passe provisoire, affiché une seule fois à l'admin (aucun e-mail envoyé). */
+export async function creerCompte(_: Etat, form: FormData): Promise<Etat> {
   await exigerRole("admin");
   const p = invitation.safeParse(Object.fromEntries(form));
   if (!p.success) return { erreur: p.error.issues[0].message };
 
+  const mdp = genererMotDePasse();
   const service = supabaseService();
-  const { data, error } = await service.auth.admin.inviteUserByEmail(p.data.email, {
-    data: { nom: p.data.nom },
-    redirectTo: `${SITE_URL}/auth/callback`,
+  // Rôle et drapeau « mot de passe provisoire » dans app_metadata : non modifiables par l'utilisateur
+  const { data, error } = await service.auth.admin.createUser({
+    email: p.data.email,
+    password: mdp,
+    email_confirm: true,
+    app_metadata: { role: p.data.role, mdp_provisoire: true },
+    user_metadata: { nom: p.data.nom },
   });
-  if (error) return { erreur: /already/i.test(error.message) ? "Ce compte existe déjà." : error.message };
-  // Le rôle est posé dans app_metadata (non modifiable par l'utilisateur) puis synchronisé dans profils
-  await service.auth.admin.updateUserById(data.user.id, { app_metadata: { role: p.data.role } });
+  if (error) return { erreur: /already|exists|registered/i.test(error.message) ? "Un compte existe déjà avec cette adresse." : error.message };
   await (await supabaseServeur()).rpc("journaliser", {
-    p_action: "invitation", p_objet_type: "profils", p_objet_id: data.user.id, p_details: { role: p.data.role },
+    p_action: "creation_compte", p_objet_type: "profils", p_objet_id: data.user.id, p_details: { role: p.data.role },
   });
   revalidatePath("/utilisateurs");
-  return { ok: `Invitation envoyée à ${p.data.email}.` };
+  return { ok: `Compte créé pour ${p.data.email}.`, mdp };
+}
+
+/** Nouveau mot de passe provisoire (mot de passe oublié) : l'ancien cesse de fonctionner. */
+export async function reinitialiserMotDePasse(_: Etat, form: FormData): Promise<Etat> {
+  const admin = await exigerRole("admin");
+  const id = z.string().uuid().safeParse(form.get("id"));
+  if (!id.success || id.data === admin.id) return { erreur: "Compte invalide." };
+  const mdp = genererMotDePasse();
+  const { error } = await supabaseService().auth.admin.updateUserById(id.data, { password: mdp, app_metadata: { mdp_provisoire: true } });
+  if (error) return { erreur: "Réinitialisation impossible. Réessayez." };
+  await (await supabaseServeur()).rpc("journaliser", {
+    p_action: "reinitialisation_mot_de_passe", p_objet_type: "profils", p_objet_id: id.data, p_details: {},
+  });
+  return { ok: "Nouveau mot de passe provisoire :", mdp };
 }
 
 const majRole = z.object({ id: z.string().uuid(), role: z.enum(ROLES) });

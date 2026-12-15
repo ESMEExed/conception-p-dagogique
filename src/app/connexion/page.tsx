@@ -1,8 +1,12 @@
 import Image from "next/image";
-import { FormulaireConnexion } from "./formulaire";
+import Link from "next/link";
+import { FormulaireLien, FormulaireMotDePasse } from "./formulaire";
+import { connexionParLienActive } from "@/lib/mot-de-passe";
 
 export default async function PageConnexion({ searchParams }: PageProps<"/connexion">) {
-  const { erreur } = await searchParams;
+  const { erreur, mode } = await searchParams;
+  const lienActif = connexionParLienActive();
+  const parLien = lienActif && mode === "lien";
   return (
     <main className="grid min-h-screen md:grid-cols-2">
       <section className="relative hidden flex-col justify-between overflow-hidden bg-bleu p-12 text-white md:flex">
@@ -22,15 +26,22 @@ export default async function PageConnexion({ searchParams }: PageProps<"/connex
         <div className="w-full max-w-sm">
           <Image src="/logo-esme-exed.png" alt="ESME Executive Education" width={90} height={120} priority />
           <h2 className="mt-8 text-2xl font-extrabold text-bleu">Connexion</h2>
-          <p className="mb-6 mt-2 text-texte">Recevez un lien de connexion par e-mail. Aucun mot de passe à retenir.</p>
+          <p className="mb-6 mt-2 text-texte">
+            {parLien ? "Recevez un lien de connexion par e-mail." : "Saisissez l’adresse et le mot de passe de votre compte ESME Forge."}
+          </p>
           {erreur && (
             <p role="alert" className="mb-4 rounded-xl bg-rose/40 p-3 text-sm">
               Ce lien n’est plus valide. Demandez-en un nouveau.
             </p>
           )}
-          <FormulaireConnexion />
+          {parLien ? <FormulaireLien /> : <FormulaireMotDePasse />}
+          {lienActif && (
+            <Link href={parLien ? "/connexion" : "/connexion?mode=lien"} className="mt-4 inline-block text-sm font-semibold text-bleu underline-offset-4 hover:underline">
+              {parLien ? "Se connecter avec un mot de passe" : "Recevoir plutôt un lien par e-mail"}
+            </Link>
+          )}
           <p className="mt-8 text-xs text-texte">
-            Accès sur invitation. Pour obtenir un compte, contactez l’équipe pédagogique.
+            Accès réservé. Pour obtenir un compte ou un nouveau mot de passe, contactez l’administratrice d’ESME Forge.
           </p>
         </div>
       </section>

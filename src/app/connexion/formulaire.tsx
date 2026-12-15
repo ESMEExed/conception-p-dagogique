@@ -1,8 +1,28 @@
 "use client";
 import { useActionState } from "react";
-import { envoyerLienMagique, type EtatConnexion } from "./actions";
+import { connecterMotDePasse, envoyerLienMagique, type EtatConnexion } from "./actions";
 
-export function FormulaireConnexion() {
+const champ = "rounded-xl border-2 border-gris bg-white px-4 py-3 text-nuit focus:border-bleu";
+const bouton = "mt-2 rounded-full bg-bleu px-6 py-3 font-bold text-white transition hover:bg-nuit disabled:opacity-60";
+
+export function FormulaireMotDePasse() {
+  const [etat, action, enCours] = useActionState<EtatConnexion, FormData>(connecterMotDePasse, { statut: "initial" });
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      <label htmlFor="email" className="text-sm font-semibold">Adresse e-mail</label>
+      <input
+        id="email" name="email" type="email" required autoComplete="username"
+        key={etat.email} defaultValue={etat.email} className={champ} placeholder="prenom.nom@esme.fr"
+      />
+      <label htmlFor="mdp" className="text-sm font-semibold">Mot de passe</label>
+      <input id="mdp" name="mdp" type="password" required autoComplete="current-password" className={champ} />
+      {etat.statut === "erreur" && <p role="alert" className="text-sm text-framboise-fonce">{etat.message}</p>}
+      <button type="submit" disabled={enCours} className={bouton}>{enCours ? "Connexion…" : "Se connecter"}</button>
+    </form>
+  );
+}
+
+export function FormulaireLien() {
   const [etat, action, enCours] = useActionState<EtatConnexion, FormData>(envoyerLienMagique, { statut: "initial" });
 
   if (etat.statut === "envoye") {
@@ -19,17 +39,10 @@ export function FormulaireConnexion() {
       <input
         id="email" name="email" type="email" required autoComplete="email"
         // React vide le formulaire après l'envoi : on garde l'adresse saisie en cas d'erreur.
-        key={etat.email} defaultValue={etat.email}
-        className="rounded-xl border-2 border-gris bg-white px-4 py-3 text-nuit focus:border-bleu"
-        placeholder="prenom.nom@esme.fr"
+        key={etat.email} defaultValue={etat.email} className={champ} placeholder="prenom.nom@esme.fr"
       />
       {etat.statut === "erreur" && <p role="alert" className="text-sm text-framboise-fonce">{etat.message}</p>}
-      <button
-        type="submit" disabled={enCours}
-        className="mt-2 rounded-full bg-bleu px-6 py-3 font-bold text-white transition hover:bg-nuit disabled:opacity-60"
-      >
-        {enCours ? "Envoi…" : "Recevoir mon lien de connexion"}
-      </button>
+      <button type="submit" disabled={enCours} className={bouton}>{enCours ? "Envoi…" : "Recevoir mon lien de connexion"}</button>
     </form>
   );
 }

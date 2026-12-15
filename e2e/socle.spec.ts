@@ -11,7 +11,7 @@ test("un visiteur non connecté est redirigé vers la connexion", async ({ page 
 
 test("une adresse inconnue reçoit la même réponse, sans e-mail", async ({ page }) => {
   await viderBoite();
-  await page.goto("/connexion");
+  await page.goto("/connexion?mode=lien");
   await page.getByLabel("Adresse e-mail professionnelle").fill("inconnu@exemple.fr");
   await page.getByRole("button", { name: "Recevoir mon lien de connexion" }).click();
   await expect(page.getByRole("status")).toBeVisible();

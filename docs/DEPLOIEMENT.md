@@ -20,10 +20,12 @@ Ordre : **Supabase** (la base), puis **Vercel** (le site), puis les **réglages 
 3. **Authentication → Sign In / Providers** :
    - **Allow new users to sign up : désactivé** (indispensable : sinon n'importe qui pourrait créer un compte et lire le portefeuille) ;
    - Email : activé ; « Confirm email » peut rester activé.
-4. **Authentication → Emails → SMTP Settings** : brancher le serveur d'envoi d'e-mails d'ESME (ou un service type Brevo, Mailjet, SendGrid).
-   Sans SMTP, Supabase n'envoie qu'une poignée d'e-mails par heure, et seulement aux membres de l'organisation Supabase.
-   Expéditeur conseillé : `ESME Forge <no-reply@…>`.
-5. **Authentication → Emails → Templates** (textes en français, liens qui fonctionnent même ouverts sur un autre appareil) :
+4. **Aucun serveur d'envoi d'e-mails n'est nécessaire** : la connexion se fait par adresse et mot de passe, les comptes sont créés par l'admin
+   avec un mot de passe provisoire (voir 3.2 et 3.3). Les points 4 bis et 5 ne servent que si un SMTP est disponible un jour.
+   - 4 bis. *(Facultatif)* **Authentication → Emails → SMTP Settings** : serveur d'envoi d'ESME (ou Brevo, Mailjet, SendGrid),
+     puis ajouter `CONNEXION_PAR_LIEN=1` dans Vercel pour proposer aussi le lien de connexion par e-mail.
+     Sans SMTP, Supabase n'envoie qu'une poignée d'e-mails par heure, seulement aux membres de l'organisation Supabase, et ne laisse pas modifier les modèles.
+5. *(Facultatif, avec SMTP)* **Authentication → Emails → Templates** (textes en français, liens qui fonctionnent même ouverts sur un autre appareil) :
    - **Magic Link** : objet `Votre lien de connexion à ESME Forge`, corps = contenu de [`supabase/templates/lien-magique.html`](../supabase/templates/lien-magique.html) ;
    - **Invite user** : objet `Votre accès à ESME Forge`, corps = contenu de [`supabase/templates/invitation.html`](../supabase/templates/invitation.html).
 6. Noter, dans **Project Settings → API Keys** (onglet des clés « legacy » `anon` / `service_role`, ou les nouvelles clés publishable / secret) :
@@ -57,16 +59,19 @@ Ordre : **Supabase** (la base), puis **Vercel** (le site), puis les **réglages 
 
 1. Supabase → **Authentication → URL Configuration** :
    - **Site URL** : l'adresse publique (même valeur que `NEXT_PUBLIC_SITE_URL`) ;
-   - **Redirect URLs** : ajouter `https://<adresse publique>/auth/callback`.
-2. Premier compte admin :
-   - Supabase → **Authentication → Users → Invite user** : votre adresse e-mail ;
+   - **Redirect URLs** : ajouter `https://<adresse publique>/auth/callback` (utile seulement pour le lien e-mail, mais sans inconvénient).
+2. Premier compte admin (aucun e-mail envoyé) :
+   - Supabase → **Authentication → Users → Add user → Create new user** : votre adresse e-mail, un mot de passe de 12 caractères au moins,
+     case **Auto Confirm User** cochée ;
    - puis **SQL Editor → New query** (remplacer l'adresse) :
      ```sql
      update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role": "admin"}'
      where email = 'prenom.nom@esme.fr';
      ```
-   - cliquer le lien de l'e-mail d'invitation, puis se connecter sur la page de connexion du site.
-3. Les autres comptes s'invitent ensuite depuis l'application (**Utilisateurs → Inviter**), avec leur rôle.
+   - se connecter sur la page de connexion du site avec cette adresse et ce mot de passe.
+3. Les autres comptes se créent ensuite dans l'application (**Utilisateurs → Créer un compte**), avec leur rôle.
+   Un mot de passe provisoire s'affiche une seule fois : le transmettre de vive voix ou par message interne.
+   La personne choisit son propre mot de passe à sa première connexion. Mot de passe oublié : **Nouveau mot de passe** sur sa ligne.
 
 ## 4. Vérifier
 

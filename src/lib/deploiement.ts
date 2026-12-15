@@ -1,6 +1,8 @@
 // Contrôles de mise en production, affichés à l'admin (Réglages → État du déploiement).
 // Aucune valeur secrète n'est jamais renvoyée : seulement « présente / absente / incohérente ».
 
+import { connexionParLienActive } from "./mot-de-passe";
+
 export type Niveau = "ok" | "alerte" | "erreur";
 export type Controle = { code: string; libelle: string; niveau: Niveau; detail: string };
 
@@ -64,6 +66,13 @@ export function controlesDeploiement(env: Env, s: Sondes): Controle[] {
   if (s.nbComptesDemo && !local) {
     c.push({ code: "demo", libelle: "Comptes de démonstration", niveau: "alerte", detail: `${s.nbComptesDemo} compte(s) @esme-forge.test présents en ligne : à désactiver dans Utilisateurs.` });
   }
+
+  c.push({
+    code: "connexion", libelle: "Connexion", niveau: "ok",
+    detail: connexionParLienActive(env)
+      ? "Par mot de passe (comptes créés dans Utilisateurs) ou par lien e-mail (serveur d’envoi requis)."
+      : "Par mot de passe : comptes créés dans Utilisateurs, aucun e-mail nécessaire.",
+  });
 
   c.push(
     present(env.ANTHROPIC_API_KEY)
