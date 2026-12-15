@@ -1,6 +1,6 @@
 -- ESME Forge : schéma complet de la base (fichier généré, ne pas modifier à la main).
 -- À exécuter UNE fois sur un projet Supabase neuf : SQL Editor → New query → coller → Run.
--- Source : supabase/migrations (9 migrations). Regénérer : npm run db:schema-complet
+-- Source : supabase/migrations (10 migrations). Regénérer : npm run db:schema-complet
 begin;
 
 -- ===== 20261214000001_socle.sql =====
@@ -1068,6 +1068,25 @@ begin
   return n;
 end $$;
 
+-- ===== 20261221000001_droits_api.sql =====
+-- Droits explicites des rôles de l'API sur le schéma public.
+-- Les nouveaux projets Supabase cloud n'accordent plus ces droits par défaut :
+-- sans eux, l'API répond 403 même pour un utilisateur connecté.
+-- La sécurité ligne à ligne (RLS, activée sur toutes les tables) reste le vrai contrôle.
+-- Le rôle anon n'a aucun droit sur les tables (cf. migration socle).
+
+grant usage on schema public to authenticated, service_role;
+
+grant select, insert, update, delete on all tables in schema public to authenticated, service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
+
+alter default privileges in schema public
+  grant select, insert, update, delete on tables to authenticated, service_role;
+alter default privileges in schema public
+  grant usage, select on sequences to authenticated, service_role;
+
+revoke all on all tables in schema public from anon;
+
 -- Migrations marquées comme appliquées : `npx supabase db push` n'appliquera que les suivantes.
 create schema if not exists supabase_migrations;
 create table if not exists supabase_migrations.schema_migrations (version text primary key, statements text[], name text);
@@ -1080,7 +1099,8 @@ insert into supabase_migrations.schema_migrations (version, name) values
   ('20261217000001', 'ideation'),
   ('20261218000001', 'veille'),
   ('20261219000001', 'mcp'),
-  ('20261220000001', 'pipeline')
+  ('20261220000001', 'pipeline'),
+  ('20261221000001', 'droits_api')
 on conflict (version) do nothing;
 
 commit;
