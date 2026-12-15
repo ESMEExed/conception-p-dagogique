@@ -38,7 +38,8 @@ export type Execution = {
   id: string;
   declencheur: "manuel" | "cron";
   flux: Flux;
-  statut: "en_cours" | "reussie" | "sans_source" | "echec";
+  /** « interrompue » : restée « en cours » plus de 10 minutes (calculé à la lecture). */
+  statut: "en_cours" | "reussie" | "sans_source" | "echec" | "interrompue";
   debut: string;
   fin: string | null;
   message: string;
@@ -105,7 +106,10 @@ export async function dernieresExecutions(supabase: SupabaseClient, limite = 12)
     .select("id, declencheur, flux, statut, debut, fin, message, modele, faits_retenus, faits_rejetes, note_id")
     .order("debut", { ascending: false })
     .limit(limite);
-  return (data ?? []) as Execution[];
+  const maintenant = Date.now();
+  return ((data ?? []) as Execution[]).map((e) =>
+    e.statut === "en_cours" && maintenant - new Date(e.debut).getTime() > DUREE_MAX_EXECUTION_MS ? { ...e, statut: "interrompue" as const } : e,
+  );
 }
 
 /** Métiers déjà employés en tags, pour le filtre. */
@@ -159,20 +163,41 @@ type Recherche = typeof rechercherVeille;
  * (pas d'URL consultée, pas de fait), enregistrement de la note. Ne lève pas : un
  * échec est consigné dans l'exécution et renvoyé dans le bilan.
  */
-export async function executerFlux(
-  supabase: SupabaseClient,
-  flux: Flux,
-  options: { declencheur: "manuel" | "cron"; lancePar?: string | null; rechercher?: Recherche; date?: Date },
-): Promise<BilanFlux> {
-  const { data: exec, error: errExec } = await supabase
+type OptionsFlux = { declencheur: "manuel" | "cron"; lancePar?: string | null; rechercher?: Recherche; date?: Date };
+
+export async function executerFlux(supabase: SupabaseClient, flux: Flux, options: OptionsFlux): Promise<BilanFlux> {
+  const execId = await ouvrirExecution(supabase, flux, options);
+  return poursuivreFlux(supabase, flux, execId, options);
+}
+
+/** Inscrit l'exécution « en cours » dans le journal ; renvoie son identifiant. */
+export async function ouvrirExecution(supabase: SupabaseClient, flux: Flux, options: Pick<OptionsFlux, "declencheur" | "lancePar">): Promise<string> {
+  const { data: exec, error } = await supabase
     .from("veille_executions")
     .insert({ declencheur: options.declencheur, flux, lance_par: options.lancePar ?? null })
     .select("id")
     .single();
-  if (errExec) throw new Error(errExec.message);
+  if (error) throw new Error(error.message);
+  return exec.id as string;
+}
 
+/** Une exécution « en cours » depuis plus de 10 minutes a été interrompue : elle ne bloque plus le flux. */
+export const DUREE_MAX_EXECUTION_MS = 10 * 60 * 1000;
+
+/** Flux dont une exécution est en cours (lancée il y a moins de 10 minutes). */
+export async function fluxEnCours(supabase: SupabaseClient, maintenant = new Date()): Promise<Flux[]> {
+  const { data } = await supabase
+    .from("veille_executions")
+    .select("flux")
+    .eq("statut", "en_cours")
+    .gte("debut", new Date(maintenant.getTime() - DUREE_MAX_EXECUTION_MS).toISOString());
+  return [...new Set((data ?? []).map((e) => e.flux as Flux))];
+}
+
+/** Recherche, tri des faits et enregistrement de la note d'une exécution déjà ouverte. */
+export async function poursuivreFlux(supabase: SupabaseClient, flux: Flux, execId: string, options: OptionsFlux): Promise<BilanFlux> {
   const finir = (maj: Record<string, unknown>) =>
-    supabase.from("veille_executions").update({ ...maj, fin: new Date().toISOString() }).eq("id", exec.id);
+    supabase.from("veille_executions").update({ ...maj, fin: new Date().toISOString() }).eq("id", execId);
 
   try {
     const [ctx, m, reglages] = await Promise.all([

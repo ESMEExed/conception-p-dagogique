@@ -3,7 +3,7 @@
 // Prérequis : Supabase local démarré, migrations appliquées, `npm run seed:dev`.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { creerNoteManuelle, chargerNote, executerFlux, listerNotes, NoteInvalide } from "@/lib/veille/veille";
+import { creerNoteManuelle, chargerNote, dernieresExecutions, executerFlux, fluxEnCours, listerNotes, NoteInvalide, ouvrirExecution, poursuivreFlux } from "@/lib/veille/veille";
 import { MOTIF_NON_CONSULTEE, MOTIF_SANS_URL, normaliserUrl, type Flux } from "@/lib/veille/regles";
 import type { ResultatRecherche } from "@/lib/ia/rechercher-veille";
 import { ErreurIA } from "@/lib/ia/client";
@@ -88,6 +88,24 @@ describe("exécution d'un flux", () => {
     expect(bilan).toMatchObject({ statut: "echec", note_id: null, message: "TEST échec simulé" });
     const { data } = await concepteur.from("veille_executions").select("statut, fin").eq("message", "TEST échec simulé").single();
     expect(data!.statut).toBe("echec");
+  });
+});
+
+describe("lancement en arrière-plan", () => {
+  it("l'exécution ouverte est « en cours » jusqu'à la fin de la recherche ; au-delà de 10 minutes elle est « interrompue »", async () => {
+    const id = await ouvrirExecution(concepteur, "opportunites" as Flux, { declencheur: "manuel" });
+    expect(await fluxEnCours(concepteur)).toContain("opportunites");
+    const bilan = await poursuivreFlux(concepteur, "opportunites" as Flux, id, {
+      declencheur: "manuel",
+      rechercher: async () => { throw new ErreurIA("TEST arrière-plan", "api"); },
+    });
+    expect(bilan.statut).toBe("echec");
+    expect(await fluxEnCours(concepteur)).not.toContain("opportunites");
+
+    const ancienne = await ouvrirExecution(concepteur, "opportunites" as Flux, { declencheur: "manuel" });
+    await service.from("veille_executions").update({ debut: new Date(Date.now() - 11 * 60_000).toISOString(), message: "TEST interrompue" }).eq("id", ancienne);
+    expect(await fluxEnCours(concepteur)).not.toContain("opportunites");
+    expect((await dernieresExecutions(concepteur, 50)).find((e) => e.id === ancienne)?.statut).toBe("interrompue");
   });
 });
 

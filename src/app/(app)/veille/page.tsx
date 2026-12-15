@@ -4,8 +4,8 @@ import { supabaseServeur } from "@/lib/supabase/server";
 import { estEquipe } from "@/lib/roles";
 import { iaConfiguree } from "@/lib/ia/client";
 import { DISPOSITIFS, ENJEUX, LIBELLE_DISPOSITIF, SECTEURS, type Dispositif } from "@/lib/idees/referentiel";
-import { FLUX, LISTE_FLUX, STATUTS_NOTE } from "@/lib/veille/regles";
-import { dernieresExecutions, listerNotes, metiersConnus, type Execution, type NoteVeille } from "@/lib/veille/veille";
+import { FLUX, FLUX_ACTIFS, LISTE_FLUX, STATUTS_NOTE } from "@/lib/veille/regles";
+import { dernieresExecutions, fluxEnCours, listerNotes, metiersConnus, type Execution, type NoteVeille } from "@/lib/veille/veille";
 import { Carte, EnTete, Pastille } from "@/components/ui";
 import { LancementVeille } from "./lancement";
 
@@ -24,7 +24,7 @@ export default async function PageVeille({ searchParams }: PageProps<"/veille">)
     metier: un(sp.metier), statut: un(sp.statut), q: un(sp.q),
   };
   const supabase = await supabaseServeur();
-  const [notes, executions, metiers] = await Promise.all([listerNotes(supabase, filtres), dernieresExecutions(supabase), metiersConnus(supabase)]);
+  const [notes, executions, metiers, enCours] = await Promise.all([listerNotes(supabase, filtres), dernieresExecutions(supabase), metiersConnus(supabase), fluxEnCours(supabase)]);
   const equipe = estEquipe(profil.role);
   const filtre = Object.values(filtres).some(Boolean);
 
@@ -32,7 +32,7 @@ export default async function PageVeille({ searchParams }: PageProps<"/veille">)
     <>
       <EnTete
         titre="Veille"
-        sousTitre="Sectorielle, réglementaire, pédagogique et métiers : des notes sourcées pour nourrir l’idéation. Pas d’URL, pas de fait."
+        sousTitre={`${FLUX_ACTIFS.map((f) => FLUX[f].libelle).join(", ")} : des notes sourcées pour nourrir l’idéation. Pas d’URL, pas de fait.`}
         actions={equipe && (
           <Link href="/veille/nouvelle" className="rounded-full border-2 border-bleu px-5 py-2 font-bold text-bleu hover:bg-bleu hover:text-white">
             Saisir une note
@@ -47,7 +47,7 @@ export default async function PageVeille({ searchParams }: PageProps<"/veille">)
             Claude cherche sur le web, lit les pages clés et rédige une note par flux. Un fait n’est conservé que si son URL a réellement été consultée ; sans source fiable, la note le dit.
             La veille complète est aussi lancée automatiquement chaque lundi à 5 h (UTC).
           </p>
-          <LancementVeille iaDisponible={iaConfiguree()} />
+          <LancementVeille iaDisponible={iaConfiguree()} enCours={enCours} />
         </Carte>
       )}
 
@@ -138,8 +138,8 @@ function CarteNote({ n }: { n: NoteVeille }) {
   );
 }
 
-const LIBELLE_EXEC = { en_cours: "En cours", reussie: "Réussie", sans_source: "Sans source", echec: "Échec" } as const;
-const TON_EXEC = { en_cours: "gris", reussie: "bleu", sans_source: "prune", echec: "framboise" } as const;
+const LIBELLE_EXEC = { interrompue: "Interrompue", en_cours: "En cours", reussie: "Réussie", sans_source: "Sans source", echec: "Échec" } as const;
+const TON_EXEC = { interrompue: "framboise", en_cours: "gris", reussie: "bleu", sans_source: "prune", echec: "framboise" } as const;
 
 function Historique({ executions }: { executions: Execution[] }) {
   return (

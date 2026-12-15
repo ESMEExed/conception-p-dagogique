@@ -1,14 +1,15 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { exigerRole } from "@/lib/auth";
 import { supabaseServeur } from "@/lib/supabase/server";
 import { iaConfiguree } from "@/lib/ia/client";
 import { FLUX_ACTIFS, NB_FAITS_SAISIE, STATUTS_NOTE, type FaitPropose, type Flux, type StatutNote } from "@/lib/veille/regles";
-import { changerStatutNote, creerNoteManuelle, executerVeille, NoteInvalide, type BilanFlux } from "@/lib/veille/veille";
+import { changerStatutNote, creerNoteManuelle, fluxEnCours, NoteInvalide, ouvrirExecution, poursuivreFlux } from "@/lib/veille/veille";
 
 export type EtatNote = { erreurs?: string[] };
-export type EtatLancement = { bilans?: Omit<BilanFlux, "rejetes">[]; rejetes?: { flux: Flux; texte: string; motif: string }[]; erreur?: string };
+export type EtatLancement = { lances?: Flux[]; dejaEnCours?: Flux[]; erreur?: string; jeton?: number };
 
 const texte = (form: FormData, cle: string) => String(form.get(cle) ?? "").trim();
 
@@ -43,21 +44,35 @@ export async function creerNote(_: EtatNote, form: FormData): Promise<EtatNote> 
   redirect(`/veille/${id}`);
 }
 
-/** Lancement manuel : un flux ou tous les flux actifs, en parallèle. */
+/**
+ * Lancement manuel : un flux ou tous les flux actifs. La recherche (30 s à 2 min) se poursuit
+ * en arrière-plan après la réponse : l'écran reste utilisable et « Derniers lancements »
+ * affiche « En cours » puis le résultat. Un flux déjà en cours n'est pas relancé.
+ */
 export async function lancerVeille(_: EtatLancement, form: FormData): Promise<EtatLancement> {
   const profil = await exigerRole("admin", "concepteur");
   if (!iaConfiguree()) return { erreur: "La clé ANTHROPIC_API_KEY n’est pas configurée sur ce serveur : la recherche web est indisponible." };
   const choix = texte(form, "flux");
-  const flux = choix === "tous" ? FLUX_ACTIFS : FLUX_ACTIFS.filter((f) => f === choix);
-  if (!flux.length) return { erreur: "Flux inconnu." };
+  const demandes = choix === "tous" ? FLUX_ACTIFS : FLUX_ACTIFS.filter((f) => f === choix);
+  if (!demandes.length) return { erreur: "Flux inconnu." };
   const supabase = await supabaseServeur();
-  const bilans = await executerVeille(supabase, flux, { declencheur: "manuel", lancePar: profil.id });
+  const occupes = await fluxEnCours(supabase);
+  const aLancer = demandes.filter((f) => !occupes.includes(f));
+  const options = { declencheur: "manuel" as const, lancePar: profil.id };
+  const executions = await Promise.all(aLancer.map(async (flux) => ({ flux, id: await ouvrirExecution(supabase, flux, options) })));
+  if (executions.length) {
+    after(async () => {
+      await Promise.all(executions.map((e) => poursuivreFlux(supabase, e.flux, e.id, options)));
+      try {
+        revalidatePath("/veille");
+        revalidatePath("/cartographie");
+      } catch {
+        // La page se rafraîchit d'elle-même pendant le suivi : rien de bloquant.
+      }
+    });
+  }
   revalidatePath("/veille");
-  revalidatePath("/cartographie");
-  return {
-    bilans: bilans.map((b) => ({ flux: b.flux, statut: b.statut, note_id: b.note_id, retenus: b.retenus, message: b.message })),
-    rejetes: bilans.flatMap((b) => b.rejetes.map((r) => ({ flux: b.flux, texte: r.texte, motif: r.motif }))),
-  };
+  return { lances: aLancer, dejaEnCours: demandes.filter((f) => occupes.includes(f)), jeton: Date.now() };
 }
 
 export async function changerStatutVeille(id: string, form: FormData) {
