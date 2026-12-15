@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { genererNewsletter, type NoteNewsletter } from "@/lib/ia/generer-newsletter";
 import { FLUX, type Flux } from "@/lib/veille/regles";
-import { traiterNewsletterGeneree, type Corrige, type NewsletterGeneree, type Question, type Rubrique, type Source } from "./regles";
+import { DUREE_MAX_REDACTION_MS, statutAffiche, traiterNewsletterGeneree, type Corrige, type NewsletterGeneree, type Question, type Rubrique, type Source, type StatutNewsletter } from "./regles";
 
 export type Newsletter = {
   id: string;
@@ -12,13 +12,16 @@ export type Newsletter = {
   edito: string;
   rubriques: Rubrique[];
   quiz: Question[];
-  statut: "brouillon" | "publiee";
+  statut: StatutNewsletter;
+  erreur: string | null;
   modele: string | null;
   publiee_le: string | null;
   created_at: string;
+  /** Statut à afficher : une rédaction de plus de 10 minutes est « interrompue ». */
+  etat: ReturnType<typeof statutAffiche>;
 };
 
-const COLONNES = "id, titre, periode_debut, periode_fin, edito, rubriques, quiz, statut, modele, publiee_le, created_at";
+const COLONNES = "id, titre, periode_debut, periode_fin, edito, rubriques, quiz, statut, erreur, modele, publiee_le, created_at";
 /** Notes de veille au plus, pour garder une requête de taille raisonnable. */
 const NOTES_MAX = 60;
 
@@ -27,12 +30,15 @@ export class NewsletterImpossible extends Error {}
 export async function listeNewsletters(supabase: SupabaseClient): Promise<Newsletter[]> {
   const { data, error } = await supabase.from("newsletters").select(COLONNES).order("periode_fin", { ascending: false });
   if (error) throw new Error(error.message);
-  return (data ?? []) as Newsletter[];
+  const maintenant = Date.now();
+  return ((data ?? []) as Omit<Newsletter, "etat">[]).map((n) => ({ ...n, etat: statutAffiche(n.statut, n.created_at, maintenant) }));
 }
 
 export async function chargerNewsletter(supabase: SupabaseClient, id: string): Promise<Newsletter | null> {
   const { data } = await supabase.from("newsletters").select(COLONNES).eq("id", id).maybeSingle();
-  return (data as Newsletter) ?? null;
+  if (!data) return null;
+  const n = data as Omit<Newsletter, "etat">;
+  return { ...n, etat: statutAffiche(n.statut, n.created_at, Date.now()) };
 }
 
 /** Notes de veille sourcées de la période, avec leurs repères N1, N2… et les sources de chaque repère. */
@@ -63,39 +69,81 @@ export async function notesDeLaPeriode(supabase: SupabaseClient, debut: string, 
   return { notes, reperes };
 }
 
-/**
- * Rédige un brouillon de newsletter pour la période à partir de la veille, puis l'enregistre
- * avec son corrigé à part. `rediger` est injectable pour les tests (pas d'appel à l'API).
- */
-export async function creerNewsletter(
-  supabase: SupabaseClient,
-  periode: { debut: string; fin: string },
-  options: { modele: string; rediger?: (d: { debut: string; fin: string; notes: NoteNewsletter[] }, modele: string) => Promise<{ sortie: NewsletterGeneree; modele: string }> },
-): Promise<{ id: string; ecarts: string[] }> {
-  const { notes, reperes } = await notesDeLaPeriode(supabase, periode.debut, periode.fin);
-  if (!notes.length) throw new NewsletterImpossible("Aucune note de veille sourcée sur cette période : lancez d’abord la veille.");
+type Rediger = (d: { debut: string; fin: string; notes: NoteNewsletter[] }, modele: string) => Promise<{ sortie: NewsletterGeneree; modele: string }>;
 
-  const r = await (options.rediger ?? genererNewsletter)({ ...periode, notes }, options.modele);
-  const n = traiterNewsletterGeneree(r.sortie, reperes);
-  if (!n.rubriques.length) throw new NewsletterImpossible("Aucune rubrique sourcée n’a pu être rédigée. Réessayez.");
+export const TITRE_EN_REDACTION = "Rédaction en cours…";
 
+/** Rédaction déjà en cours (lancée il y a moins de 10 minutes) : on n'en lance pas une deuxième. */
+export async function redactionEnCours(supabase: SupabaseClient, maintenant = Date.now()): Promise<boolean> {
+  const { count } = await supabase
+    .from("newsletters")
+    .select("id", { count: "exact", head: true })
+    .eq("statut", "en_redaction")
+    .gte("created_at", new Date(maintenant - DUREE_MAX_REDACTION_MS).toISOString());
+  return (count ?? 0) > 0;
+}
+
+/** Crée le numéro « en rédaction » et renvoie son id : la page peut s'afficher tout de suite. */
+export async function ouvrirRedaction(supabase: SupabaseClient, periode: { debut: string; fin: string }): Promise<string> {
   const { data, error } = await supabase
     .from("newsletters")
-    .insert({
-      titre: n.titre || "La lettre des formateurs",
-      periode_debut: periode.debut,
-      periode_fin: periode.fin,
-      edito: n.edito,
-      rubriques: n.rubriques,
-      quiz: n.quiz,
-      modele: r.modele,
-    })
+    .insert({ titre: TITRE_EN_REDACTION, periode_debut: periode.debut, periode_fin: periode.fin, statut: "en_redaction" })
     .select("id")
     .single();
   if (error) throw new Error(error.message);
-  const { error: e2 } = await supabase.from("newsletter_corriges").insert({ newsletter_id: data.id, reponses: n.corrige });
-  if (e2) throw new Error(e2.message);
-  return { id: data.id, ecarts: n.ecarts };
+  return data.id;
+}
+
+/**
+ * Rédige le numéro ouvert à partir de la veille de la période, puis le passe en brouillon
+ * avec son corrigé à part. En cas d'échec, le numéro passe en « échec » avec le motif.
+ * `rediger` est injectable pour les tests (pas d'appel à l'API).
+ */
+export async function poursuivreRedaction(
+  supabase: SupabaseClient,
+  id: string,
+  periode: { debut: string; fin: string },
+  options: { modele: string; rediger?: Rediger; messageErreur?: (e: unknown) => string },
+): Promise<{ id: string; ecarts: string[] }> {
+  try {
+    const { notes, reperes } = await notesDeLaPeriode(supabase, periode.debut, periode.fin);
+    if (!notes.length) throw new NewsletterImpossible("Aucune note de veille sourcée sur cette période : lancez d’abord la veille.");
+
+    const r = await (options.rediger ?? genererNewsletter)({ ...periode, notes }, options.modele);
+    const n = traiterNewsletterGeneree(r.sortie, reperes);
+    if (!n.rubriques.length) throw new NewsletterImpossible("Aucune rubrique sourcée n’a pu être rédigée. Réessayez.");
+
+    const { error: e1 } = await supabase.from("newsletter_corriges").upsert({ newsletter_id: id, reponses: n.corrige });
+    if (e1) throw new Error(e1.message);
+    const { error } = await supabase
+      .from("newsletters")
+      .update({
+        titre: n.titre || "La lettre des formateurs",
+        edito: n.edito,
+        rubriques: n.rubriques,
+        quiz: n.quiz,
+        modele: r.modele,
+        statut: "brouillon",
+        erreur: null,
+      })
+      .eq("id", id);
+    if (error) throw new Error(error.message);
+    return { id, ecarts: n.ecarts };
+  } catch (e) {
+    const motif = e instanceof NewsletterImpossible ? e.message : (options.messageErreur?.(e) ?? (e instanceof Error ? e.message : String(e)));
+    await supabase.from("newsletters").update({ titre: "Rédaction impossible", statut: "echec", erreur: motif }).eq("id", id);
+    throw e;
+  }
+}
+
+/** Rédige un numéro de bout en bout (cron, tests) : ouverture puis rédaction. */
+export async function creerNewsletter(
+  supabase: SupabaseClient,
+  periode: { debut: string; fin: string },
+  options: { modele: string; rediger?: Rediger; messageErreur?: (e: unknown) => string },
+): Promise<{ id: string; ecarts: string[] }> {
+  const id = await ouvrirRedaction(supabase, periode);
+  return poursuivreRedaction(supabase, id, periode, options);
 }
 
 export async function corrige(supabase: SupabaseClient, id: string): Promise<Corrige[] | null> {

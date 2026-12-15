@@ -1,6 +1,6 @@
 -- ESME Forge : schéma complet de la base (fichier généré, ne pas modifier à la main).
 -- À exécuter UNE fois sur un projet Supabase neuf : SQL Editor → New query → coller → Run.
--- Source : supabase/migrations (13 migrations). Regénérer : npm run db:schema-complet
+-- Source : supabase/migrations (14 migrations). Regénérer : npm run db:schema-complet
 begin;
 
 -- ===== 20261214000001_socle.sql =====
@@ -1288,6 +1288,15 @@ grant execute on function public.corrige_quiz(uuid) to authenticated;
 grant select, insert, update, delete on public.newsletters, public.newsletter_corriges, public.newsletter_reponses
   to authenticated, service_role;
 
+-- ===== 20261223000001_newsletter_mensuelle.sql =====
+-- Newsletter mensuelle rédigée en arrière-plan : le numéro existe dès le lancement
+-- (« en rédaction »), puis devient un brouillon, ou passe en échec avec le motif.
+
+alter table public.newsletters drop constraint if exists newsletters_statut_check;
+alter table public.newsletters
+  add constraint newsletters_statut_check check (statut in ('en_redaction', 'echec', 'brouillon', 'publiee'));
+alter table public.newsletters add column if not exists erreur text;
+
 -- Migrations marquées comme appliquées : `npx supabase db push` n'appliquera que les suivantes.
 create schema if not exists supabase_migrations;
 create table if not exists supabase_migrations.schema_migrations (version text primary key, statements text[], name text);
@@ -1304,7 +1313,8 @@ insert into supabase_migrations.schema_migrations (version, name) values
   ('20261221000001', 'droits_api'),
   ('20261222000001', 'idees_objectif'),
   ('20261222000002', 'flux_veille'),
-  ('20261222000003', 'newsletters')
+  ('20261222000003', 'newsletters'),
+  ('20261223000001', 'newsletter_mensuelle')
 on conflict (version) do nothing;
 
 commit;

@@ -5,6 +5,7 @@ import { supabaseServeur } from "@/lib/supabase/server";
 import { estEquipe } from "@/lib/roles";
 import { chargerNewsletter, corrige, maReponse, suiviQuiz } from "@/lib/newsletter/newsletter";
 import { erreursPublication } from "@/lib/newsletter/regles";
+import { Actualisation } from "../actualisation";
 import { Carte, EnTete, Pastille } from "@/components/ui";
 import { FormulaireEdition, FormulaireQuiz } from "../formulaires";
 import { publierNumero, supprimerNumero } from "../actions";
@@ -24,6 +25,7 @@ export default async function PageNewsletter({ params }: PageProps<"/newsletters
   ]);
   const corr = equipe || moi ? await corrige(supabase, id) : null;
   const bloquants = erreursPublication(n);
+  const statut = n.etat;
 
   return (
     <>
@@ -32,6 +34,26 @@ export default async function PageNewsletter({ params }: PageProps<"/newsletters
         sousTitre={`Veille du ${jour(n.periode_debut)} au ${jour(n.periode_fin)}`}
         actions={<Link href="/newsletters" className="font-semibold text-bleu underline">Retour aux newsletters</Link>}
       />
+
+      <Actualisation actif={statut === "en_redaction"} />
+      {statut === "en_redaction" && (
+        <Carte className="mb-6 border-l-8 border-prune">
+          <p role="status" className="font-semibold text-bleu">
+            Rédaction de la newsletter et du quiz à partir de la veille : comptez une à deux minutes.
+            Vous pouvez quitter cette page, le numéro apparaîtra en brouillon dans la liste.
+          </p>
+        </Carte>
+      )}
+      {equipe && (statut === "echec" || statut === "interrompue") && (
+        <Carte className="mb-6 border-l-8 border-framboise">
+          <p role="alert" className="mb-3 font-semibold text-framboise-fonce">
+            {statut === "echec" ? `La rédaction a échoué : ${n.erreur ?? "motif inconnu"}` : "La rédaction s’est interrompue (le serveur s’est arrêté avant la fin)."}
+          </p>
+          <form action={supprimerNumero.bind(null, id)}>
+            <button className="rounded-full border-2 border-framboise px-5 py-2 font-bold text-framboise-fonce hover:bg-framboise hover:text-white">Supprimer et revenir à la liste</button>
+          </form>
+        </Carte>
+      )}
 
       {equipe && n.statut === "brouillon" && (
         <Carte className="mb-6 border-l-8 border-prune">

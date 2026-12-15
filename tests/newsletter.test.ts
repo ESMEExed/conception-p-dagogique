@@ -1,9 +1,10 @@
-// Newsletter trimestrielle : règles pures (sources, quiz, score, période), sans base ni API.
+// Newsletter mensuelle : règles pures (sources, quiz, score, période), sans base ni API.
 import { describe, expect, it } from "vitest";
 import {
   erreursPublication,
   noterQuiz,
-  periodeTrimestre,
+  periodeMois,
+  statutAffiche,
   traiterNewsletterGeneree,
   type NewsletterGeneree,
   type Source,
@@ -69,8 +70,18 @@ describe("quiz et publication", () => {
     expect(erreursPublication({ rubriques: [1], quiz: [1, 2, 3, 4, 5] })).toEqual([]);
   });
 
-  it("couvre le trimestre écoulé", () => {
-    expect(periodeTrimestre(new Date("2027-04-01T06:00:00Z"))).toEqual({ debut: "2027-01-01", fin: "2027-03-31" });
+  it("couvre le mois écoulé jusqu'au jour même, sans chevauchement d'un mois à l'autre", () => {
+    expect(periodeMois(new Date("2026-12-05T06:00:00Z"))).toEqual({ debut: "2026-11-06", fin: "2026-12-05" });
+    expect(periodeMois(new Date("2027-01-05T06:00:00Z"))).toEqual({ debut: "2026-12-06", fin: "2027-01-05" });
+    // 31 mars : le mois précédent n'a que 28 jours
+    expect(periodeMois(new Date("2027-03-31T06:00:00Z"))).toEqual({ debut: "2027-03-01", fin: "2027-03-31" });
+  });
+
+  it("signale une rédaction interrompue au-delà de 10 minutes", () => {
+    const t = Date.parse("2026-12-15T10:00:00Z");
+    expect(statutAffiche("en_redaction", "2026-12-15T09:55:00Z", t)).toBe("en_redaction");
+    expect(statutAffiche("en_redaction", "2026-12-15T09:45:00Z", t)).toBe("interrompue");
+    expect(statutAffiche("brouillon", "2026-01-01T00:00:00Z", t)).toBe("brouillon");
   });
 });
 

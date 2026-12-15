@@ -55,6 +55,9 @@ const RUBRIQUES: [RegExp, Rubrique][] = [
  */
 const rubrique = (ligne: string): Rubrique | null => {
   if (ligne === SAUT_DE_PAGE) return "autre";
+  // Une ligne qui commence par une minuscule prolonge le texte (« … ménager les / ressources ») :
+  // ce n'est jamais un titre de rubrique.
+  if (/^\p{Ll}/u.test(ligne)) return null;
   const n = normaliser(ligne).replace(/\s*:$/, "");
   const trouve = (t: string) => RUBRIQUES.find(([m]) => m.test(t))?.[1] ?? null;
   const direct = trouve(n);

@@ -4,11 +4,12 @@ import { supabaseServeur } from "@/lib/supabase/server";
 import { estEquipe } from "@/lib/roles";
 import { iaConfiguree } from "@/lib/ia/client";
 import { listeNewsletters } from "@/lib/newsletter/newsletter";
-import { periodeTrimestre } from "@/lib/newsletter/regles";
+import { JOUR_NEWSLETTER, periodeMois, type statutAffiche } from "@/lib/newsletter/regles";
 import { Carte, EnTete, Pastille } from "@/components/ui";
 import { FormulaireGeneration } from "./formulaires";
+import { Actualisation } from "./actualisation";
 
-// La rédaction (server action) peut durer plusieurs minutes.
+// La rédaction se poursuit en arrière-plan après la réponse (after) : jusqu'à 5 minutes.
 export const maxDuration = 300;
 
 const jour = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" });
@@ -22,20 +23,23 @@ export default async function PageNewsletters() {
     supabase.from("newsletter_reponses").select("newsletter_id, score, total").eq("profil_id", profil.id),
   ]);
   const reponse = new Map((mesReponses ?? []).map((r) => [r.newsletter_id, r]));
-  const p = periodeTrimestre(new Date());
+  const p = periodeMois(new Date());
+  const enRedaction = numeros.some((n) => n.etat === "en_redaction");
 
   return (
     <>
       <EnTete
         titre="Newsletter des formateurs"
-        sousTitre="Chaque trimestre, l’essentiel de la veille pour les formateurs, suivi d’un quiz obligatoire."
+        sousTitre="Chaque mois, l’essentiel de la veille pour les formateurs, suivi d’un quiz obligatoire."
       />
+      <Actualisation actif={enRedaction} />
       {equipe && (
         <Carte className="mb-6">
           <h2 className="mb-2 text-lg font-extrabold text-bleu">Nouveau numéro</h2>
           <p className="mb-3 text-sm text-texte">
-            L’IA rédige un brouillon à partir des notes de veille sourcées de la période, avec un quiz de 5 à 10 questions.
-            Vous le relisez, le modifiez si besoin, puis le publiez : il devient alors visible des formateurs.
+            Le {JOUR_NEWSLETTER} de chaque mois, l’IA rédige automatiquement un brouillon à partir des notes de veille sourcées
+            du mois écoulé, avec un quiz de 5 à 10 questions. Vous pouvez aussi en lancer un maintenant. Vous le relisez,
+            le modifiez si besoin, puis le publiez : il devient alors visible des formateurs.
           </p>
           <FormulaireGeneration debut={p.debut} fin={p.fin} iaDisponible={iaConfiguree()} />
         </Carte>
@@ -54,7 +58,7 @@ export default async function PageNewsletters() {
                     <p className="text-sm text-texte">Veille du {jour(n.periode_debut)} au {jour(n.periode_fin)}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {n.statut === "brouillon" ? <Pastille ton="gris">Brouillon</Pastille> : <Pastille>Publiée</Pastille>}
+                    <PastilleStatut statut={n.etat} />
                     {n.statut === "publiee" && (r
                       ? <Pastille ton="prune">Quiz : {r.score}/{r.total}</Pastille>
                       : <Pastille ton="framboise">Quiz à faire</Pastille>)}
@@ -67,4 +71,14 @@ export default async function PageNewsletters() {
       )}
     </>
   );
+}
+
+function PastilleStatut({ statut }: { statut: ReturnType<typeof statutAffiche> }) {
+  switch (statut) {
+    case "en_redaction": return <Pastille ton="prune">Rédaction en cours…</Pastille>;
+    case "echec": return <Pastille ton="framboise">Échec</Pastille>;
+    case "interrompue": return <Pastille ton="framboise">Interrompue</Pastille>;
+    case "brouillon": return <Pastille ton="gris">Brouillon</Pastille>;
+    default: return <Pastille>Publiée</Pastille>;
+  }
 }

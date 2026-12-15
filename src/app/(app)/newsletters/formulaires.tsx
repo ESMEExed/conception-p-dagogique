@@ -20,7 +20,7 @@ export function FormulaireGeneration({ debut, fin, iaDisponible }: { debut: stri
         <button disabled={enCours || !iaDisponible} className={bouton}>Rédiger la newsletter</button>
       </div>
       {!iaDisponible && <p className="text-sm text-texte">Rédaction indisponible : la clé ANTHROPIC_API_KEY n’est pas configurée.</p>}
-      {enCours && <p role="status" className="text-texte">Rédaction de la newsletter et du quiz à partir de la veille : comptez une à deux minutes.</p>}
+      {enCours && <p role="status" className="text-texte">Lancement de la rédaction…</p>}
       {etat.erreur && <p role="alert" className="rounded-xl bg-framboise/15 p-3 font-semibold text-framboise-fonce">{etat.erreur}</p>}
     </form>
   );

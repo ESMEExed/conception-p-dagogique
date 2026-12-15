@@ -1,4 +1,4 @@
-// Newsletter trimestrielle des formateurs : règles pures, testées sans base ni API.
+// Newsletter mensuelle des formateurs : règles pures, testées sans base ni API.
 import * as z from "zod/v4";
 import { sansArgentPublic } from "@/lib/idees/regles";
 
@@ -7,8 +7,8 @@ export const NB_CHOIX = { min: 3, max: 4 } as const;
 
 /** Sortie structurée demandée au modèle. */
 export const NewsletterGenereeSchema = z.object({
-  titre: z.string().describe("Titre du numéro, court, avec le trimestre (ex. « La lettre des formateurs – printemps 2027 »)"),
-  edito: z.string().describe("Édito de 3 à 5 phrases : ce qui a marqué le trimestre pour les formateurs"),
+  titre: z.string().describe("Titre du numéro, court, avec le mois (ex. « La lettre des formateurs – mars 2027 »)"),
+  edito: z.string().describe("Édito de 3 à 5 phrases : ce qui a marqué le mois pour les formateurs"),
   rubriques: z
     .array(
       z.object({
@@ -98,12 +98,32 @@ export function noterQuiz(reponses: number[], corrige: Corrige[]): { score: numb
   return { score: corrige.filter((c, i) => reponses[i] === c.bonne).length, total: corrige.length };
 }
 
-/** Trimestre écoulé avant une date : du premier jour il y a trois mois à la veille. */
-export function periodeTrimestre(ref: Date): { debut: string; fin: string } {
+/** Jour où la newsletter mensuelle est rédigée automatiquement (vercel.json). */
+export const JOUR_NEWSLETTER = 5;
+
+/**
+ * Mois écoulé jusqu'à une date incluse : du lendemain du même jour le mois précédent
+ * jusqu'à ce jour. Le 5 décembre couvre du 6 novembre au 5 décembre ; deux numéros
+ * successifs ne se chevauchent pas et la veille du jour même est prise en compte.
+ */
+export function periodeMois(ref: Date): { debut: string; fin: string } {
   const iso = (d: Date) => d.toISOString().slice(0, 10);
-  const fin = new Date(Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth(), ref.getUTCDate() - 1));
-  const debut = new Date(Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth() - 3, ref.getUTCDate()));
+  const fin = new Date(Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth(), ref.getUTCDate()));
+  // Même jour le mois précédent, borné à la fin de ce mois (31 mars → 28/29 février)
+  const dernierJour = new Date(Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth(), 0)).getUTCDate();
+  const debut = new Date(Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth() - 1, Math.min(ref.getUTCDate(), dernierJour) + 1));
   return { debut: iso(debut), fin: iso(fin) };
+}
+
+/** Une rédaction lancée depuis plus longtemps est considérée comme interrompue. */
+export const DUREE_MAX_REDACTION_MS = 10 * 60 * 1000;
+
+export type StatutNewsletter = "en_redaction" | "echec" | "brouillon" | "publiee";
+
+/** Statut affiché : une rédaction trop ancienne est interrompue (le serveur s'est arrêté). */
+export function statutAffiche(statut: StatutNewsletter, creeLe: string, maintenant: number): StatutNewsletter | "interrompue" {
+  if (statut === "en_redaction" && maintenant - Date.parse(creeLe) > DUREE_MAX_REDACTION_MS) return "interrompue";
+  return statut;
 }
 
 /** Une newsletter ne se publie qu'avec au moins une rubrique et le nombre minimal de questions. */

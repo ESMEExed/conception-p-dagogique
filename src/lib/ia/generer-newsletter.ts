@@ -4,7 +4,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { NB_QUESTIONS, NewsletterGenereeSchema, type NewsletterGeneree } from "@/lib/newsletter/regles";
 import { clientIA, optionsRepli, ErreurIA } from "./client";
 
-export const REGLES_NEWSLETTER = `Tu rédiges la newsletter trimestrielle des formateurs d’ESME Executive Education, la formation continue de l’ESME, grande école d’ingénieurs. Les formateurs sont des experts (ingénieurs, consultants, managers techniques) qui animent nos formations en énergie et environnement, industrie, numérique et IA, cybersécurité et management de projet.
+export const REGLES_NEWSLETTER = `Tu rédiges la newsletter mensuelle des formateurs d’ESME Executive Education, la formation continue de l’ESME, grande école d’ingénieurs. Les formateurs sont des experts (ingénieurs, consultants, managers techniques) qui animent nos formations en énergie et environnement, industrie, numérique et IA, cybersécurité et management de projet.
 
 BUT
 - Tenir les formateurs à jour de ce qui change dans leurs secteurs, dans la réglementation, dans la formation professionnelle et dans la démarche qualité Qualiopi, pour qu’ils l’intègrent dans leurs séances.

@@ -3,7 +3,7 @@
 // Prérequis : Supabase local démarré, migrations appliquées, `npm run seed:dev`.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { creerNewsletter, NewsletterImpossible } from "@/lib/newsletter/newsletter";
+import { creerNewsletter, NewsletterImpossible, ouvrirRedaction, poursuivreRedaction } from "@/lib/newsletter/newsletter";
 import type { NewsletterGeneree } from "@/lib/newsletter/regles";
 import { connecter, service } from "./helpers";
 
@@ -38,12 +38,20 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await service.from("newsletters").delete().like("titre", "TEST newsletter%");
+  await service.from("newsletters").delete().in("periode_debut", ["1990-01-01", DEBUT]).neq("statut", "publiee");
   await service.from("veille_notes").delete().eq("titre", "TEST newsletter note");
 });
 
 describe("rédaction d'un numéro", () => {
-  it("refuse une période sans veille", async () => {
-    await expect(creerNewsletter(concepteur, { debut: "1990-01-01", fin: "1990-03-31" }, { modele: "m", rediger: redaction })).rejects.toBeInstanceOf(NewsletterImpossible);
+  it("refuse une période sans veille et passe le numéro en échec avec le motif", async () => {
+    const periode = { debut: "1990-01-01", fin: "1990-03-31" };
+    const ouvert = await ouvrirRedaction(concepteur, periode);
+    const { data: avant } = await concepteur.from("newsletters").select("statut").eq("id", ouvert).single();
+    expect(avant!.statut).toBe("en_redaction");
+    await expect(poursuivreRedaction(concepteur, ouvert, periode, { modele: "m", rediger: redaction })).rejects.toBeInstanceOf(NewsletterImpossible);
+    const { data } = await concepteur.from("newsletters").select("statut, erreur").eq("id", ouvert).single();
+    expect(data!.statut).toBe("echec");
+    expect(data!.erreur).toMatch(/Aucune note de veille/);
   });
 
   it("enregistre un brouillon sourcé et range le corrigé à part", async () => {
