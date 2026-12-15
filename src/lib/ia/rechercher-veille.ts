@@ -3,7 +3,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod/v4";
 import { DISPOSITIFS, ENJEUX, SECTEURS } from "@/lib/idees/referentiel";
 import { FLUX, urlsConsultees, type Flux, type NoteGeneree } from "@/lib/veille/regles";
-import { BETA_REPLI, clientIA, ErreurIA } from "./client";
+import { clientIA, optionsRepli, ErreurIA } from "./client";
 import { blocsSystemeVeille, messageVeille, type ContexteCatalogue } from "./prompts";
 
 type Message = Anthropic.Beta.Messages.BetaMessageParam;
@@ -99,8 +99,7 @@ export async function rechercherVeille(
       .beta.messages.stream({
         model: options.modele,
         max_tokens: 16000,
-        betas: [BETA_REPLI],
-        fallbacks: "default",
+        ...optionsRepli(options.modele),
         thinking: { type: "adaptive" },
         output_config: { effort: "medium" },
         system,

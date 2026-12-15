@@ -2,7 +2,7 @@ import "server-only";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { FicheSchema, type Fiche } from "@/lib/fiche/schema";
 import { controler, normaliser, type Alerte } from "@/lib/fiche/regles";
-import { BETA_REPLI, clientIA, ErreurIA } from "./client";
+import { clientIA, optionsRepli, ErreurIA } from "./client";
 import { blocsSystemeConception, messageDemande, type ContexteCatalogue, type DemandeGeneration } from "./prompts";
 
 export type ResultatGeneration = {
@@ -21,8 +21,7 @@ export async function genererFiche(
   const flux = clientIA().beta.messages.stream({
     model: modele,
     max_tokens: 32000,
-    betas: [BETA_REPLI],
-    fallbacks: "default",
+    ...optionsRepli(modele),
     thinking: { type: "adaptive" },
     output_config: { effort: "high", format: betaZodOutputFormat(FicheSchema) },
     system: await blocsSystemeConception(ctx),

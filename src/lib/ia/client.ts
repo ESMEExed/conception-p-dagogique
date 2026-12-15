@@ -4,6 +4,16 @@ import Anthropic from "@anthropic-ai/sdk";
 /** Repli côté serveur si le modèle décline une requête (refus de sécurité). */
 export const BETA_REPLI = "server-side-fallback-2026-07-01";
 
+/** Modèles qui acceptent le repli côté serveur ; Haiku n'en a pas. */
+export function repliDisponible(modele: string): boolean {
+  return !modele.startsWith("claude-haiku");
+}
+
+/** Options de repli à ajouter à une requête (vides si le modèle ne les prend pas). */
+export function optionsRepli(modele: string): { betas?: string[]; fallbacks?: "default" } {
+  return repliDisponible(modele) ? { betas: [BETA_REPLI], fallbacks: "default" } : {};
+}
+
 export const MODELES_PAR_DEFAUT = { conception: "claude-opus-5-5", courant: "claude-sonnet-5-5" } as const;
 export type UsageModele = keyof typeof MODELES_PAR_DEFAUT;
 

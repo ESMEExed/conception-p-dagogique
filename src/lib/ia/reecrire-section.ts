@@ -3,7 +3,7 @@ import * as z from "zod/v4";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { FicheSchema, type Fiche, type TypeSection } from "@/lib/fiche/schema";
 import { LIBELLES_SECTIONS } from "@/lib/fiche/texte";
-import { BETA_REPLI, clientIA, ErreurIA } from "./client";
+import { clientIA, optionsRepli, ErreurIA } from "./client";
 import { blocsSystemeReecriture } from "./prompts";
 
 export const ACTIONS_IA = {
@@ -35,8 +35,7 @@ export async function reecrireSection(
     .beta.messages.stream({
       model: modele,
       max_tokens: 16000,
-      betas: [BETA_REPLI],
-      fallbacks: "default",
+      ...optionsRepli(modele),
       thinking: { type: "adaptive" },
       output_config: { effort: "medium", format: betaZodOutputFormat(Sortie) },
       system: await blocsSystemeReecriture(),

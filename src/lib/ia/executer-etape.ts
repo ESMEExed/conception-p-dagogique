@@ -3,7 +3,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { TypeSortie, UsageModele } from "@/lib/pipeline/etapes";
 import { SCHEMAS_SORTIE } from "@/lib/pipeline/schemas";
-import { BETA_REPLI, clientIA, ErreurIA } from "./client";
+import { clientIA, optionsRepli, ErreurIA } from "./client";
 
 export type DemandeEtape = {
   modele: string;
@@ -26,8 +26,7 @@ export const appelerEtape: AppelEtape = async (d) => {
   const flux = clientIA().beta.messages.stream({
     model: d.modele,
     max_tokens: 32000,
-    betas: [BETA_REPLI],
-    fallbacks: "default",
+    ...optionsRepli(d.modele),
     thinking: { type: "adaptive" },
     output_config: {
       effort: d.usage === "conception" ? "high" : "medium",

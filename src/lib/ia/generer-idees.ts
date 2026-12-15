@@ -1,7 +1,7 @@
 import "server-only";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { IdeesGenereesSchema, type IdeesGenerees } from "@/lib/idees/generation";
-import { BETA_REPLI, clientIA, ErreurIA } from "./client";
+import { clientIA, optionsRepli, ErreurIA } from "./client";
 import { blocsSystemeIdeation, messageIdeation, type ContexteCatalogue, type DemandeIdeation } from "./prompts";
 
 export type ResultatIdeation = {
@@ -20,8 +20,7 @@ export async function genererIdees(
   const flux = clientIA().beta.messages.stream({
     model: modele,
     max_tokens: 32000,
-    betas: [BETA_REPLI],
-    fallbacks: "default",
+    ...optionsRepli(modele),
     thinking: { type: "adaptive" },
     output_config: { effort: "high", format: betaZodOutputFormat(IdeesGenereesSchema) },
     system: await blocsSystemeIdeation(ctx, criteres),
