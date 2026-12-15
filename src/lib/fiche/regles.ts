@@ -5,7 +5,7 @@ import type { Fiche } from "./schema";
  * génération (et à l'enregistrement). Déterministes : elles ne dépendent pas de l'IA.
  */
 export const PREREQUIS_FINAL = "Auto-positionnement individuel initial.";
-export const INTRO_METHODES = "Une pédagogie active et expérientielle combinant :";
+export const INTRO_METHODES = "La formation repose sur une pédagogie active et expérientielle, combinant :";
 export const LIGNE_EVALUATION = "Évaluation individuelle finale des acquis";
 export const INTRO_OBJECTIFS = "À l’issue de la formation, le participant sera capable de :";
 
@@ -50,7 +50,7 @@ export function normaliser(f: Fiche): Fiche {
     .filter((p) => p && !sansAccents(p).startsWith("auto-positionnement"));
   const methodes = f.methodes
     .map((m) => m.trim())
-    .filter((m) => m && !sansAccents(m).startsWith(sansAccents("Une pédagogie active")));
+    .filter((m) => m && !/^(une pedagogie active|la formation repose sur une pedagogie)/.test(sansAccents(m)));
   const programme = f.programme.filter((s) => !sansAccents(s.titre).startsWith("evaluation individuelle"));
   return {
     ...f,

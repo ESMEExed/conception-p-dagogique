@@ -25,7 +25,9 @@ import {
 import type { Fiche } from "@/lib/fiche/schema";
 import { INTRO_METHODES, INTRO_OBJECTIFS, LIGNE_EVALUATION } from "@/lib/fiche/regles";
 import type { Mentions } from "@/components/fiche-catalogue";
-import { courriel, dateFiche, dureeFiche, EVALUATION_FICHE } from "@/lib/fiche/presentation";
+import {
+  courriel, dateFiche, dureeFiche, EVALUATION_FICHE, methodesFiche, prerequisFiche, programmeFiche, RESSOURCES_FICHE,
+} from "@/lib/fiche/presentation";
 
 const POLICE = "Arial";
 const BLEU = "16418E";
@@ -118,7 +120,7 @@ function page(gauche: Paragraph[], droite: Paragraph[], hauteurMm: number) {
  */
 export async function ficheVersDocx(fiche: Fiche, reference: string | null, mentions: Mentions, majLe?: string): Promise<Buffer> {
   const contact = courriel(mentions.contact);
-  const prerequis = fiche.prerequis.filter((p) => p.trim());
+  const prerequis = prerequisFiche(fiche);
 
   const enTete = new Table({
     rows: [
@@ -147,7 +149,7 @@ export async function ficheVersDocx(fiche: Fiche, reference: string | null, ment
   const recto = page(
     [
       ...blocGauche("public", "Public concerné", [para([blanc(fiche.public_cible)])]),
-      ...blocGauche("prerequis", "Prérequis", (prerequis.length ? prerequis : ["Aucun"]).map((p) => puce([blanc(p)]))),
+      ...blocGauche("prerequis", "Prérequis", prerequis.map((p) => puce([blanc(p)]))),
       ...blocGauche("duree", "Durée", [para([blanc(dureeFiche(fiche.duree_jours))])]),
       ...blocGauche("modalite", "Modalité", [para([blanc(fiche.modalite)])]),
       ...blocGauche("tarifs", "Tarifs", [para([blanc(`Tarif communiqué sur demande à ${contact}`)])]),
@@ -162,7 +164,7 @@ export async function ficheVersDocx(fiche: Fiche, reference: string | null, ment
       ]),
       ...blocDroit("methodes", "Méthodes et moyens pédagogiques", [
         para([run(INTRO_METHODES, { gras: true })]),
-        ...fiche.methodes.map((m) => puce([run(m)])),
+        ...methodesFiche(fiche).map((m) => puce([run(m)])),
         ...(fiche.plateau_technique.necessaire && fiche.plateau_technique.mention
           ? [para([run(fiche.plateau_technique.mention, { italique: true })])]
           : []),
@@ -177,7 +179,7 @@ export async function ficheVersDocx(fiche: Fiche, reference: string | null, ment
 
   const verso = page(
     [
-      ...blocGauche("ressources", "Ressources pédagogiques", [para([blanc("Les participants reçoivent :")]), puce([blanc("Support pédagogique")])]),
+      ...blocGauche("ressources", "Ressources pédagogiques", [para([blanc(RESSOURCES_FICHE.intro)]), ...RESSOURCES_FICHE.elements.map((e) => puce([blanc(e)]))]),
       ...blocGauche("accessibilite", "Accessibilité", [
         para([
           blanc(
@@ -188,7 +190,7 @@ export async function ficheVersDocx(fiche: Fiche, reference: string | null, ment
       ...blocGauche("infos", "Infos utiles", [
         puce([blanc("Modalités d’accès : ", { gras: true }), blanc(`pour vous inscrire et nous écrire : ${contact}`)]),
         puce([blanc("Délais d’accès : ", { gras: true }), blanc("sur demande à minima 2 semaines avant la date souhaitée en fonction des disponibilités des formateurs.")]),
-        puce([blanc("Référent pédagogique : ", { gras: true }), blanc(`${mentions.referente_handicap} – ${mentions.contact_handicap}`)]),
+        puce([blanc("Référent pédagogique : ", { gras: true }), blanc(`Responsable pédagogique : ${mentions.referente_handicap} – ${mentions.contact_handicap}`)]),
       ]),
       ...blocGauche("indicateurs", "Indicateurs de performance", [para([blanc("Coconstruits avec vous")])]),
       ...blocGauche("adresse", "Adresse", [
@@ -198,7 +200,7 @@ export async function ficheVersDocx(fiche: Fiche, reference: string | null, ment
       ]),
     ],
     blocDroit("programme", "Programme", [
-      ...fiche.programme.flatMap((s) => [
+      ...programmeFiche(fiche).flatMap((s) => [
         sousTitre(s.titre),
         ...(s.intro ? [para([run(s.intro)], 30)] : []),
         ...s.points.map((p) => puce([...(p.label ? [run(`${p.label} : `, { gras: true })] : []), run(p.texte)])),

@@ -27,7 +27,7 @@ export const FicheSchema = z.object({
   objectif_general: z.string(),
   objectifs: z.array(z.string()).describe("Objectifs pédagogiques, verbes d'action, 3 à 5"),
   prerequis: z.array(z.string()),
-  methodes: z.array(z.string()).describe("Modalités actives listées après « Une pédagogie active et expérientielle combinant : »"),
+  methodes: z.array(z.string()).describe("Modalités actives listées après « La formation repose sur une pédagogie active et expérientielle, combinant : »"),
   programme: z.array(SequenceProgramme),
   les_plus: z.array(z.string()),
   plateau_technique: z.object({

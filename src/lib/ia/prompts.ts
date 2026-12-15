@@ -2,7 +2,7 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type Anthropic from "@anthropic-ai/sdk";
-import { FICHE_IA_300 } from "@/lib/fiche/exemples";
+import { FICHE_IA_300, FICHE_SOFT_300 } from "@/lib/fiche/exemples";
 import { INTRO_METHODES, LIGNE_EVALUATION, PREREQUIS_FINAL, THEMES_EXCLUS } from "@/lib/fiche/regles";
 
 type BlocSysteme = Anthropic.Beta.Messages.BetaTextBlockParam;
@@ -32,8 +32,8 @@ RÈGLES DE RÉDACTION (format catalogue)
 - Objectif général : une phrase, sans point final, qui dit ce que le participant saura faire.
 - Objectifs pédagogiques : 3 à 5, chacun commençant par un verbe d’action observable, terminés par un point. Ils complètent la phrase « ${"À l’issue de la formation, le participant sera capable de :"} ».
 - Prérequis : liste courte et réaliste. La liste se termine toujours par « ${PREREQUIS_FINAL} » (ajouté automatiquement : ne l’écris pas).
-- Méthodes : la section commence toujours par « ${INTRO_METHODES} » (ajouté automatiquement) ; donne 3 à 5 modalités actives concrètes (cas réels, mises en situation, ateliers, retours d’expérience…).
-- Programme : 3 à 6 séquences. Chaque séquence a un titre court, une phrase d’introduction, puis 2 à 4 points. Un point peut commencer par un libellé en gras (champ label) suivi de son texte.
+- Méthodes : la section commence toujours par « ${INTRO_METHODES} » (ajouté automatiquement) ; donne 3 à 5 modalités actives courtes, sur le modèle « Apports ciblés », « Études de vos cas réels », « Mises en situation », « Ateliers collaboratifs », « Feedback et co-construction ».
+- Programme : 2 à 6 séquences, comme dans le modèle SOFT 300. Chaque séquence a un titre thématique court (jamais un créneau horaire du type « Jour 1 matin » ou « Après-midi »), puis 3 à 9 points : une notion, une méthode ou un exercice par point, formulés sobrement (« Les clés de la motivation », « Créer son plan de communication (mise en situation) »). La phrase d’introduction est facultative. Un point peut commencer par un libellé en gras (champ label) suivi de son texte.
 - La fiche se termine toujours par « ${LIGNE_EVALUATION} » (ajoutée automatiquement : ne crée pas de séquence d’évaluation).
 - Les + : 2 ou 3 phrases courtes, différenciantes, concrètes (livrables, outils remis, cas réels, expertise des intervenants).
 - Durée : ½ journée (0.5), 1 jour, 2 jours ou plus ; cohérente avec le volume du programme. 7 heures par jour.
@@ -62,7 +62,7 @@ export async function blocsSystemeConception(ctx: ContexteCatalogue): Promise<Bl
     { type: "text", text: `<signature_pedagogique>\n${await signaturePedagogique()}\n</signature_pedagogique>` },
     {
       type: "text",
-      text: `<thematiques>\n${thematiques}\n</thematiques>\n\n<catalogue_existant>\n${formations}\n</catalogue_existant>\n\n<exemple_fiche_catalogue ref="IA 300">\n${JSON.stringify(FICHE_IA_300, null, 2)}\n</exemple_fiche_catalogue>`,
+      text: `<thematiques>\n${thematiques}\n</thematiques>\n\n<catalogue_existant>\n${formations}\n</catalogue_existant>\n\n<exemple_fiche_catalogue ref="SOFT 300" role="modèle de rédaction de référence">\n${JSON.stringify(FICHE_SOFT_300, null, 2)}\n</exemple_fiche_catalogue>\n\n<exemple_fiche_catalogue ref="IA 300">\n${JSON.stringify(FICHE_IA_300, null, 2)}\n</exemple_fiche_catalogue>`,
       cache_control: { type: "ephemeral" },
     },
   ];
@@ -94,7 +94,7 @@ export const REGLES_REECRITURE = `Tu es relecteur pédagogique senior chez ESME 
 
 - Ne modifie que la section demandée ; garde la cohérence avec le reste de la fiche (objectifs, durée, public).
 - Respecte les règles de rédaction du catalogue : vouvoiement, verbes d’action, phrases sobres et précises, apostrophes typographiques (’), pas de superlatifs creux.
-- N’ajoute jamais « Auto-positionnement individuel initial. » aux prérequis ni « Une pédagogie active et expérientielle combinant : » aux méthodes : ils sont ajoutés automatiquement.
+- N’ajoute jamais « Auto-positionnement individuel initial. » aux prérequis ni « ${INTRO_METHODES} » aux méthodes : ils sont ajoutés automatiquement.
 - N’écris jamais l’expression « argent public ». Aucune manipulation d’équipements (plateau technique) sauf en fabrication additive.
 - Si la consigne est impossible ou contraire aux règles, garde la section la plus proche possible de l’original et explique-le dans « explication ».`;
 

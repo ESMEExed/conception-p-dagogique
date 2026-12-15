@@ -343,6 +343,8 @@ describe("document Word", () => {
       return { titre, thematique, duree_jours, modalite, public_cible, objectif_general, objectifs, prerequis, methodes, programme, les_plus };
     };
     const [attendu, obtenu] = [sansInterne(FICHE_IA_300), sansInterne(r.fiche)];
+    // « Aucun prérequis » est imprimé avec la formule du modèle, relue telle quelle.
+    attendu.prerequis = ["Aucun prérequis n’est exigé.", "Auto-positionnement individuel initial."];
     expect(obtenu).toEqual(attendu);
   });
 

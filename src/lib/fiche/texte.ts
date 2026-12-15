@@ -25,7 +25,7 @@ export const LIBELLES_SECTIONS: Record<TypeSection, string> = {
 export const AIDES_SECTIONS: Partial<Record<TypeSection, string>> = {
   objectifs: "Un objectif par ligne, commençant par un verbe d’action.",
   prerequis: "Un prérequis par ligne. « Auto-positionnement individuel initial. » est ajouté automatiquement en dernier.",
-  methodes: "Une modalité par ligne. L’introduction « Une pédagogie active et expérientielle combinant : » est ajoutée automatiquement.",
+  methodes: "Une modalité par ligne. L’introduction « La formation repose sur une pédagogie active et expérientielle, combinant : » est ajoutée automatiquement.",
   les_plus: "Un argument par ligne.",
   programme: "« ## Titre de séquence », puis une phrase d’introduction, puis un point par ligne : « - Libellé : texte » (le libellé est facultatif).",
   plateau_technique: "Première ligne : « oui » ou « non ». Ensuite, la mention (ex. « via partenaire / site employeur »).",

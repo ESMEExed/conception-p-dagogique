@@ -273,7 +273,7 @@ describe("exports", () => {
     expect(p.Q2).toContain("À l’issue de la formation, le participant sera capable de :\n- Comprendre le fonctionnement");
     expect(p.R2).toContain("OUVERTURE ET DÉMYSTIFICATION DE L’IA");
     expect(p.R2).toContain("Évaluation individuelle finale des acquis");
-    expect(p.S2.startsWith("Une pédagogie active et expérientielle combinant :")).toBe(true);
+    expect(p.S2.startsWith("La formation repose sur une pédagogie active et expérientielle, combinant :")).toBe(true);
     expect(p.T2).toBe("Tous collaborateurs");
   });
 

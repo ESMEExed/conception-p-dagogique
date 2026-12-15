@@ -155,8 +155,9 @@ describe("export Word", () => {
     const pied = Object.keys(zip.files).filter((n) => n.startsWith("word/footer"));
     const piedTexte = (await Promise.all(pied.map((n) => zip.file(n)!.async("string")))).join("");
     expect(corps).toContain("Exploitez pleinement l’IA générative grâce au prompt engineering");
-    expect(corps).toContain("Auto-positionnement individuel initial.");
-    expect(corps).toContain("Une pédagogie active et expérientielle combinant :");
+    expect(corps).toContain("Quiz d’auto-positionnement initial");
+    expect(corps).toContain("Études de cas en lien avec votre activité");
+    expect(corps).toContain("La formation repose sur une pédagogie active et expérientielle, combinant :");
     // Modèle « Fiche Prog » : colonne bleue, rubriques du recto et du verso, durée en heures, icônes
     expect(corps).toContain("16418E");
     expect(corps).toContain("RÉF : IA 300");

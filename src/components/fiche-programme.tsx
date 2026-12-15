@@ -1,6 +1,8 @@
 import type { Fiche } from "@/lib/fiche/schema";
 import { INTRO_METHODES, INTRO_OBJECTIFS, LIGNE_EVALUATION } from "@/lib/fiche/regles";
-import { EVALUATION_FICHE, courriel, dateFiche, dureeFiche } from "@/lib/fiche/presentation";
+import {
+  EVALUATION_FICHE, RESSOURCES_FICHE, courriel, dateFiche, dureeFiche, methodesFiche, prerequisFiche, programmeFiche,
+} from "@/lib/fiche/presentation";
 import type { Mentions } from "@/components/fiche-catalogue";
 
 type Props = {
@@ -22,7 +24,7 @@ const ICONES = "/fiche-prog";
  * l'impression et dans l'export PDF.
  */
 export function FicheProgramme({ fiche, reference, mentions, majLe }: Props) {
-  const prerequis = fiche.prerequis.filter((p) => p.trim());
+  const prerequis = prerequisFiche(fiche);
   return (
     <div data-testid="fiche-programme" className="fiche-programme flex flex-col gap-6 print:gap-0">
       {/* RECTO */}
@@ -42,7 +44,7 @@ export function FicheProgramme({ fiche, reference, mentions, majLe }: Props) {
         <Colonne haut={234} bas={1083}>
           <BlocGauche icone="public" titre="Public concerné"><p>{fiche.public_cible}</p></BlocGauche>
           <BlocGauche icone="prerequis" titre="Prérequis">
-            <Puces elements={prerequis.length ? prerequis : ["Aucun"]} />
+            <Puces elements={prerequis} />
           </BlocGauche>
           <BlocGauche icone="duree" titre="Durée"><p>{dureeFiche(fiche.duree_jours)}</p></BlocGauche>
           <BlocGauche icone="modalite" titre="Modalité"><p>{fiche.modalite}</p></BlocGauche>
@@ -59,7 +61,7 @@ export function FicheProgramme({ fiche, reference, mentions, majLe }: Props) {
           </BlocDroit>
           <BlocDroit icone="methodes" titre="Méthodes et moyens pédagogiques">
             <p className="font-bold">{INTRO_METHODES}</p>
-            <Puces elements={fiche.methodes} />
+            <Puces elements={methodesFiche(fiche)} />
             {fiche.plateau_technique.necessaire && fiche.plateau_technique.mention && (
               <p className="mt-1 italic">{fiche.plateau_technique.mention}</p>
             )}
@@ -75,8 +77,8 @@ export function FicheProgramme({ fiche, reference, mentions, majLe }: Props) {
       <Page extensible>
         <Colonne haut={84} bas={1048}>
           <BlocGauche icone="ressources" titre="Ressources pédagogiques">
-            <p>Les participants reçoivent :</p>
-            <Puces elements={["Support pédagogique"]} />
+            <p>{RESSOURCES_FICHE.intro}</p>
+            <Puces elements={RESSOURCES_FICHE.elements} />
           </BlocGauche>
           <BlocGauche icone="accessibilite" titre="Accessibilité">
             <p>
@@ -89,7 +91,7 @@ export function FicheProgramme({ fiche, reference, mentions, majLe }: Props) {
               elements={[
                 <><b>Modalités d’accès :</b> pour vous inscrire et nous écrire : {courriel(mentions.contact)}</>,
                 <><b>Délais d’accès :</b> sur demande à minima 2 semaines avant la date souhaitée en fonction des disponibilités des formateurs.</>,
-                <><b>Référent pédagogique :</b> {mentions.referente_handicap} – {mentions.contact_handicap}</>,
+                <><b>Référent pédagogique :</b> Responsable pédagogique : {mentions.referente_handicap} – {mentions.contact_handicap}</>,
               ]}
             />
           </BlocGauche>
@@ -102,7 +104,7 @@ export function FicheProgramme({ fiche, reference, mentions, majLe }: Props) {
         <section className="relative ml-[352px] mr-[52px] pb-[90px] pt-[64px]">
           <BlocDroit icone="programme" titre="Programme">
             <div className="space-y-[14px]">
-              {fiche.programme.map((s) => (
+              {programmeFiche(fiche).map((s) => (
                 <div key={s.titre}>
                   <SousTitre>{s.titre}</SousTitre>
                   {s.intro && <p>{s.intro}</p>}

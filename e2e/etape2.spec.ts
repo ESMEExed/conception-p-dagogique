@@ -14,7 +14,7 @@ test("la fiche IA 300 s'affiche au format fiche programme ESME et s'exporte en P
   await expect(page.getByTestId("fiche-titre")).toHaveText("Exploitez pleinement l’IA générative grâce au prompt engineering");
   const fiche = page.getByTestId("fiche-programme");
   await expect(fiche).toContainText("Auto-positionnement individuel initial.");
-  await expect(fiche).toContainText("Une pédagogie active et expérientielle combinant :");
+  await expect(fiche).toContainText("La formation repose sur une pédagogie active et expérientielle, combinant :");
   await expect(fiche).toContainText("Évaluation individuelle finale des acquis", { ignoreCase: true });
   await expect(fiche).toContainText("Aude Bosvieux");
   await expect(fiche).toContainText("NDA 11941432494");

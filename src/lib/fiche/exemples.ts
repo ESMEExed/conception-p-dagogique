@@ -69,3 +69,64 @@ export const FICHE_IA_300: Fiche = {
   plateau_technique: { necessaire: false, mention: "" },
   note_conception: "",
 };
+
+/**
+ * Fiche SOFT 300 transcrite depuis le modèle PowerPoint « Fiche Prog » (mise à jour 10/08/26).
+ * Modèle de rédaction de référence : séquences titrées par thème, puis une puce par notion.
+ */
+export const FICHE_SOFT_300: Fiche = {
+  titre: "La communication au service du changement",
+  thematique: "SOFT",
+  duree_jours: 2,
+  modalite: "Présentiel",
+  catalogue: "socle",
+  dispositifs: ["inter", "intra"],
+  public_cible: "Managers, responsables communication, membres d’équipe de communication",
+  objectif_general:
+    "Appréhender par le prisme Exploitation/Terrain les besoins réels du dirigeant, de l’exploitant ou de celui qui gère le changement.",
+  objectifs: [
+    "Comprendre les problématiques du dirigeant",
+    "S'adapter aux configurations du terrain",
+    "Ajuster la communication à l'engagement émotionnel des équipes",
+    "Mesurer l'efficacité de la communication dans le processus de changement.",
+  ],
+  prerequis: ["Aucun prérequis n’est exigé"],
+  methodes: ["Apports ciblés", "Études de vos cas réels", "Mises en situation", "Ateliers collaboratifs", "Feedback et co-construction"],
+  programme: [
+    {
+      titre: "Communication et changement",
+      intro: "",
+      points: [
+        "Création du mur des attentes",
+        "Jauger l’impact d’une information brute",
+        "Qu’est-ce que le changement ?",
+        "Contribution de la communication au succès du changement (Méthode de Kotter, Niveaux de Dilts)",
+        "Approche systémique du changement",
+        "Les étapes du changement et les approches de communication",
+        "Prendre la mesure du changement dans son organisation",
+        "Analyse dynamique du changement au travers de l’impact organisationnel, métier et outils (matrice OMOC, cartographie des acteurs du changement).",
+      ].map((texte) => ({ label: "", texte })),
+    },
+    {
+      titre: "Déployer sa communication",
+      intro: "",
+      points: [
+        "Les clés de la motivation",
+        "Motiver les acteurs à changer",
+        "Préparer sa communication : objectifs, parties prenantes, message et moyens",
+        "Matrice de plan de communication",
+        "Valoriser la communication dans le processus de changement auprès du dirigeant",
+        "Créer son plan de communication (mise en situation)",
+        "Objectifs et moyens de communication",
+        "Gestion des émotions, cause de la résistance au changement, conflits",
+        "Demain : Vous et votre communication.",
+      ].map((texte) => ({ label: "", texte })),
+    },
+  ],
+  les_plus: [
+    "Une pédagogie active fondée sur les cas réels des participants, avec feedback et co-construction",
+    "Les participants créent leur plan de communication à l’aide de mises en situation.",
+  ],
+  plateau_technique: { necessaire: false, mention: "" },
+  note_conception: "",
+};
