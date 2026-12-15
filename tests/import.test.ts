@@ -330,8 +330,6 @@ describe("document Word", () => {
     const octets = await ficheVersDocx(
       FICHE_IA_300,
       "IA 300",
-      "Intelligence artificielle",
-      { couleur_bandeau: "#6A2B62", couleur_titre: "#FFFFFF", couleur_cartouche: "#F4ABBF", couleur_ref: "#EB63A0", couleur_plus: "#EB63A0" },
       { contact: "Nous contacter : 01 56 20 62 04", referente_handicap: "Aude Bosvieux", contact_handicap: "", nda: "11941432494", nda_mention: "" },
     );
     const lecture = await lireFichier("IA 300.docx", new Uint8Array(octets), LIBELLES);
@@ -346,6 +344,16 @@ describe("document Word", () => {
     };
     const [attendu, obtenu] = [sansInterne(FICHE_IA_300), sansInterne(r.fiche)];
     expect(obtenu).toEqual(attendu);
+  });
+
+  it("relit le titre d'une fiche exportée sans référence (« RÉF : à attribuer »)", async () => {
+    const octets = await ficheVersDocx({ ...FICHE_IA_300, titre: "Pilotez vos données" }, null,
+      { contact: "", referente_handicap: "Aude Bosvieux", contact_handicap: "", nda: "11941432494", nda_mention: "" });
+    const lecture = await lireFichier("sans ref.docx", new Uint8Array(octets), LIBELLES);
+    const valeurs = lecture.feuilles[0].lignes[0].valeurs;
+    expect(valeurs.titre).toBe("Pilotez vos données");
+    expect(valeurs.ref).toBe("");
+    expect(valeurs.duree).toBe("½ journée (3,5 heures)");
   });
 
   it("refuse un texte qui n'est pas une fiche", () => {

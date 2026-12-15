@@ -103,11 +103,10 @@ test("PDF du catalogue : une fiche par page, doublons repérés, fiche fidèle",
 
 test("Word : relecture d'une fiche au format ESME", async ({ page }) => {
   const titre = "E2E Exploitez l’IA générative au quotidien";
+  // Sans sous-thématique dans la fiche Prog : la thématique se déduit de la référence
   const buffer = await ficheVersDocx(
     { ...FICHE_IA_300, titre },
-    null,
-    "Intelligence artificielle",
-    { couleur_bandeau: "#6A2B62", couleur_titre: "#FFFFFF", couleur_cartouche: "#F4ABBF", couleur_ref: "#EB63A0", couleur_plus: "#EB63A0" },
+    "IA 390",
     { contact: "", referente_handicap: "Aude Bosvieux", contact_handicap: "", nda: "11941432494", nda_mention: "" },
   );
   await seConnecter(page, "concepteur");

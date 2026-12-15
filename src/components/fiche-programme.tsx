@@ -1,5 +1,6 @@
 import type { Fiche } from "@/lib/fiche/schema";
-import { INTRO_METHODES, INTRO_OBJECTIFS, LIGNE_EVALUATION, heuresDe } from "@/lib/fiche/regles";
+import { INTRO_METHODES, INTRO_OBJECTIFS, LIGNE_EVALUATION } from "@/lib/fiche/regles";
+import { EVALUATION_FICHE, courriel, dateFiche, dureeFiche } from "@/lib/fiche/presentation";
 import type { Mentions } from "@/components/fiche-catalogue";
 
 type Props = {
@@ -13,18 +14,6 @@ type Props = {
 const BLEU = "#16418E";
 const ROSE = "#EC64A1";
 const ICONES = "/fiche-prog";
-
-/** Durée au format de la fiche : « ½ journée (3,5 heures) », « 2 jours (14 heures) ». */
-export function dureeFiche(jours: number): string {
-  const h = String(heuresDe(jours)).replace(".", ",");
-  if (jours === 0.5) return `½ journée (${h} heures)`;
-  const n = Number.isInteger(jours) ? String(jours) : String(jours).replace(".", ",");
-  return `${n} jour${jours > 1 ? "s" : ""} (${h} heures)`;
-}
-
-export function dateFiche(iso: string): string {
-  return new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Paris" });
-}
 
 /**
  * Fiche programme ESME Executive Education, recto-verso A4 (794 × 1123 px à 96 dpi),
@@ -76,8 +65,8 @@ export function FicheProgramme({ fiche, reference, mentions, majLe }: Props) {
             )}
           </BlocDroit>
           <BlocDroit icone="evaluation" titre="Modalités d’évaluation">
-            <p>L’évaluation des acquis se fait via :</p>
-            <Puces elements={["Un auto-positionnement initial", "Une évaluation individuelle finale des acquis"]} />
+            <p>{EVALUATION_FICHE.intro}</p>
+            <Puces elements={EVALUATION_FICHE.elements} />
           </BlocDroit>
         </section>
       </Page>
@@ -149,11 +138,6 @@ export function FicheProgramme({ fiche, reference, mentions, majLe }: Props) {
       </Page>
     </div>
   );
-}
-
-/** Adresse e-mail extraite de la mention de contact (« … – executive-education@esme.fr »). */
-function courriel(contact: string): string {
-  return contact.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0] ?? "executive-education@esme.fr";
 }
 
 function Page({ children, extensible = false }: { children: React.ReactNode; extensible?: boolean }) {

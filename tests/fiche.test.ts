@@ -149,14 +149,7 @@ describe("export Word", () => {
       nda: "11941432494",
       nda_mention: "Cet enregistrement ne vaut pas agrément de l'État",
     };
-    const couleurs = {
-      couleur_bandeau: "#6A2B62",
-      couleur_titre: "#FFFFFF",
-      couleur_cartouche: "#F4ABBF",
-      couleur_ref: "#EB63A0",
-      couleur_plus: "#EB63A0",
-    };
-    const octets = await ficheVersDocx(FICHE_IA_300, "IA 300", "Intelligence artificielle", couleurs, mentions);
+    const octets = await ficheVersDocx(FICHE_IA_300, "IA 300", mentions, "2026-08-10T09:00:00Z");
     const zip = await JSZip.loadAsync(octets);
     const corps = await zip.file("word/document.xml")!.async("string");
     const pied = Object.keys(zip.files).filter((n) => n.startsWith("word/footer"));
@@ -164,7 +157,16 @@ describe("export Word", () => {
     expect(corps).toContain("Exploitez pleinement l’IA générative grâce au prompt engineering");
     expect(corps).toContain("Auto-positionnement individuel initial.");
     expect(corps).toContain("Une pédagogie active et expérientielle combinant :");
-    expect(corps).toContain("6A2B62");
+    // Modèle « Fiche Prog » : colonne bleue, rubriques du recto et du verso, durée en heures, icônes
+    expect(corps).toContain("16418E");
+    expect(corps).toContain("RÉF : IA 300");
+    for (const r of ["Public concerné", "Tarifs", "Modalités d’évaluation", "Ressources pédagogiques", "Infos utiles", "Indicateurs de performance", "Adresse", "Programme"]) {
+      expect(corps).toContain(r);
+    }
+    expect(corps).toContain("½ journée (3,5 heures)");
+    expect(corps).toContain("executive-education@esme.fr");
+    expect(Object.keys(zip.files).filter((n) => n.startsWith("word/media/")).length).toBeGreaterThanOrEqual(14);
+    expect(piedTexte).toContain("Dernière mise à jour 10/08/2026");
     expect(piedTexte).toContain("Aude Bosvieux");
     expect(piedTexte).toContain("ne vaut pas agrément de l");
   });

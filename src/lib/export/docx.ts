@@ -1,12 +1,18 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import {
   AlignmentType,
   BorderStyle,
-  LineRuleType,
   Document,
   Footer,
+  HeightRule,
+  ImageRun,
+  LineRuleType,
   Packer,
+  PageBreak,
   Paragraph,
   ShadingType,
+  TabStopType,
   Table,
   TableCell,
   TableLayoutType,
@@ -17,206 +23,208 @@ import {
   convertMillimetersToTwip,
 } from "docx";
 import type { Fiche } from "@/lib/fiche/schema";
-import { INTRO_METHODES, INTRO_OBJECTIFS, LIGNE_EVALUATION, libelleDuree } from "@/lib/fiche/regles";
-import type { CouleursFamille, Mentions } from "@/components/fiche-catalogue";
+import { INTRO_METHODES, INTRO_OBJECTIFS, LIGNE_EVALUATION } from "@/lib/fiche/regles";
+import type { Mentions } from "@/components/fiche-catalogue";
+import { courriel, dateFiche, dureeFiche, EVALUATION_FICHE } from "@/lib/fiche/presentation";
 
-const POLICE = "Kumbh Sans";
-const NUIT = "162259";
-const FRAMBOISE = "EB63A0";
-const TEXTE = "3A4468";
-const CREME = "FBF4EE";
-const sans = (c: string) => c.replace("#", "").toUpperCase();
+const POLICE = "Arial";
+const BLEU = "16418E";
+const ROSE = "EC64A1";
+const BLANC = "FFFFFF";
 
-// Largeur utile A4 avec marges de 12 mm : 186 mm
-const LARGEUR = convertMillimetersToTwip(186);
-const AUCUNE_BORDURE = {
-  top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-  bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-  left: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-  right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-};
-const SANS_BORDURES_TABLE = { ...AUCUNE_BORDURE, insideHorizontal: AUCUNE_BORDURE.top, insideVertical: AUCUNE_BORDURE.top };
+// A4, marges de 10 mm : 190 mm utiles ; colonne bleue de 70 mm, comme le modèle « Fiche Prog »
+const GAUCHE_MM = 70;
+const DROITE_MM = 120;
+const AUCUNE = { style: BorderStyle.NONE, size: 0, color: BLANC };
+const SANS_BORDURE = { top: AUCUNE, bottom: AUCUNE, left: AUCUNE, right: AUCUNE };
+const SANS_BORDURE_TABLE = { ...SANS_BORDURE, insideHorizontal: AUCUNE, insideVertical: AUCUNE };
 
-type Style = { couleur?: string; gras?: boolean; taille?: number; majuscules?: boolean };
+type Style = { couleur?: string; gras?: boolean; taille?: number; majuscules?: boolean; espace?: number; italique?: boolean };
 const run = (text: string, s: Style = {}) =>
-  new TextRun({ text, font: POLICE, color: s.couleur ?? TEXTE, bold: s.gras, size: (s.taille ?? 9.5) * 2, allCaps: s.majuscules });
+  new TextRun({
+    text,
+    font: POLICE,
+    color: s.couleur ?? BLEU,
+    bold: s.gras,
+    italics: s.italique,
+    size: (s.taille ?? 9.5) * 2,
+    allCaps: s.majuscules,
+    characterSpacing: s.espace,
+  });
 
-const para = (enfants: TextRun[], apres = 40, align?: (typeof AlignmentType)[keyof typeof AlignmentType]) =>
-  new Paragraph({ children: enfants, spacing: { after: apres, line: 264, lineRule: LineRuleType.AUTO }, alignment: align });
-
-const titreBloc = (t: string) => para([run(t, { couleur: FRAMBOISE, gras: true, majuscules: true })], 60);
+const para = (enfants: (TextRun | ImageRun)[], apres = 40, align?: (typeof AlignmentType)[keyof typeof AlignmentType]) =>
+  new Paragraph({ children: enfants, spacing: { after: apres, line: 260, lineRule: LineRuleType.AUTO }, alignment: align });
 
 const puce = (contenu: TextRun[]) =>
   new Paragraph({
-    children: [run("•  ", { couleur: FRAMBOISE }), ...contenu],
-    indent: { left: 200, hanging: 200 },
-    spacing: { after: 30, line: 264, lineRule: LineRuleType.AUTO },
+    children: [run("•  ", { couleur: ROSE }), ...contenu],
+    indent: { left: 220, hanging: 220 },
+    spacing: { after: 30, line: 260, lineRule: LineRuleType.AUTO },
   });
 
-function cellule(enfants: (Paragraph | Table)[], largeurMm: number, fond?: string, marge = 3, fusion = 1) {
-  const m = convertMillimetersToTwip(marge);
+/** Icônes et logo du modèle, rendus en PNG (public/fiche-prog/png). */
+const icones = new Map<string, Buffer>();
+function image(nom: string, largeur: number, hauteur: number) {
+  if (!icones.has(nom)) icones.set(nom, readFileSync(path.join(process.cwd(), "public", "fiche-prog", "png", `${nom}.png`)));
+  return new ImageRun({ type: "png", data: icones.get(nom)!, transformation: { width: largeur, height: hauteur } });
+}
+
+const libelle = (t: string, taille = 9) => run(t, { couleur: ROSE, gras: true, majuscules: true, taille, espace: 24 });
+
+/** Bloc de la colonne bleue : icône, libellé rose, texte blanc. */
+function blocGauche(icone: string, titre: string, contenu: Paragraph[]): Paragraph[] {
+  return [para([image(icone, 22, 22)], 60), para([libelle(titre)], 20), ...contenu, para([], 260)];
+}
+
+/** Bloc de droite : grande icône, libellé rose, texte bleu. */
+function blocDroit(icone: string, titre: string, contenu: Paragraph[]): Paragraph[] {
+  return [para([image(icone, 32, 32)], 80), para([libelle(titre, 10)], 40), ...contenu, para([], 280)];
+}
+
+const blanc = (t: string, s: Style = {}) => run(t, { couleur: BLANC, ...s });
+const sousTitre = (t: string) => para([run(t, { gras: true, majuscules: true, taille: 8.5, espace: 10 })], 20);
+
+function cellule(enfants: Paragraph[], largeurMm: number, fond?: string, marges = { haut: 8, cote: 5 }) {
   return new TableCell({
     children: enfants,
-    columnSpan: fusion > 1 ? fusion : undefined,
     width: { size: convertMillimetersToTwip(largeurMm), type: WidthType.DXA },
     shading: fond ? { fill: fond, type: ShadingType.CLEAR, color: "auto" } : undefined,
-    margins: { top: m, bottom: m, left: m, right: m },
-    borders: AUCUNE_BORDURE,
+    margins: {
+      top: convertMillimetersToTwip(marges.haut),
+      bottom: convertMillimetersToTwip(marges.haut),
+      left: convertMillimetersToTwip(marges.cote),
+      right: convertMillimetersToTwip(marges.cote),
+    },
+    borders: SANS_BORDURE,
     verticalAlign: VerticalAlign.TOP,
   });
 }
 
-function tableau(lignes: TableRow[], colonnesMm: number[]) {
-  const total = colonnesMm.reduce((a, b) => a + b, 0);
+/** Recto ou verso : la colonne bleue descend au moins à `hauteurMm` (bas de page). */
+function page(gauche: Paragraph[], droite: Paragraph[], hauteurMm: number) {
   return new Table({
-    rows: lignes,
-    width: { size: Math.min(LARGEUR, convertMillimetersToTwip(total)), type: WidthType.DXA },
-    columnWidths: colonnesMm.map(convertMillimetersToTwip),
+    rows: [new TableRow({ height: { value: convertMillimetersToTwip(hauteurMm), rule: HeightRule.ATLEAST }, children: [cellule(gauche, GAUCHE_MM, BLEU), cellule(droite, DROITE_MM, undefined, { haut: 0, cote: 7 })] })],
+    width: { size: convertMillimetersToTwip(GAUCHE_MM + DROITE_MM), type: WidthType.DXA },
+    columnWidths: [GAUCHE_MM, DROITE_MM].map(convertMillimetersToTwip),
     layout: TableLayoutType.FIXED,
-    borders: SANS_BORDURES_TABLE,
+    borders: SANS_BORDURE_TABLE,
   });
 }
 
-/** Fiche programme en Word, reprenant la structure et les couleurs du catalogue. */
-export async function ficheVersDocx(
-  fiche: Fiche,
-  reference: string | null,
-  sousThematique: string,
-  couleurs: CouleursFamille,
-  mentions: Mentions,
-): Promise<Buffer> {
-  const bandeau = sans(couleurs.couleur_bandeau);
-  const titreCouleur = sans(couleurs.couleur_titre);
-  const cartoucheTexte = titreCouleur === "FFFFFF" ? "6A2B62" : NUIT;
+/**
+ * Fiche programme en Word au modèle ESME « Fiche Prog » : en-tête (logo, titre, réf.),
+ * recto et verso avec la colonne bleue des informations pratiques. Les libellés des
+ * rubriques sont ceux que l'import sait relire (aller-retour Word → ESME Forge).
+ */
+export async function ficheVersDocx(fiche: Fiche, reference: string | null, mentions: Mentions, majLe?: string): Promise<Buffer> {
+  const contact = courriel(mentions.contact);
+  const prerequis = fiche.prerequis.filter((p) => p.trim());
 
-  const enTete = tableau(
-    [
+  const enTete = new Table({
+    rows: [
       new TableRow({
         children: [
-          cellule(
-            [
-              para([run(sousThematique, { couleur: titreCouleur, gras: true, majuscules: true, taille: 9 })], 80),
-              para([run(fiche.titre, { couleur: titreCouleur, gras: true, taille: 20 })], 0),
+          cellule([para([image("logo", 64, 80)], 0)], 30, undefined, { haut: 0, cote: 0 }),
+          new TableCell({
+            children: [
+              para([run(fiche.titre, { gras: true, taille: 19 })], 60),
+              para([run(`RÉF : ${reference ?? "à attribuer"}`, { taille: 11 })], 0),
             ],
-            126,
-            bandeau,
-            4,
-            2,
-          ),
-          cellule(
-            [
-              para([run("Durée", { couleur: cartoucheTexte, majuscules: true, taille: 8.5 })], 0, AlignmentType.CENTER),
-              para([run(libelleDuree(fiche.duree_jours), { couleur: cartoucheTexte, gras: true, taille: 8.5 })], 80, AlignmentType.CENTER),
-              para([run("Modalité", { couleur: cartoucheTexte, majuscules: true, taille: 8.5 })], 0, AlignmentType.CENTER),
-              para([run(fiche.modalite, { couleur: cartoucheTexte, gras: true, taille: 8.5 })], 0, AlignmentType.CENTER),
-            ],
-            32,
-            sans(couleurs.couleur_cartouche),
-          ),
-          cellule(
-            [
-              para([run("Réf. :", { couleur: "FFFFFF", majuscules: true, taille: 8.5 })], 0, AlignmentType.CENTER),
-              para([run(reference ?? "à attribuer", { couleur: "FFFFFF", gras: true, taille: 11 })], 0, AlignmentType.CENTER),
-            ],
-            28,
-            sans(couleurs.couleur_ref),
-          ),
-        ],
-      }),
-      new TableRow({
-        children: [
-          cellule(
-            [
-              para([run("Public cible", { couleur: titreCouleur, majuscules: true })], 0),
-              para([run(fiche.public_cible, { couleur: titreCouleur, gras: true })], 0),
-            ],
-            62,
-            bandeau,
-            4,
-          ),
-          cellule(
-            [
-              para([run("Objectif général", { couleur: titreCouleur, majuscules: true })], 0),
-              para([run(fiche.objectif_general, { couleur: titreCouleur, gras: true })], 0),
-            ],
-            124,
-            bandeau,
-            4,
-            3,
-          ),
+            width: { size: convertMillimetersToTwip(160), type: WidthType.DXA },
+            margins: { left: convertMillimetersToTwip(6) },
+            borders: { ...SANS_BORDURE, left: { style: BorderStyle.SINGLE, size: 6, color: BLEU } },
+            verticalAlign: VerticalAlign.CENTER,
+          }),
         ],
       }),
     ],
-    [62, 64, 32, 28],
-  );
+    width: { size: convertMillimetersToTwip(190), type: WidthType.DXA },
+    columnWidths: [30, 160].map(convertMillimetersToTwip),
+    layout: TableLayoutType.FIXED,
+    borders: SANS_BORDURE_TABLE,
+  });
 
-  const lesPlus = tableau(
+  const recto = page(
     [
-      new TableRow({
-        children: [
-          cellule(
-            [
-              para([run("Les +", { couleur: "FFFFFF", majuscules: true })], 40),
-              ...fiche.les_plus.map((p) => para([run(p, { couleur: "FFFFFF", gras: true })], 30)),
-            ],
-            54,
-            sans(couleurs.couleur_plus),
-            4,
-          ),
-        ],
-      }),
+      ...blocGauche("public", "Public concerné", [para([blanc(fiche.public_cible)])]),
+      ...blocGauche("prerequis", "Prérequis", (prerequis.length ? prerequis : ["Aucun"]).map((p) => puce([blanc(p)]))),
+      ...blocGauche("duree", "Durée", [para([blanc(dureeFiche(fiche.duree_jours))])]),
+      ...blocGauche("modalite", "Modalité", [para([blanc(fiche.modalite)])]),
+      ...blocGauche("tarifs", "Tarifs", [para([blanc(`Tarif communiqué sur demande à ${contact}`)])]),
     ],
-    [54],
+    [
+      ...blocDroit("objectifs", "Objectifs", [
+        sousTitre("Objectif général"),
+        para([run(fiche.objectif_general)], 120),
+        sousTitre("Objectifs pédagogiques"),
+        para([run(INTRO_OBJECTIFS, { gras: true })]),
+        ...fiche.objectifs.map((o) => puce([run(o)])),
+      ]),
+      ...blocDroit("methodes", "Méthodes et moyens pédagogiques", [
+        para([run(INTRO_METHODES, { gras: true })]),
+        ...fiche.methodes.map((m) => puce([run(m)])),
+        ...(fiche.plateau_technique.necessaire && fiche.plateau_technique.mention
+          ? [para([run(fiche.plateau_technique.mention, { italique: true })])]
+          : []),
+      ]),
+      ...blocDroit("evaluation", "Modalités d’évaluation", [
+        para([run(EVALUATION_FICHE.intro)]),
+        ...EVALUATION_FICHE.elements.map((e) => puce([run(e)])),
+      ]),
+    ],
+    222,
   );
 
-  const gauche = [
-    titreBloc("Objectifs pédagogiques"),
-    para([run(INTRO_OBJECTIFS, { couleur: NUIT, gras: true })]),
-    ...fiche.objectifs.map((o) => puce([run(o)])),
-    para([], 80),
-    titreBloc("Prérequis"),
-    ...fiche.prerequis.map((o) => puce([run(o)])),
-    para([], 80),
-    titreBloc("Méthodes et moyens pédagogiques"),
-    para([run(INTRO_METHODES, { couleur: NUIT, gras: true })]),
-    ...fiche.methodes.map((o) => puce([run(o)])),
-    ...(fiche.plateau_technique.necessaire && fiche.plateau_technique.mention
-      ? [para([], 60), para([new TextRun({ text: fiche.plateau_technique.mention, italics: true, font: POLICE, size: 18, color: TEXTE })])]
-      : []),
-    para([], 160),
-    lesPlus,
-  ];
-
-  const droite = [
-    titreBloc("Programme"),
-    ...fiche.programme.flatMap((s) => [
-      para([run(s.titre, { couleur: NUIT, gras: true, majuscules: true })], 20),
-      ...(s.intro ? [para([run(s.intro)], 30)] : []),
-      ...s.points.map((p) => puce([...(p.label ? [run(`${p.label} : `, { couleur: NUIT, gras: true })] : []), run(p.texte)])),
-      para([], 60),
+  const verso = page(
+    [
+      ...blocGauche("ressources", "Ressources pédagogiques", [para([blanc("Les participants reçoivent :")]), puce([blanc("Support pédagogique")])]),
+      ...blocGauche("accessibilite", "Accessibilité", [
+        para([
+          blanc(
+            `Nos formations sont accessibles à tous ; en cas de besoin spécifique (notamment situation de handicap), merci de nous contacter à ${mentions.contact_handicap} afin d’adapter les modalités pédagogiques.`,
+          ),
+        ]),
+      ]),
+      ...blocGauche("infos", "Infos utiles", [
+        puce([blanc("Modalités d’accès : ", { gras: true }), blanc(`pour vous inscrire et nous écrire : ${contact}`)]),
+        puce([blanc("Délais d’accès : ", { gras: true }), blanc("sur demande à minima 2 semaines avant la date souhaitée en fonction des disponibilités des formateurs.")]),
+        puce([blanc("Référent pédagogique : ", { gras: true }), blanc(`${mentions.referente_handicap} – ${mentions.contact_handicap}`)]),
+      ]),
+      ...blocGauche("indicateurs", "Indicateurs de performance", [para([blanc("Coconstruits avec vous")])]),
+      ...blocGauche("adresse", "Adresse", [
+        para([blanc("ESME bâtiment Brandebourg")], 0),
+        para([blanc("65 bd de Brandebourg")], 0),
+        para([blanc("94200 Ivry-sur-Seine")]),
+      ]),
+    ],
+    blocDroit("programme", "Programme", [
+      ...fiche.programme.flatMap((s) => [
+        sousTitre(s.titre),
+        ...(s.intro ? [para([run(s.intro)], 30)] : []),
+        ...s.points.map((p) => puce([...(p.label ? [run(`${p.label} : `, { gras: true })] : []), run(p.texte)])),
+        para([], 100),
+      ]),
+      sousTitre(LIGNE_EVALUATION),
+      para([], 100),
+      ...(fiche.les_plus.length ? [sousTitre("Les +"), ...fiche.les_plus.map((p) => puce([run(p)]))] : []),
     ]),
-    para([run(LIGNE_EVALUATION, { couleur: NUIT, gras: true, majuscules: true })], 0),
-  ];
-
-  const corps = tableau(
-    [new TableRow({ children: [cellule(gauche, 62, CREME, 4), cellule(droite, 124, undefined, 5)] })],
-    [62, 124],
+    264,
   );
 
   const document = new Document({
     creator: "ESME Forge",
     title: `${reference ?? ""} ${fiche.titre}`.trim(),
-    styles: { default: { document: { run: { font: POLICE, size: 19, color: TEXTE } } } },
+    styles: { default: { document: { run: { font: POLICE, size: 19, color: BLEU } } } },
     sections: [
       {
         properties: {
           page: {
             size: { width: convertMillimetersToTwip(210), height: convertMillimetersToTwip(297) },
             margin: {
-              top: convertMillimetersToTwip(12),
-              bottom: convertMillimetersToTwip(14),
-              left: convertMillimetersToTwip(12),
-              right: convertMillimetersToTwip(12),
+              top: convertMillimetersToTwip(10),
+              bottom: convertMillimetersToTwip(16),
+              left: convertMillimetersToTwip(10),
+              right: convertMillimetersToTwip(10),
               footer: convertMillimetersToTwip(6),
             },
           },
@@ -224,21 +232,19 @@ export async function ficheVersDocx(
         footers: {
           default: new Footer({
             children: [
-              para([run(mentions.contact, { couleur: NUIT, gras: true, taille: 8 })], 20, AlignmentType.RIGHT),
-              para(
-                [
-                  run(
-                    `Accessibilité : référente handicap ${mentions.referente_handicap} (${mentions.contact_handicap}). NDA ${mentions.nda}. ${mentions.nda_mention}.`,
-                    { taille: 7 },
-                  ),
+              new Paragraph({
+                children: [
+                  run(majLe ? `Dernière mise à jour ${dateFiche(majLe)}` : "", { taille: 8 }),
+                  run("\tESME Executive Education", { gras: true, taille: 8 }),
                 ],
-                0,
-                AlignmentType.RIGHT,
-              ),
+                tabStops: [{ type: TabStopType.RIGHT, position: convertMillimetersToTwip(190) }],
+                spacing: { after: 20 },
+              }),
+              para([run(`NDA ${mentions.nda} – ${mentions.nda_mention}. Référente handicap : ${mentions.referente_handicap}.`, { taille: 7 })], 0),
             ],
           }),
         },
-        children: [enTete, corps],
+        children: [enTete, para([], 200), recto, new Paragraph({ children: [new PageBreak()] }), verso],
       },
     ],
   });

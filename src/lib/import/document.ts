@@ -346,7 +346,9 @@ export function analyserFiche(
     const l = brute.replace(/\s*\d{0,3}\s*Nous contacter\s*:.*$/i, "").trim();
     // Référence sur la même ligne que sa rubrique : « RÉF : CYB 100 »
     const refEnLigne = l.match(/^r[ée]f\.?\s*:\s*([A-Z]{2,6}\s?\d{3}\S*)$/i);
-    if (refEnLigne) {
+    // Fiche exportée avant attribution d'une référence : « RÉF : à attribuer »
+    const refAAttribuer = /^r[ée]f\.?\s*:\s*[àa] attribuer$/i.test(l);
+    if (refEnLigne || refAAttribuer) {
       // Le titre est imprimé juste au-dessus de la réf. : il peut avoir atterri à la fin du bloc précédent
       const courant = blocs.at(-1)!;
       let n = courant.lignes.length;
@@ -354,7 +356,8 @@ export function analyserFiche(
       // Préfixe court terminé par « : » (« Executive Bootcamp : », « Le stockage d’énergie : »)
       if (n > 0 && n < courant.lignes.length && /^\p{Lu}.{2,40}\s?:$/u.test(courant.lignes[n - 1]) && !rubrique(courant.lignes[n - 1])) n--;
       titreAvantRef.push(...courant.lignes.splice(n));
-      blocs.push({ rubrique: "ref", lignes: [refEnLigne[1]] }, { rubrique: "libre", lignes: [] });
+      if (refEnLigne) blocs.push({ rubrique: "ref", lignes: [refEnLigne[1]] });
+      blocs.push({ rubrique: "libre", lignes: [] });
       continue;
     }
     const r = l ? rubrique(l) : null;
