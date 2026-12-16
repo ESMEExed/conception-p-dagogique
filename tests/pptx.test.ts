@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
-import { disposer, ficheVersPptx, hauteurTexte, lignesParagraphe } from "@/lib/export/pptx";
+import { blocsFiche, disposer, ficheVersPptx, hauteurTexte, lignesParagraphe } from "@/lib/export/pptx";
 import { FICHE_IA_300, FICHE_SOFT_300 } from "@/lib/fiche/exemples";
 
 const mentions = {
@@ -108,7 +108,36 @@ describe("export PowerPoint (modèle « Fiche Prog » IA 100X21)", () => {
       })),
     };
     const { verso } = await ouvrir(await ficheVersPptx(long, "IA 300", mentions));
-    expect(verso).toMatch(/<a:normAutofit fontScale="\d+"/);
+    // Police réduite dans le fichier lui-même (même rendu dans PowerPoint, Keynote, LibreOffice)
+    const i = verso.indexOf('name="Espace réservé du texte 2"');
+    const zone = verso.slice(i, verso.indexOf("</p:sp>", i));
+    expect(zone).toContain("<a:noAutofit/>");
+    const tailles = [...zone.matchAll(/ sz="(\d+)"/g)].map((m) => Number(m[1]));
+    expect(Math.max(...tailles)).toBeLessThan(1000);
+    expect(zone).not.toContain("normAutofit");
+  });
+
+  it("garde chaque cadre à sa place quand tout le texte est très long", async () => {
+    const x3 = <T,>(l: T[]) => [...l, ...l, ...l];
+    const long = {
+      ...FICHE_IA_300,
+      proposition: "Une accroche longue. ".repeat(30),
+      prerequis: x3(FICHE_IA_300.prerequis),
+      objectifs: x3(FICHE_IA_300.objectifs),
+      methodes: x3(FICHE_IA_300.methodes),
+      programme: x3(FICHE_IA_300.programme),
+    };
+    const d = blocsFiche(long, mentions).dispositions;
+    for (const [col, fin] of [[d.gauche, 28.4], [d.droite, 28.4], [d.versoGauche, 27.3]] as const) {
+      const der = col.places.at(-1)!;
+      expect(der.texte + der.hauteur).toBeLessThanOrEqual(fin + 0.01);
+    }
+    expect(d.bandeau!.echelle).toBeLessThan(1);
+    const { recto } = await ouvrir(await ficheVersPptx(long, "IA 300", mentions));
+    // Le bandeau garde la hauteur du modèle (4,47 → 6,77 cm) : il ne recouvre pas les colonnes
+    expect(ordonnee(recto, "Bandeau proposition")).toBeCloseTo(4.47, 2);
+    const i = recto.indexOf('name="Bandeau proposition"');
+    expect(Number(recto.slice(i).match(/<a:ext cx="\d+" cy="(\d+)"/)![1]) / 360000).toBeCloseTo(2.3, 2);
   });
 
   it("échappe les caractères XML et garde des diapositives bien formées", async () => {

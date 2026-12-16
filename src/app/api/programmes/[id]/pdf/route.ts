@@ -33,6 +33,8 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/p
     const reponse = await page.goto(`${origine}/impression/programmes/${id}`, { waitUntil: "networkidle" });
     if (!reponse?.ok()) return new Response("Rendu de la fiche impossible", { status: 502 });
     await page.evaluate(() => document.fonts.ready);
+    // Attend la réduction automatique des textes trop longs (cadres fixes de la fiche).
+    await page.waitForFunction(() => document.documentElement.dataset.ficheAjustee === "1", undefined, { timeout: 5000 }).catch(() => {});
     const pdf = await page.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true });
     await supabase.rpc("journaliser", { p_action: "export_pdf", p_objet_type: "programme", p_objet_id: id, p_details: {} });
     return new Response(new Uint8Array(pdf), {

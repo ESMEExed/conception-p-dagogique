@@ -46,10 +46,11 @@ const STYLES: Record<Style, { sz: number; ligne: number; avant: number }> = {
   puce: { sz: 900, ligne: 11.5, avant: 0 },
 };
 
-function paragraphe(para: Para, couleur: Couleur): string {
+/** Paragraphe au style du modèle ; `k` réduit police et espacements quand le texte doit tenir dans son cadre. */
+function paragraphe(para: Para, couleur: Couleur, k = 1): string {
   const s = STYLES[para.style];
-  const avant = Math.round((para.avant ?? s.avant) * 100);
-  const espaces = `<a:lnSpc><a:spcPts val="${s.ligne * 100}"/></a:lnSpc><a:spcBef><a:spcPts val="${avant}"/></a:spcBef><a:spcAft><a:spcPts val="150"/></a:spcAft>`;
+  const avant = Math.round((para.avant ?? s.avant) * 100 * k);
+  const espaces = `<a:lnSpc><a:spcPts val="${Math.round(s.ligne * 100 * k)}"/></a:lnSpc><a:spcBef><a:spcPts val="${avant}"/></a:spcBef><a:spcAft><a:spcPts val="${Math.round(150 * k)}"/></a:spcAft>`;
   const pPr = {
     titre: `<a:pPr marL="0" indent="0">${espaces}<a:buNone/></a:pPr>`,
     sous: `<a:pPr marL="9525" lvl="1" indent="0">${espaces}<a:buNone/></a:pPr>`,
@@ -61,7 +62,7 @@ function paragraphe(para: Para, couleur: Couleur): string {
     const gras = para.style === "titre" || para.style === "sous" || para.style === "valeur" || r.gras;
     const attrs = para.style === "titre" ? ' cap="all" spc="100"' : para.style === "sous" ? ' cap="all" spc="60"' : "";
     const teinte = para.style === "titre" ? "tx2" : couleur;
-    const rPr = `<a:rPr lang="fr-FR" sz="${s.sz}" b="${gras ? 1 : 0}" i="${r.italique ? 1 : 0}"${attrs} dirty="0"><a:solidFill><a:schemeClr val="${teinte}"/></a:solidFill><a:latin typeface="+mn-lt"/><a:cs typeface="+mn-cs"/></a:rPr>`;
+    const rPr = `<a:rPr lang="fr-FR" sz="${Math.round(s.sz * k)}" b="${gras ? 1 : 0}" i="${r.italique ? 1 : 0}"${attrs} dirty="0"><a:solidFill><a:schemeClr val="${teinte}"/></a:solidFill><a:latin typeface="+mn-lt"/><a:cs typeface="+mn-cs"/></a:rPr>`;
     const espace = /^\s|\s$/.test(r.texte) ? ' xml:space="preserve"' : "";
     return `<a:r>${rPr}<a:t${espace}>${echapper(r.texte)}</a:t></a:r>`;
   });
@@ -130,17 +131,20 @@ function bornes(xml: string, nom: string, balise: "sp" | "pic" | "grpSp"): [numb
   return [debut, fin];
 }
 
-function remplacerTexte(xml: string, nom: string, paras: string[], ajustement?: number): string {
+/**
+ * Remplace le texte d'une forme. Avec `fige`, la taille du texte est déjà calculée pour tenir
+ * dans le cadre (police réduite au besoin) : l'ajustement automatique du logiciel est coupé,
+ * pour un rendu identique dans PowerPoint, Keynote et LibreOffice.
+ */
+function remplacerTexte(xml: string, nom: string, paras: string[], fige = false): string {
   const [debut, fin] = bornes(xml, nom, "sp");
   const forme = xml.slice(debut, fin);
   const corps = forme.match(/<p:txBody>([\s\S]*?)<\/p:txBody>/)!;
   let tete = corps[1].match(/^[\s\S]*?(<a:lstStyle\/>|<\/a:lstStyle>)/)![0];
-  if (ajustement && ajustement < 1) {
-    // Comme l'ajustement automatique de PowerPoint : police réduite pour tenir dans la zone.
-    const auto = `<a:normAutofit fontScale="${Math.round(ajustement * 100) * 1000}"/>`;
-    tete = /<a:noAutofit\/>|<a:normAutofit[^>]*\/>/.test(tete)
-      ? tete.replace(/<a:noAutofit\/>|<a:normAutofit[^>]*\/>/, auto)
-      : tete.replace(/<a:bodyPr\/>/, `<a:bodyPr>${auto}</a:bodyPr>`);
+  if (fige) {
+    tete = /<a:noAutofit\/>|<a:normAutofit[^>]*\/>|<a:spAutoFit\/>/.test(tete)
+      ? tete.replace(/<a:noAutofit\/>|<a:normAutofit[^>]*\/>|<a:spAutoFit\/>/, "<a:noAutofit/>")
+      : tete.replace(/<a:bodyPr\/>/, "<a:bodyPr><a:noAutofit/></a:bodyPr>").replace(/(<a:bodyPr[^>]*[^/])>/, "$1><a:noAutofit/>");
   }
   return xml.slice(0, debut) + forme.replace(corps[0], `<p:txBody>${tete}${paras.join("")}</p:txBody>`) + xml.slice(fin);
 }
@@ -183,15 +187,16 @@ type Bloc = { paras: Para[]; /** distance icône → zone de texte (cm) */ decal
 
 /**
  * Répartit des blocs dans une colonne comme dans le modèle : écart entre blocs compris entre
- * `min` et `max` (cm) ; si le texte ne tient pas, la police est réduite (au plus de 40 %).
+ * `min` et `max` (cm) ; si le texte ne tient pas, la police est réduite (au plus de moitié).
  */
 export function disposer(blocs: Bloc[], largeur: number, debut: number, fin: number, [min, max]: [number, number]) {
   const hauteurs = (echelle: number) => blocs.map((b) => hauteurTexte(b.paras, largeur / echelle) * echelle);
   const occupe = (h: number[]) => blocs.reduce((s, b, i) => s + b.decalage + h[i], 0);
   let echelle = 1;
   let h = hauteurs(1);
-  while (occupe(h) + min * (blocs.length - 1) > fin - debut && echelle > 0.6) {
-    echelle = Math.round((echelle - 0.05) * 100) / 100;
+  // Marge de 4 % : les logiciels n'interlignent pas tous au point près.
+  while (occupe(h) * 1.04 + min * (blocs.length - 1) > fin - debut && echelle > 0.5) {
+    echelle = Math.round((echelle - 0.02) * 100) / 100;
     h = hauteurs(echelle);
   }
   const libre = fin - debut - occupe(h);
@@ -205,42 +210,25 @@ export function disposer(blocs: Bloc[], largeur: number, debut: number, fin: num
   return { places, echelle };
 }
 
-export async function ficheVersPptx(
-  fiche: Fiche,
-  reference: string | null,
-  mentions: Mentions,
-  majLe?: string,
-): Promise<Buffer> {
-  const zip = await JSZip.loadAsync(readFileSync(MODELE));
+/** Contenu de chaque cadre de la fiche, au rythme du modèle (partagé par PowerPoint et Word). */
+export function blocsFiche(fiche: Fiche, mentions: Mentions) {
   const contact = courriel(mentions.contact);
-  const blanc = (paras: Para[]) => paras.map((x) => paragraphe(x, "bg1"));
-  const bleu = (paras: Para[]) => paras.map((x) => paragraphe(x, "tx1"));
-
-  // ---------------- Recto ----------------
-  let recto = await zip.file("ppt/slides/slide1.xml")!.async("string");
-  recto = remplacerTexte(recto, "Espace réservé du texte 3", [
-    `<a:p><a:r><a:rPr lang="fr-FR" dirty="0"/><a:t>${echapper(fiche.titre)}</a:t></a:r></a:p>`,
-    `<a:p><a:pPr lvl="2"/><a:r><a:rPr lang="fr-FR" dirty="0"/><a:t>${echapper(`Réf : ${reference ?? "à attribuer"}`)}</a:t></a:r></a:p>`,
-  ]);
-
   const proposition = propositionFiche(fiche);
-  if (proposition) {
-    recto = remplacerTexte(recto, "Bandeau proposition", bleu([
-      p("titre", "Notre proposition pédagogique"),
-      {
-        style: "texte",
-        runs: [{ texte: proposition.suite ? `${proposition.accroche} ` : proposition.accroche, gras: true, italique: true }, { texte: proposition.suite }],
-      },
-    ]));
-  } else {
-    recto = supprimer(recto, "Bandeau proposition", "sp");
-  }
-
   const prerequis = prerequisFiche(fiche);
   const modalites = [
     fiche.modalite,
     ...(fiche.plateau_technique.necessaire && fiche.plateau_technique.mention ? [fiche.plateau_technique.mention] : []),
   ];
+  const suite = (fiche.suite_parcours ?? []).filter(Boolean);
+  const bandeau: Para[] | null = proposition
+    ? [
+        p("titre", "Notre proposition pédagogique"),
+        {
+          style: "texte",
+          runs: [{ texte: proposition.suite ? `${proposition.accroche} ` : proposition.accroche, gras: true, italique: true }, { texte: proposition.suite }],
+        },
+      ]
+    : null;
   const gauche: { groupe: string; texte: string; paras: Para[] }[] = [
     { groupe: "Groupe 22", texte: "Espace réservé du texte 1", paras: [p("titre", "Public concerné"), p("texte", fiche.public_cible)] },
     {
@@ -255,12 +243,6 @@ export async function ficheVersPptx(
     },
     { groupe: "Groupe extra1", texte: "Clone 902", paras: [p("titre", "Intervenants"), p("texte", fiche.intervenants?.trim() || INTERVENANTS_DEFAUT)] },
   ];
-  const g = disposer(gauche.map((b) => ({ paras: b.paras, decalage: 0.71 })), 6.51, 7.28, 28.4, [0.27, 0.9]);
-  gauche.forEach((b, i) => {
-    recto = remplacerTexte(recto, b.texte, blanc(b.paras), g.echelle);
-    recto = placerGroupe(recto, b.groupe, b.texte, g.places[i].icone, g.places[i].hauteur);
-  });
-
   const droite: { icone: string; texte: string; decalage: number; paras: Para[] }[] = [
     {
       icone: "Graphique 9", texte: "Espace réservé du texte 2", decalage: 1.36,
@@ -278,21 +260,6 @@ export async function ficheVersPptx(
       paras: [p("titre", "Notre signature pédagogique"), ...SIGNATURE_MODELE.map(puce)],
     },
   ];
-  const d = disposer(droite, 10.08, 7.22, 28.4, [0.33, 0.6]);
-  droite.forEach((b, i) => {
-    recto = remplacerTexte(recto, b.texte, bleu(b.paras), d.echelle);
-    recto = placer(recto, b.icone, "pic", d.places[i].icone);
-    recto = placer(recto, b.texte, "sp", d.places[i].texte, d.places[i].hauteur);
-  });
-  zip.file("ppt/slides/slide1.xml", recto);
-
-  // ---------------- Verso ----------------
-  let verso = await zip.file("ppt/slides/slide2.xml")!.async("string");
-  verso = remplacerTexte(verso, "Espace réservé du texte 3", [
-    `<a:p><a:r><a:rPr lang="fr-FR" dirty="0"/><a:t>${echapper(reference ? `${reference} · ${fiche.titre}` : fiche.titre)}</a:t></a:r></a:p>`,
-  ]);
-
-  const suite = (fiche.suite_parcours ?? []).filter(Boolean);
   const versoGauche: { groupe: string; texte: string; paras: Para[] }[] = [
     { groupe: "Groupe 1", texte: "Espace réservé du texte 6", paras: [p("titre", "Modalités d’évaluation"), ...EVALUATION_MODELE.map(puce)] },
     ...(suite.length
@@ -312,13 +279,6 @@ export async function ficheVersPptx(
     },
     { groupe: "Groupe 20", texte: "Espace réservé du texte 10", paras: [p("titre", "Lieu"), p("texte", lieuFiche(fiche.modalite))] },
   ];
-  if (!suite.length) verso = supprimer(verso, "Groupe 5", "grpSp");
-  const vg = disposer(versoGauche.map((b) => ({ paras: b.paras, decalage: 0.68 })), 6.51, 3.25, 27.3, [0.27, 0.9]);
-  versoGauche.forEach((b, i) => {
-    verso = remplacerTexte(verso, b.texte, blanc(b.paras), vg.echelle);
-    verso = placerGroupe(verso, b.groupe, b.texte, vg.places[i].icone, vg.places[i].hauteur);
-  });
-
   const programme: Para[] = [
     p("titre", "Programme"),
     ...programmeFiche(fiche).flatMap((s, i): Para[] => [
@@ -328,8 +288,73 @@ export async function ficheVersPptx(
     ]),
     ...(fiche.les_plus.length ? [p("titre", "Les +", 9), ...fiche.les_plus.map((t) => p("valeur", t))] : []),
   ];
-  const prog = disposer([{ paras: programme, decalage: 0 }], 10.08, 4.69, 4.69 + 22.32, [0, 0]);
-  verso = remplacerTexte(verso, "Espace réservé du texte 2", bleu(programme), prog.echelle);
+
+  // Cadres fixes du modèle (cm) : le texte trop long est réduit pour y tenir, jamais au-delà.
+  const dispositions = {
+    bandeau: bandeau ? disposer([{ paras: bandeau, decalage: 0 }], 18.88, 4.47, 6.77, [0, 0]) : null,
+    gauche: disposer(gauche.map((b) => ({ paras: b.paras, decalage: 0.71 })), 6.51, 7.28, 28.4, [0.27, 0.9]),
+    droite: disposer(droite, 10.08, 7.22, 28.4, [0.33, 0.6]),
+    versoGauche: disposer(versoGauche.map((b) => ({ paras: b.paras, decalage: 0.68 })), 6.51, 3.25, 27.3, [0.27, 0.9]),
+    programme: disposer([{ paras: programme, decalage: 0 }], 10.08, 4.69, 4.69 + 22.32, [0, 0]),
+  };
+  return { bandeau, gauche, droite, versoGauche, programme, suite, dispositions };
+}
+
+export async function ficheVersPptx(
+  fiche: Fiche,
+  reference: string | null,
+  mentions: Mentions,
+  majLe?: string,
+): Promise<Buffer> {
+  const zip = await JSZip.loadAsync(readFileSync(MODELE));
+  const { bandeau, gauche, droite, versoGauche, programme, suite, dispositions } = blocsFiche(fiche, mentions);
+  const blanc = (paras: Para[], k = 1) => paras.map((x) => paragraphe(x, "bg1", k));
+  const bleu = (paras: Para[], k = 1) => paras.map((x) => paragraphe(x, "tx1", k));
+
+  // ---------------- Recto ----------------
+  let recto = await zip.file("ppt/slides/slide1.xml")!.async("string");
+  recto = remplacerTexte(recto, "Espace réservé du texte 3", [
+    `<a:p><a:r><a:rPr lang="fr-FR" dirty="0"/><a:t>${echapper(fiche.titre)}</a:t></a:r></a:p>`,
+    `<a:p><a:pPr lvl="2"/><a:r><a:rPr lang="fr-FR" dirty="0"/><a:t>${echapper(`Réf : ${reference ?? "à attribuer"}`)}</a:t></a:r></a:p>`,
+  ]);
+
+  if (bandeau) {
+    // Bandeau fixe du modèle (4,47 → 6,77 cm) : il ne déborde jamais sur les colonnes.
+    recto = remplacerTexte(recto, "Bandeau proposition", bleu(bandeau, dispositions.bandeau!.echelle), true);
+    recto = placer(recto, "Bandeau proposition", "sp", 4.47, 2.3);
+  } else {
+    recto = supprimer(recto, "Bandeau proposition", "sp");
+  }
+
+  const g = dispositions.gauche;
+  gauche.forEach((b, i) => {
+    recto = remplacerTexte(recto, b.texte, blanc(b.paras, g.echelle), true);
+    recto = placerGroupe(recto, b.groupe, b.texte, g.places[i].icone, g.places[i].hauteur);
+  });
+
+  const d = dispositions.droite;
+  droite.forEach((b, i) => {
+    recto = remplacerTexte(recto, b.texte, bleu(b.paras, d.echelle), true);
+    recto = placer(recto, b.icone, "pic", d.places[i].icone);
+    recto = placer(recto, b.texte, "sp", d.places[i].texte, d.places[i].hauteur);
+  });
+  zip.file("ppt/slides/slide1.xml", recto);
+
+  // ---------------- Verso ----------------
+  let verso = await zip.file("ppt/slides/slide2.xml")!.async("string");
+  verso = remplacerTexte(verso, "Espace réservé du texte 3", [
+    `<a:p><a:r><a:rPr lang="fr-FR" dirty="0"/><a:t>${echapper(reference ? `${reference} · ${fiche.titre}` : fiche.titre)}</a:t></a:r></a:p>`,
+  ]);
+
+  if (!suite.length) verso = supprimer(verso, "Groupe 5", "grpSp");
+  const vg = dispositions.versoGauche;
+  versoGauche.forEach((b, i) => {
+    verso = remplacerTexte(verso, b.texte, blanc(b.paras, vg.echelle), true);
+    verso = placerGroupe(verso, b.groupe, b.texte, vg.places[i].icone, vg.places[i].hauteur);
+  });
+
+  const prog = dispositions.programme;
+  verso = remplacerTexte(verso, "Espace réservé du texte 2", bleu(programme, prog.echelle), true);
 
   verso = remplacerTexte(verso, "Espace réservé du texte 18", bleu([p("texte", `Mise à jour : ${moisFiche(majLe ?? new Date().toISOString())}`)]));
   verso = remplacerTexte(verso, "Espace réservé du pied de page 4", [

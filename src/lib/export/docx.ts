@@ -10,7 +10,6 @@ import {
   ImageRun,
   LineRuleType,
   Packer,
-  PageBreak,
   Paragraph,
   ShadingType,
   TabStopType,
@@ -32,6 +31,7 @@ import {
   courriel, dureeCourte, elementFiche, lieuFiche, methodesFiche, moisFiche, prerequisFiche, programmeFiche, propositionFiche,
   type ElementFiche,
 } from "@/lib/fiche/presentation";
+import { blocsFiche } from "@/lib/export/pptx";
 
 const POLICE = "Arial";
 const BLEU = "16418E";
@@ -49,24 +49,39 @@ const SANS_BORDURE = { top: AUCUNE, bottom: AUCUNE, left: AUCUNE, right: AUCUNE 
 const SANS_BORDURE_TABLE = { ...SANS_BORDURE, insideHorizontal: AUCUNE, insideVertical: AUCUNE };
 const PX_CM = 37.8; // pixels (96 ppp) par cm, pour la taille des images
 
-type Style = { couleur?: string; gras?: boolean; taille?: number; majuscules?: boolean; espace?: number; italique?: boolean };
-const run = (text: string, s: Style = {}) =>
-  new TextRun({
+/**
+ * Facteur de réduction du cadre en cours de rédaction (1 = taille du modèle). Comme dans le
+ * PowerPoint, un texte trop long est réduit pour tenir dans son cadre : la fiche garde ses
+ * deux pages et ses bordures au même endroit.
+ */
+let k = 1;
+const reduit = (v: number) => Math.round(v * k);
+
+type Style = { couleur?: string; gras?: boolean; taille?: number; majuscules?: boolean; espace?: number; italique?: boolean; fixe?: boolean };
+const run = (text: string, s: Style = {}) => {
+  const f = s.fixe ? 1 : k;
+  return new TextRun({
     text,
     font: POLICE,
     color: s.couleur ?? BLEU,
     bold: s.gras,
     italics: s.italique,
-    size: Math.round((s.taille ?? 9) * 2),
+    size: Math.max(10, Math.round((s.taille ?? 9) * 2 * f)),
     allCaps: s.majuscules,
-    characterSpacing: s.espace,
+    characterSpacing: s.espace === undefined ? undefined : Math.round(s.espace * f),
   });
+};
 
 /** Paragraphe au rythme du modèle : interligne exact 11,5 pt, 1,5 pt après. */
 const para = (enfants: (TextRun | ImageRun)[], o: { avant?: number; apres?: number; ligne?: number; align?: (typeof AlignmentType)[keyof typeof AlignmentType] } = {}) =>
   new Paragraph({
     children: enfants,
-    spacing: { before: o.avant ?? 0, after: o.apres ?? 30, line: o.ligne ?? 230, lineRule: o.ligne === 0 ? LineRuleType.AUTO : LineRuleType.EXACT },
+    spacing: {
+      before: reduit(o.avant ?? 0),
+      after: reduit(o.apres ?? 30),
+      line: o.ligne === 0 ? 240 : reduit(o.ligne ?? 230),
+      lineRule: o.ligne === 0 ? LineRuleType.AUTO : LineRuleType.EXACT,
+    },
     alignment: o.align,
   });
 
@@ -80,7 +95,7 @@ const puce = (e: ElementFiche, couleur: string) =>
     ],
     indent: { left: 190, hanging: 190 },
     tabStops: [{ type: TabStopType.LEFT, position: 190 }],
-    spacing: { after: 30, line: 230, lineRule: LineRuleType.EXACT },
+    spacing: { after: reduit(30), line: reduit(230), lineRule: LineRuleType.EXACT },
   });
 
 /** Icônes et logo du modèle, rendus en PNG (public/fiche-prog/png). */
@@ -142,12 +157,13 @@ function cellule(enfants: Paragraph[], largeurMm: number, fondCellule?: string, 
   });
 }
 
-/** Recto ou verso : colonne bleue, gouttière, colonne blanche, d'au moins `hauteurMm`. */
+/** Recto ou verso : colonne bleue, gouttière, colonne blanche, de hauteur fixe `hauteurMm`. */
 function page(gauche: Paragraph[], droite: Paragraph[], hauteurMm: number) {
   return new Table({
     rows: [
       new TableRow({
-        height: { value: convertMillimetersToTwip(hauteurMm), rule: HeightRule.ATLEAST },
+        height: { value: convertMillimetersToTwip(hauteurMm), rule: HeightRule.EXACT },
+        cantSplit: true,
         children: [cellule(gauche, GAUCHE_MM, BLEU), cellule([], GOUTTIERE_MM, undefined, { haut: 0, cote: 0 }), cellule(droite, DROITE_MM, BLANC, { haut: 3.6, cote: 4.9 })],
       }),
     ],
@@ -167,6 +183,9 @@ function page(gauche: Paragraph[], droite: Paragraph[], hauteurMm: number) {
  */
 export async function ficheVersDocx(fiche: Fiche, reference: string | null, mentions: Mentions, majLe?: string): Promise<Buffer> {
   const contact = courriel(mentions.contact);
+  const { dispositions } = blocsFiche(fiche, mentions);
+  // Word espace un peu plus ses blocs que PowerPoint : marge de sécurité dès qu'il faut réduire.
+  const facteur = (e: number) => (e < 1 ? e * 0.94 : 1);
   const prerequis = prerequisFiche(fiche);
   const proposition = propositionFiche(fiche);
   const suite = (fiche.suite_parcours ?? []).filter(Boolean);
@@ -178,13 +197,13 @@ export async function ficheVersDocx(fiche: Fiche, reference: string | null, ment
   const enTete = new Table({
     rows: [
       new TableRow({
-        height: { value: convertMillimetersToTwip(42), rule: HeightRule.ATLEAST },
+        height: { value: convertMillimetersToTwip(42), rule: HeightRule.EXACT },
         children: [
           cellule([para([image("logo", 2.45, 3.07)], { ligne: 0, apres: 0 })], 29.9, undefined, { haut: 0, cote: 0 }),
           new TableCell({
             children: [
-              para([run(fiche.titre, { gras: true, taille: 20 })], { ligne: 460, apres: 120 }),
-              para([run(`Réf : ${reference ?? "à attribuer"}`, { taille: 12, majuscules: true })], { avant: 40, ligne: 0, apres: 0 }),
+              para([run(fiche.titre, { gras: true, taille: fiche.titre.length > 75 ? 16 : 20, fixe: true })], { ligne: fiche.titre.length > 75 ? 370 : 460, apres: 120 }),
+              para([run(`Réf : ${reference ?? "à attribuer"}`, { taille: 12, majuscules: true, fixe: true })], { avant: 40, ligne: 0, apres: 0 }),
             ],
             width: { size: convertMillimetersToTwip(LARGEUR_MM - 29.9), type: WidthType.DXA },
             margins: { left: convertMillimetersToTwip(6.4) },
@@ -201,11 +220,12 @@ export async function ficheVersDocx(fiche: Fiche, reference: string | null, ment
   });
 
   // Bandeau « Notre proposition pédagogique » sur fond blanc, pleine largeur (masque la trame)
+  k = facteur(dispositions.bandeau?.echelle ?? 1);
   const bandeau = proposition
     ? [
         para([], { apres: 60, ligne: 0 }),
         new Table({
-          rows: [new TableRow({ children: [cellule([
+          rows: [new TableRow({ height: { value: convertMillimetersToTwip(23), rule: HeightRule.EXACT }, children: [cellule([
             titre("Notre proposition pédagogique"),
             para([
               run(proposition.suite ? `${proposition.accroche} ` : proposition.accroche, { gras: true, italique: true }),
@@ -221,8 +241,8 @@ export async function ficheVersDocx(fiche: Fiche, reference: string | null, ment
       ]
     : [para([], { apres: 200 })];
 
-  const recto = page(
-    [
+  k = facteur(dispositions.gauche.echelle);
+  const rectoGauche = [
       ...blocGauche(["public", 0.86, 0.67], "Public concerné", [texte(fiche.public_cible, BLANC)], true),
       ...blocGauche(["prerequis", 0.59, 0.59], "Prérequis",
         prerequis.length === 1 ? [texte(prerequis[0], BLANC)] : prerequis.map((t) => puce({ texte: t }, BLANC))),
@@ -230,8 +250,9 @@ export async function ficheVersDocx(fiche: Fiche, reference: string | null, ment
       ...blocGauche(["modalite", 0.8, 0.8], "Modalités", modalites.map((t) => puce({ texte: t }, BLANC))),
       ...blocGauche(["tarifs", 1, 1], "Tarif", [texte("Sur demande", BLANC, true), texte(`Tarif communiqué sur demande à ${contact}`, BLANC)]),
       ...blocGauche(["public", 0.86, 0.67], "Intervenants", [texte(fiche.intervenants?.trim() || INTERVENANTS_DEFAUT, BLANC)]),
-    ],
-    [
+  ];
+  k = facteur(dispositions.droite.echelle);
+  const rectoDroite = [
       ...blocDroit(["objectifs", 1.34, 1.34], "Objectifs pédagogiques", [
         texte(fiche.objectif_general, BLEU),
         sousTitre(SOUS_TITRE_OBJECTIFS),
@@ -239,12 +260,11 @@ export async function ficheVersDocx(fiche: Fiche, reference: string | null, ment
       ], true),
       ...blocDroit(["methodes", 1.4, 1.27], "Méthodes pédagogiques", methodesFiche(fiche).map((m) => puce(elementFiche(m), BLEU))),
       ...blocDroit(["evaluation", 1.02, 1.31], "Notre signature pédagogique", SIGNATURE_MODELE.map((e) => puce(e, BLEU))),
-    ],
-    proposition ? 200 : 218,
-  );
+  ];
+  const recto = page(rectoGauche, rectoDroite, proposition ? 200 : 218);
 
-  const verso = page(
-    [
+  k = facteur(dispositions.versoGauche.echelle);
+  const versoGauche = [
       ...blocGauche(["ressources", 0.66, 0.83], "Modalités d’évaluation", EVALUATION_MODELE.map((e) => puce(e, BLANC)), true),
       ...(suite.length ? blocGauche(["accessibilite", 0.8, 0.8], "Suite de parcours", suite.map((t) => puce({ texte: t }, BLANC))) : []),
       ...blocGauche(["infos", 0.74, 0.74], "Accessibilité", [
@@ -256,17 +276,18 @@ export async function ficheVersDocx(fiche: Fiche, reference: string | null, ment
         libelle("Contact", mentions.contact.replace(/^nous contacter\s*:\s*/i, ""), BLANC),
       ]),
       ...blocGauche(["adresse", 0.78, 0.78], "Lieu", [texte(lieuFiche(fiche.modalite), BLANC)]),
-    ],
-    blocDroit(["programme", 0.96, 1.43], "Programme", [
+  ];
+  k = facteur(dispositions.programme.echelle);
+  const versoDroite = blocDroit(["programme", 0.96, 1.43], "Programme", [
       ...programmeFiche(fiche).flatMap((s, i) => [
         sousTitre(s.titre, i ? 90 : 0),
         ...(s.intro ? [texte(s.intro, BLEU)] : []),
         ...s.points.map((p) => puce({ label: p.label, texte: p.texte }, BLEU)),
       ]),
       ...(fiche.les_plus.length ? [titre("Les +", 180), ...fiche.les_plus.map((p) => texte(p, BLEU, true))] : []),
-    ], true),
-    245,
-  );
+  ], true);
+  const verso = page(versoGauche, versoDroite, 245);
+  k = 1;
 
   const document = new Document({
     creator: "ESME Executive Education",
@@ -306,8 +327,11 @@ export async function ficheVersDocx(fiche: Fiche, reference: string | null, ment
           enTete,
           ...bandeau,
           recto,
-          new Paragraph({ children: [new PageBreak()] }),
-          para([fond(1.93, 27.77), run(reference ? `${reference} · ${fiche.titre}` : fiche.titre, { gras: true, taille: 14 })], { avant: 280, apres: 280, ligne: 0 }),
+          new Paragraph({
+            children: [fond(1.93, 27.77), run(reference ? `${reference} · ${fiche.titre}` : fiche.titre, { gras: true, taille: 14 })],
+            pageBreakBefore: true,
+            spacing: { before: 280, after: 280 },
+          }),
           verso,
         ],
       },

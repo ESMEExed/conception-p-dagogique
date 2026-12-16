@@ -174,6 +174,27 @@ describe("export Word", () => {
     expect(piedTexte).toContain("ne vaut pas agrément de l");
   });
 
+  it("garde le .docx sur deux pages à cadres fixes et réduit le texte trop long", async () => {
+    const mentions = {
+      contact: "Nous contacter : 01 56 20 62 04 – executive-education@esme.fr",
+      referente_handicap: "Aude Bosvieux",
+      contact_handicap: "aude.bosvieux@esme.fr",
+      nda: "11941432494",
+      nda_mention: "Cet enregistrement ne vaut pas agrément de l'État",
+    };
+    const corpsDe = async (f: typeof FICHE_IA_300) =>
+      (await JSZip.loadAsync(await ficheVersDocx(f, "IA 300", mentions))).file("word/document.xml")!.async("string");
+    const court = await corpsDe(FICHE_IA_300);
+    // Hauteurs exactes : le recto et le verso ne s'allongent jamais sur une page de plus
+    expect(court.match(/w:hRule="exact"/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(court).not.toContain('w:hRule="atLeast"');
+    expect(court).toContain("<w:pageBreakBefore/>");
+    const x3 = <T,>(l: T[]) => [...l, ...l, ...l];
+    const long = await corpsDe({ ...FICHE_IA_300, objectifs: x3(FICHE_IA_300.objectifs), methodes: x3(FICHE_IA_300.methodes), programme: x3(FICHE_IA_300.programme) });
+    const tailles = (xml: string) => new Set([...xml.matchAll(/<w:sz w:val="(\d+)"\/>/g)].map((m) => Number(m[1])));
+    expect([...tailles(long)].some((t) => t < 18 && !tailles(court).has(t))).toBe(true);
+  });
+
   it("nomme le fichier téléchargé de façon lisible", () => {
     const h = enTeteTelechargement("IA 300 - Exploitez l’IA : prompts", "pdf");
     expect(h).toContain('filename="IA 300 - Exploitez lIA prompts.pdf"');

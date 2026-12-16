@@ -32,12 +32,21 @@ test("la fiche IA 300 s'affiche au format fiche programme ESME et s'exporte en P
   await page.goto(`/impression/programmes/${id}`);
   await page.evaluate(() => document.fonts.ready);
   await fiche.screenshot({ path: "docs/captures/etape2-fiche-ia300.png" });
+  // Pages A4 fixes (bordures toujours au même endroit) et aucun texte hors de son cadre
+  await page.waitForFunction(() => document.documentElement.dataset.ficheAjustee === "1");
+  const mesures = await page.evaluate(() => ({
+    pages: [...document.querySelectorAll<HTMLElement>(".fiche-page")].map((p) => Math.round(p.getBoundingClientRect().height)),
+    debordements: [...document.querySelectorAll<HTMLElement>("[data-ajuster]")].filter((z) => z.scrollHeight > z.clientHeight + 1).length,
+  }));
+  expect(mesures.pages).toEqual([1123, 1123]);
+  expect(mesures.debordements).toBe(0);
 
   const pdf = await page.request.get(`/api/programmes/${id}/pdf`);
   expect(pdf.status()).toBe(200);
   expect(pdf.headers()["content-type"]).toBe("application/pdf");
   const octetsPdf = await pdf.body();
   expect(octetsPdf.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(octetsPdf.toString("latin1")).toMatch(/\/Type\s*\/Pages[^>]*\/Count 2\b/);
   await writeFile("test-results/IA-300.pdf", octetsPdf);
 
   const docx = await page.request.get(`/api/programmes/${id}/docx`);
