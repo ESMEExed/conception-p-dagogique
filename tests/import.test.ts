@@ -355,7 +355,28 @@ describe("document Word", () => {
     const valeurs = lecture.feuilles[0].lignes[0].valeurs;
     expect(valeurs.titre).toBe("Pilotez vos données");
     expect(valeurs.ref).toBe("");
-    expect(valeurs.duree).toBe("½ journée (3,5 heures)");
+    expect(valeurs.duree).toBe("½ journée (3,5 h)");
+  });
+
+  it("relit les rubriques du modèle IA 100X21 (proposition, intervenants, suite de parcours)", async () => {
+    const fiche = {
+      ...FICHE_IA_300,
+      proposition: "« Cap IA » : des usages utiles et maîtrisés. Un parcours progressif sur vos cas réels.",
+      intervenants: "Formatrice experte en IA générative, ESME Executive Education.",
+      suite_parcours: ["IA 310 : Automatiser ses tâches", "IA 420 : Créer une assistance IA"],
+    };
+    const octets = await ficheVersDocx(fiche, "IA 300",
+      { contact: "Nous contacter : 01 56 20 62 04", referente_handicap: "Aude Bosvieux", contact_handicap: "", nda: "11941432494", nda_mention: "" });
+    const lecture = await lireFichier("IA 300.docx", new Uint8Array(octets), LIBELLES);
+    const feuille = lecture.feuilles[0];
+    const r = convertirLigne(feuille.lignes[0].valeurs, identite(feuille.colonnes), ctx());
+    expect(r.statut).toBe("pret");
+    if (r.statut !== "pret") return;
+    expect(r.fiche.proposition).toBe(fiche.proposition);
+    expect(r.fiche.intervenants).toBe(fiche.intervenants);
+    expect(r.fiche.suite_parcours).toEqual(fiche.suite_parcours);
+    expect(r.fiche.objectif_general).toBe(FICHE_IA_300.objectif_general);
+    expect(r.fiche.objectifs).toEqual(FICHE_IA_300.objectifs);
   });
 
   it("refuse un texte qui n'est pas une fiche", () => {

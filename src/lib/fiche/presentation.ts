@@ -21,6 +21,69 @@ export function courriel(contact: string): string {
   return contact.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0] ?? "executive-education@esme.fr";
 }
 
+// ——— Modèle « Fiche Prog » IA 100X21 (référence de mise en page depuis décembre 2026) ———
+
+/** Élément de liste à libellé en gras facultatif (« Libellé : texte »). */
+export type ElementFiche = { label?: string; texte: string };
+
+/** Durée au format du modèle : « 1 jour (7 h) », « ½ journée (3,5 h) », « 2 jours (14 h) ». */
+export function dureeCourte(jours: number): string {
+  const h = String(heuresDe(jours)).replace(".", ",");
+  if (jours === 0.5) return `½ journée (${h} h)`;
+  const n = Number.isInteger(jours) ? String(jours) : String(jours).replace(".", ",");
+  return `${n} jour${jours > 1 ? "s" : ""} (${h} h)`;
+}
+
+/** « Mise à jour : décembre 2026 » (mois et année, heure de Paris). */
+export function moisFiche(iso: string): string {
+  return new Date(iso).toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "Europe/Paris" });
+}
+
+export const SOUS_TITRE_OBJECTIFS = "Les objectifs opérationnels visés :";
+
+/** Modalités d'évaluation du modèle (dispositif ESME : Queoval, satisfaction, attestation). */
+export const EVALUATION_MODELE: ElementFiche[] = [
+  { label: "En amont", texte: "test de positionnement sur Queoval" },
+  { texte: "Productions évaluées pendant les ateliers" },
+  { texte: "Évaluation finale des acquis sur Queoval" },
+  { texte: "Questionnaires de satisfaction à chaud et à froid" },
+  { texte: "Bilan de fin de formation rempli par le formateur" },
+  { label: "Validation", texte: "attestation de fin de formation" },
+];
+
+/** Les trois piliers de la signature pédagogique ESME, formulés comme dans le modèle. */
+export const SIGNATURE_MODELE: ElementFiche[] = [
+  { label: "Maîtrise", texte: "l'expérience de la formation des ingénieurs et la proximité avec les écosystèmes technologiques" },
+  { label: "Terrain", texte: "une formation construite à partir de vos réalités métier" },
+  { label: "Opérationnalité", texte: "des méthodes et des outils immédiatement mobilisables, pour un impact mesurable" },
+];
+
+export const INTERVENANTS_DEFAUT = "Formateurs experts du domaine, disposant d’une expérience opérationnelle avérée, ESME Executive Education.";
+
+export const ACCES_MODELE = "Inscription au plus tard 2 semaines avant la date souhaitée, selon les disponibilités des formateurs ; dates fixées avec vous en intra.";
+
+/** Lieu selon la modalité : à distance, ou à l'ESME (Ivry-sur-Seine) et sur site en intra. */
+export function lieuFiche(modalite: string): string {
+  const m = sansAccents(modalite);
+  if (/distanciel/.test(m) && !/presentiel/.test(m)) return "À distance, en classe virtuelle.";
+  return "ESME, 65 bd de Brandebourg, 94200 Ivry-sur-Seine, ou sur votre site en intra.";
+}
+
+/** « Libellé : texte » → libellé en gras ; un deux-points tardif reste dans le texte. */
+export function elementFiche(t: string): ElementFiche {
+  const i = t.search(/\s:\s/);
+  if (i > 0 && i <= 60) return { label: t.slice(0, i).trim(), texte: t.slice(i).replace(/^\s*:\s*/, "").trim() };
+  return { texte: t.trim() };
+}
+
+/** Proposition : la première phrase est l'accroche (gras italique dans le modèle). */
+export function propositionFiche(f: Pick<Fiche, "proposition">): { accroche: string; suite: string } | null {
+  const t = (f.proposition ?? "").trim().replace(/\s+/g, " ");
+  if (!t) return null;
+  const m = t.match(/^(.+?[.!?])\s+(.+)$/);
+  return m ? { accroche: m[1], suite: m[2] } : { accroche: t, suite: "" };
+}
+
 // Formulations fixes reprises mot pour mot du modèle PowerPoint « Fiche Prog » (SOFT 300).
 
 export const EVALUATION_FICHE = {

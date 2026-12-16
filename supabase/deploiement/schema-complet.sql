@@ -1,6 +1,6 @@
 -- ESME Forge : schéma complet de la base (fichier généré, ne pas modifier à la main).
 -- À exécuter UNE fois sur un projet Supabase neuf : SQL Editor → New query → coller → Run.
--- Source : supabase/migrations (14 migrations). Regénérer : npm run db:schema-complet
+-- Source : supabase/migrations (15 migrations). Regénérer : npm run db:schema-complet
 begin;
 
 -- ===== 20261214000001_socle.sql =====
@@ -1297,6 +1297,20 @@ alter table public.newsletters
   add constraint newsletters_statut_check check (statut in ('en_redaction', 'echec', 'brouillon', 'publiee'));
 alter table public.newsletters add column if not exists erreur text;
 
+-- ===== 20261224000001_rubriques_fiche.sql =====
+-- Fiche programme au modèle « Fiche Prog » (fiche IA 100X21) : trois rubriques facultatives.
+-- Notre proposition pédagogique (texte), Intervenants (texte), Suite de parcours (liste).
+-- Chaque programme existant reçoit ses sections vides, pour qu'elles soient éditables.
+insert into public.programme_sections (programme_id, type, contenu, ordre)
+select p.id, r.type, r.contenu, r.ordre
+from public.programmes p
+cross join (values
+  ('proposition', '{"valeur": ""}'::jsonb, 1),
+  ('intervenants', '{"valeur": ""}'::jsonb, 9),
+  ('suite_parcours', '{"valeur": []}'::jsonb, 10)
+) as r(type, contenu, ordre)
+on conflict (programme_id, type) do nothing;
+
 -- Migrations marquées comme appliquées : `npx supabase db push` n'appliquera que les suivantes.
 create schema if not exists supabase_migrations;
 create table if not exists supabase_migrations.schema_migrations (version text primary key, statements text[], name text);
@@ -1314,7 +1328,8 @@ insert into supabase_migrations.schema_migrations (version, name) values
   ('20261222000001', 'idees_objectif'),
   ('20261222000002', 'flux_veille'),
   ('20261222000003', 'newsletters'),
-  ('20261223000001', 'newsletter_mensuelle')
+  ('20261223000001', 'newsletter_mensuelle'),
+  ('20261224000001', 'rubriques_fiche')
 on conflict (version) do nothing;
 
 commit;

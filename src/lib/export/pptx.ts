@@ -3,107 +3,206 @@ import path from "node:path";
 import JSZip from "jszip";
 import type { Fiche } from "@/lib/fiche/schema";
 import type { Mentions } from "@/components/fiche-catalogue";
-import { INTRO_METHODES, INTRO_OBJECTIFS, LIGNE_EVALUATION } from "@/lib/fiche/regles";
 import {
-  courriel, dateFiche, dureeFiche, EVALUATION_FICHE, methodesFiche, prerequisFiche, programmeFiche, RESSOURCES_FICHE,
+  ACCES_MODELE, EVALUATION_MODELE, INTERVENANTS_DEFAUT, SIGNATURE_MODELE, SOUS_TITRE_OBJECTIFS,
+  courriel, dureeCourte, elementFiche, lieuFiche, methodesFiche, moisFiche, prerequisFiche, programmeFiche, propositionFiche,
+  type ElementFiche,
 } from "@/lib/fiche/presentation";
 
 /**
- * Fiche programme en PowerPoint, sur le modèle ESME « Fiche Prog » lui-même
- * (sources/modele-fiche-prog.pptx, nettoyé de ses métadonnées) : mêmes masques, icônes,
- * bandeau du domaine, polices et niveaux de texte. Seul le texte des zones est remplacé,
- * ce qui laisse la fiche modifiable dans PowerPoint comme une fiche faite à la main.
+ * Fiche programme en PowerPoint, sur le modèle ESME « Fiche Prog » de la fiche IA 100X21
+ * (sources/modele-fiche-prog.pptx, nettoyé de ses métadonnées et de son texte) : mêmes
+ * masques, trame, icônes et blocs. Chaque paragraphe reprend la mise en forme explicite du
+ * modèle (titres roses 10 pt, texte 9 pt, interligne 11,5 pt, puces roses), et les blocs
+ * sont replacés selon la longueur du texte, comme on le ferait à la main. La fiche reste
+ * modifiable dans PowerPoint.
  */
 
 const MODELE = path.join(process.cwd(), "sources", "modele-fiche-prog.pptx");
-
-/** Disposition du recto selon le domaine (bandeau et visuel du modèle). */
-const DISPOSITIONS: [RegExp, number][] = [
-  [/^IA/, 2],
-  [/^ROB/, 3],
-  [/^CYB/, 4],
-  [/^(RES|TEL)/, 5],
-  [/^BIO/, 6],
-  [/^(ENR|PV|SGRID|STK|HT|ENRJ|DATAC)/, 7],
-  [/^(SE|EMB)/, 8],
-];
-
-export function dispositionRecto(thematique: string): number {
-  return DISPOSITIONS.find(([motif]) => motif.test(thematique.toUpperCase()))?.[1] ?? 1;
-}
+const EMU = 360000; // par cm
+const PT = 2.54 / 72; // cm par point
 
 const echapper = (t: string) =>
   t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-type Ligne = { niveau: number; texte: string; label?: string; brut?: string };
+type Style = "titre" | "sous" | "valeur" | "texte" | "puce";
+type Run = { texte: string; gras?: boolean; italique?: boolean };
+export type Para = { style: Style; runs: Run[]; avant?: number };
+type Couleur = "bg1" | "tx1";
 
-/** Paragraphe au niveau de texte du masque ; le gras du libellé reprend celui des « Infos utiles ». */
-function paragraphe(l: Ligne): string {
-  if (l.brut) return l.brut;
-  const pPr = l.niveau ? `<a:pPr lvl="${l.niveau}"/>` : "";
-  const label = l.label ? `<a:r><a:rPr lang="fr-FR" b="1" dirty="0"/><a:t>${echapper(l.label)}</a:t></a:r>` : "";
-  const texte = l.texte ? `<a:r><a:rPr lang="fr-FR" ${l.label ? 'b="0" ' : ""}dirty="0"/><a:t>${echapper(l.texte)}</a:t></a:r>` : "";
-  return `<a:p>${pPr}${label}${texte}<a:endParaRPr lang="fr-FR" dirty="0"/></a:p>`;
+const p = (style: Style, texte: string, avant?: number): Para => ({ style, runs: [{ texte }], avant });
+const puce = (e: ElementFiche): Para => ({
+  style: "puce",
+  runs: e.label ? [{ texte: `${e.label} : `, gras: true }, { texte: e.texte }] : [{ texte: e.texte }],
+});
+const libelle = (label: string, texte: string): Para => ({ style: "texte", runs: [{ texte: `${label} : `, gras: true }, { texte }] });
+
+/** Taille (centièmes de pt), interligne et espace avant (pt) de chaque niveau, relevés dans le modèle. */
+const STYLES: Record<Style, { sz: number; ligne: number; avant: number }> = {
+  titre: { sz: 1000, ligne: 13, avant: 0 },
+  sous: { sz: 850, ligne: 11.5, avant: 3 },
+  valeur: { sz: 900, ligne: 11.5, avant: 0 },
+  texte: { sz: 900, ligne: 11.5, avant: 0 },
+  puce: { sz: 900, ligne: 11.5, avant: 0 },
+};
+
+function paragraphe(para: Para, couleur: Couleur): string {
+  const s = STYLES[para.style];
+  const avant = Math.round((para.avant ?? s.avant) * 100);
+  const espaces = `<a:lnSpc><a:spcPts val="${s.ligne * 100}"/></a:lnSpc><a:spcBef><a:spcPts val="${avant}"/></a:spcBef><a:spcAft><a:spcPts val="150"/></a:spcAft>`;
+  const pPr = {
+    titre: `<a:pPr marL="0" indent="0">${espaces}<a:buNone/></a:pPr>`,
+    sous: `<a:pPr marL="9525" lvl="1" indent="0">${espaces}<a:buNone/></a:pPr>`,
+    valeur: `<a:pPr marL="0" lvl="2" indent="0">${espaces}<a:buNone/></a:pPr>`,
+    texte: `<a:pPr marL="0" lvl="3" indent="0">${espaces}<a:buNone/></a:pPr>`,
+    puce: `<a:pPr marL="120650" lvl="4" indent="-120650">${espaces}<a:buClr><a:schemeClr val="tx2"/></a:buClr><a:buSzPct val="110000"/><a:buFont typeface="Arial" panose="020B0604020202020204" pitchFamily="34" charset="0"/><a:buChar char="&#8226;"/></a:pPr>`,
+  }[para.style];
+  const runs = para.runs.filter((r) => r.texte).map((r) => {
+    const gras = para.style === "titre" || para.style === "sous" || para.style === "valeur" || r.gras;
+    const attrs = para.style === "titre" ? ' cap="all" spc="100"' : para.style === "sous" ? ' cap="all" spc="60"' : "";
+    const teinte = para.style === "titre" ? "tx2" : couleur;
+    const rPr = `<a:rPr lang="fr-FR" sz="${s.sz}" b="${gras ? 1 : 0}" i="${r.italique ? 1 : 0}"${attrs} dirty="0"><a:solidFill><a:schemeClr val="${teinte}"/></a:solidFill><a:latin typeface="+mn-lt"/><a:cs typeface="+mn-cs"/></a:rPr>`;
+    const espace = /^\s|\s$/.test(r.texte) ? ' xml:space="preserve"' : "";
+    return `<a:r>${rPr}<a:t${espace}>${echapper(r.texte)}</a:t></a:r>`;
+  });
+  return `<a:p>${pPr}${runs.join("")}</a:p>`;
 }
 
-/** Lignes estimées d'un texte (largeur de zone en caractères), pour ajuster la taille si besoin. */
-function lignesEstimees(paras: string[], largeur: number): number {
-  return paras.reduce((n, p) => {
-    const t = [...p.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]).join("");
-    return n + Math.max(1, Math.ceil(t.length / largeur));
+// ---- Estimation de la hauteur du texte, avec les chasses d'Arial (en em) ----
+
+const CHASSES: Record<string, number> = {
+  a: 0.556, b: 0.556, c: 0.5, d: 0.556, e: 0.556, f: 0.278, g: 0.556, h: 0.556, i: 0.222, j: 0.222, k: 0.5, l: 0.222, m: 0.833,
+  n: 0.556, o: 0.556, p: 0.556, q: 0.556, r: 0.333, s: 0.5, t: 0.278, u: 0.556, v: 0.5, w: 0.722, x: 0.5, y: 0.5, z: 0.5,
+  " ": 0.278, ".": 0.278, ",": 0.278, ";": 0.278, ":": 0.278, "'": 0.191, "’": 0.222, "-": 0.333, "–": 0.556, "(": 0.333, ")": 0.333,
+  "!": 0.278, "/": 0.278, "«": 0.556, "»": 0.556, I: 0.278, J: 0.5, M: 0.833, W: 0.944, "&": 0.667, "%": 0.889, "€": 0.556,
+};
+
+function chasse(c: string): number {
+  const base = c.normalize("NFD")[0];
+  if (CHASSES[c] !== undefined) return CHASSES[c];
+  if (CHASSES[base] !== undefined) return CHASSES[base];
+  if (/[0-9]/.test(base)) return 0.556;
+  if (/[A-Z]/.test(base)) return 0.667;
+  return 0.556;
+}
+
+/** Nombre de lignes d'un paragraphe, coupé aux mots, dans une largeur de texte donnée (cm). */
+export function lignesParagraphe(para: Para, largeur: number): number {
+  const s = STYLES[para.style];
+  const taille = (s.sz / 100) * PT; // cm par em
+  const capitales = para.style === "titre" || para.style === "sous";
+  const espacement = para.style === "titre" ? 1 * PT : para.style === "sous" ? 0.6 * PT : 0;
+  const utile = largeur - (para.style === "puce" ? 0.335 : 0);
+  const mesurer = (mot: string, gras: boolean) =>
+    [...(capitales ? mot.toUpperCase() : mot)].reduce((l, c) => l + chasse(c) * taille * (gras ? 1.07 : 1) + espacement, 0);
+  const mots = para.runs.flatMap((r) => {
+    const gras = !!r.gras || ["titre", "sous", "valeur"].includes(para.style);
+    return r.texte.split(/\s+/).filter(Boolean).map((m) => mesurer(m, gras));
+  });
+  const espace = chasse(" ") * taille + espacement;
+  let lignes = 1;
+  let courant = 0;
+  for (const m of mots) {
+    if (courant && courant + espace + m > utile) {
+      lignes++;
+      courant = m;
+    } else courant += (courant ? espace : 0) + m;
+  }
+  return lignes;
+}
+
+/** Hauteur (cm) d'une zone de texte de largeur donnée : marges intérieures (0,254 × 0,127 cm) + paragraphes. */
+export function hauteurTexte(paras: Para[], largeur: number): number {
+  return 0.254 + paras.reduce((h, para) => {
+    const s = STYLES[para.style];
+    return h + (lignesParagraphe(para, largeur - 0.508) * s.ligne + (para.avant ?? s.avant) + 1.5) * PT;
   }, 0);
 }
 
-type Zone = {
-  /** Nom de la forme dans le modèle. */
-  nom: string;
-  /** Paragraphes du modèle conservés tels quels en tête (titre de rubrique, sous-titres). */
-  garder: number;
-  lignes: Ligne[];
-  /** Largeur utile en caractères (estimation) ; présente si la zone peut déborder. */
-  largeur?: number;
-};
+// ---- Manipulation du XML des diapositives ----
 
-/** Remplace le texte d'une zone, en gardant ses premiers paragraphes (mise en forme du modèle). */
-function remplirZone(xml: string, z: Zone): string {
-  const debut = xml.indexOf(`name="${z.nom}"`);
-  if (debut < 0) throw new Error(`Zone absente du modèle : ${z.nom}`);
-  const ouverture = xml.lastIndexOf("<p:sp>", debut);
-  const fin = xml.indexOf("</p:sp>", debut) + "</p:sp>".length;
-  const forme = xml.slice(ouverture, fin);
+/** Bornes de l'élément <p:{balise}> qui porte le nom donné. */
+function bornes(xml: string, nom: string, balise: "sp" | "pic" | "grpSp"): [number, number] {
+  const i = xml.indexOf(`name="${nom}"`);
+  if (i < 0) throw new Error(`Forme absente du modèle : ${nom}`);
+  const debut = xml.lastIndexOf(`<p:${balise}>`, i);
+  const fin = xml.indexOf(`</p:${balise}>`, i) + `</p:${balise}>`.length;
+  return [debut, fin];
+}
 
+function remplacerTexte(xml: string, nom: string, paras: string[], ajustement?: number): string {
+  const [debut, fin] = bornes(xml, nom, "sp");
+  const forme = xml.slice(debut, fin);
   const corps = forme.match(/<p:txBody>([\s\S]*?)<\/p:txBody>/)!;
-  const entete = corps[1].match(/^[\s\S]*?<a:lstStyle\/>|^[\s\S]*?<\/a:lstStyle>/)![0];
-  const anciens = corps[1].slice(entete.length).match(/<a:p>[\s\S]*?<\/a:p>|<a:p\/>/g) ?? [];
-  const neufs = [...anciens.slice(0, z.garder), ...z.lignes.map(paragraphe)];
-
-  let tete = entete;
-  if (z.largeur) {
-    // Le modèle tient dans sa zone : au-delà, réduction proportionnelle (comme l'ajustement automatique de PowerPoint).
-    const rapport = lignesEstimees(anciens, z.largeur) / lignesEstimees(neufs, z.largeur);
-    if (rapport < 1) {
-      const echelle = Math.max(55, Math.floor(rapport * 100));
-      const ajustement = `<a:normAutofit fontScale="${echelle * 1000}" lnSpcReduction="${echelle < 80 ? 20000 : 10000}"/>`;
-      tete = /<a:noAutofit\/>|<a:normAutofit[^>]*\/>/.test(tete)
-        ? tete.replace(/<a:noAutofit\/>|<a:normAutofit[^>]*\/>/, ajustement)
-        : tete.replace(/<a:bodyPr\/>/, `<a:bodyPr>${ajustement}</a:bodyPr>`).replace(/<a:bodyPr([^>]*[^/])>(?!<a:normAutofit)/, `<a:bodyPr$1>${ajustement}`);
-    }
+  let tete = corps[1].match(/^[\s\S]*?(<a:lstStyle\/>|<\/a:lstStyle>)/)![0];
+  if (ajustement && ajustement < 1) {
+    // Comme l'ajustement automatique de PowerPoint : police réduite pour tenir dans la zone.
+    const auto = `<a:normAutofit fontScale="${Math.round(ajustement * 100) * 1000}"/>`;
+    tete = /<a:noAutofit\/>|<a:normAutofit[^>]*\/>/.test(tete)
+      ? tete.replace(/<a:noAutofit\/>|<a:normAutofit[^>]*\/>/, auto)
+      : tete.replace(/<a:bodyPr\/>/, `<a:bodyPr>${auto}</a:bodyPr>`);
   }
-  const nouvelleForme = forme.replace(corps[0], `<p:txBody>${tete}${neufs.join("")}</p:txBody>`);
-  return xml.slice(0, ouverture) + nouvelleForme + xml.slice(fin);
+  return xml.slice(0, debut) + forme.replace(corps[0], `<p:txBody>${tete}${paras.join("")}</p:txBody>`) + xml.slice(fin);
 }
 
-/** Premier paragraphe du modèle, texte remplacé (titre de la formation, réf., date). */
-function remplacerTexte(paragrapheModele: string, texte: string): string {
-  const runs = paragrapheModele.match(/<a:r>[\s\S]*?<\/a:r>/g) ?? [];
-  const premier = runs[0]?.replace(/<a:t>[^<]*<\/a:t>/, `<a:t>${echapper(texte)}</a:t>`) ?? "";
-  return paragrapheModele.replace(/<a:r>[\s\S]*<\/a:r>/, premier);
+function supprimer(xml: string, nom: string, balise: "sp" | "grpSp"): string {
+  const [debut, fin] = bornes(xml, nom, balise);
+  return xml.slice(0, debut) + xml.slice(fin);
 }
 
-function paragraphesDe(xml: string, nom: string): string[] {
-  const debut = xml.indexOf(`name="${nom}"`);
-  const forme = xml.slice(debut, xml.indexOf("</p:sp>", debut));
-  return forme.match(/<a:p>[\s\S]*?<\/a:p>|<a:p\/>/g) ?? [];
+const emu = (cm: number) => Math.round(cm * EMU);
+
+/** Place une forme simple (icône ou zone de texte) : ordonnée et, si donnée, hauteur. */
+function placer(xml: string, nom: string, balise: "sp" | "pic", y: number, hauteur?: number): string {
+  const [debut, fin] = bornes(xml, nom, balise);
+  let forme = xml.slice(debut, fin).replace(/(<a:off x="-?\d+" y=")-?\d+(")/, `$1${emu(y)}$2`);
+  if (hauteur !== undefined) forme = forme.replace(/(<a:ext cx="\d+" cy=")\d+(")/, `$1${emu(hauteur)}$2`);
+  return xml.slice(0, debut) + forme + xml.slice(fin);
+}
+
+/**
+ * Place un bloc « icône + texte » groupé : le groupe descend en y et sa zone de texte prend
+ * la hauteur donnée (le groupe garde une échelle 1:1 avec ses enfants).
+ */
+function placerGroupe(xml: string, groupe: string, texte: string, y: number, hauteurZone: number): string {
+  const [debut, fin] = bornes(xml, groupe, "grpSp");
+  const g = xml.slice(debut, fin);
+  const chOffY = Number(g.match(/<a:chOff x="-?\d+" y="(-?\d+)"/)![1]);
+  const iTexte = g.indexOf(`name="${texte}"`);
+  const yTexte = Number(g.slice(iTexte).match(/<a:off x="-?\d+" y="(-?\d+)"/)![1]);
+  const hGroupe = yTexte - chOffY + emu(hauteurZone);
+  const avant = g.slice(0, iTexte)
+    .replace(/(<p:grpSpPr>[\s\S]*?<a:off x="-?\d+" y=")-?\d+(")/, `$1${emu(y)}$2`)
+    .replace(/(<p:grpSpPr>[\s\S]*?<a:ext cx="\d+" cy=")\d+(")/, `$1${hGroupe}$2`)
+    .replace(/(<a:chExt cx="\d+" cy=")\d+(")/, `$1${hGroupe}$2`);
+  const apres = g.slice(iTexte).replace(/(<a:ext cx="\d+" cy=")\d+(")/, `$1${emu(hauteurZone)}$2`);
+  return xml.slice(0, debut) + avant + apres + xml.slice(fin);
+}
+
+type Bloc = { paras: Para[]; /** distance icône → zone de texte (cm) */ decalage: number };
+
+/**
+ * Répartit des blocs dans une colonne comme dans le modèle : écart entre blocs compris entre
+ * `min` et `max` (cm) ; si le texte ne tient pas, la police est réduite (au plus de 40 %).
+ */
+export function disposer(blocs: Bloc[], largeur: number, debut: number, fin: number, [min, max]: [number, number]) {
+  const hauteurs = (echelle: number) => blocs.map((b) => hauteurTexte(b.paras, largeur / echelle) * echelle);
+  const occupe = (h: number[]) => blocs.reduce((s, b, i) => s + b.decalage + h[i], 0);
+  let echelle = 1;
+  let h = hauteurs(1);
+  while (occupe(h) + min * (blocs.length - 1) > fin - debut && echelle > 0.6) {
+    echelle = Math.round((echelle - 0.05) * 100) / 100;
+    h = hauteurs(echelle);
+  }
+  const libre = fin - debut - occupe(h);
+  const ecart = blocs.length > 1 ? Math.min(max, Math.max(min, libre / (blocs.length - 1))) : 0;
+  let y = debut;
+  const places = blocs.map((b, i) => {
+    const place = { icone: y, texte: y + b.decalage, hauteur: h[i] };
+    y += b.decalage + h[i] + ecart;
+    return place;
+  });
+  return { places, echelle };
 }
 
 export async function ficheVersPptx(
@@ -114,115 +213,128 @@ export async function ficheVersPptx(
 ): Promise<Buffer> {
   const zip = await JSZip.loadAsync(readFileSync(MODELE));
   const contact = courriel(mentions.contact);
+  const blanc = (paras: Para[]) => paras.map((x) => paragraphe(x, "bg1"));
+  const bleu = (paras: Para[]) => paras.map((x) => paragraphe(x, "tx1"));
 
-  // Recto : disposition du domaine
-  const rels = "ppt/slides/_rels/slide1.xml.rels";
-  const relsXml = await zip.file(rels)!.async("string");
-  zip.file(rels, relsXml.replace(/slideLayout\d+\.xml/, `slideLayout${dispositionRecto(fiche.thematique)}.xml`));
-
+  // ---------------- Recto ----------------
   let recto = await zip.file("ppt/slides/slide1.xml")!.async("string");
-  const titre = paragraphesDe(recto, "Espace réservé du texte 3");
-  recto = remplirZone(recto, {
-    nom: "Espace réservé du texte 3", garder: 0,
-    lignes: [
-      { niveau: 0, texte: "", brut: remplacerTexte(titre[0], fiche.titre) },
-      { niveau: 0, texte: "", brut: remplacerTexte(titre[1], `Réf : ${reference ?? "à attribuer"}`) },
-    ],
-  });
-  recto = remplirZone(recto, { nom: "Espace réservé du texte 1", garder: 1, largeur: 45, lignes: [{ niveau: 4, texte: fiche.public_cible }] });
-  recto = remplirZone(recto, { nom: "Espace réservé du texte 13", garder: 1, lignes: [{ niveau: 3, texte: dureeFiche(fiche.duree_jours) }] });
-  recto = remplirZone(recto, { nom: "Espace réservé du texte 14", garder: 1, lignes: [{ niveau: 3, texte: fiche.modalite }] });
-  recto = remplirZone(recto, {
-    nom: "Espace réservé du texte 12", garder: 1, largeur: 45,
-    lignes: prerequisFiche(fiche).map((p) => ({ niveau: 4, texte: p })),
-  });
-  recto = remplirZone(recto, { nom: "Espace réservé du texte 15", garder: 1, lignes: [{ niveau: 3, texte: `Tarif communiqué sur demande à ${contact}` }] });
+  recto = remplacerTexte(recto, "Espace réservé du texte 3", [
+    `<a:p><a:r><a:rPr lang="fr-FR" dirty="0"/><a:t>${echapper(fiche.titre)}</a:t></a:r></a:p>`,
+    `<a:p><a:pPr lvl="2"/><a:r><a:rPr lang="fr-FR" dirty="0"/><a:t>${echapper(`Réf : ${reference ?? "à attribuer"}`)}</a:t></a:r></a:p>`,
+  ]);
 
-  const objectifs = paragraphesDe(recto, "Espace réservé du texte 2");
-  recto = remplirZone(recto, {
-    nom: "Espace réservé du texte 2", garder: 2, largeur: 70,
-    lignes: [
-      { niveau: 3, texte: fiche.objectif_general },
-      { niveau: 0, texte: "", brut: objectifs[3] }, // interligne du modèle
-      { niveau: 0, texte: "", brut: remplacerTexte(objectifs[4], `Objectifs pédagogiques ${INTRO_OBJECTIFS}`) },
-      ...fiche.objectifs.map((o) => ({ niveau: 4, texte: o })),
-    ],
+  const proposition = propositionFiche(fiche);
+  if (proposition) {
+    recto = remplacerTexte(recto, "Bandeau proposition", bleu([
+      p("titre", "Notre proposition pédagogique"),
+      {
+        style: "texte",
+        runs: [{ texte: proposition.suite ? `${proposition.accroche} ` : proposition.accroche, gras: true, italique: true }, { texte: proposition.suite }],
+      },
+    ]));
+  } else {
+    recto = supprimer(recto, "Bandeau proposition", "sp");
+  }
+
+  const prerequis = prerequisFiche(fiche);
+  const modalites = [
+    fiche.modalite,
+    ...(fiche.plateau_technique.necessaire && fiche.plateau_technique.mention ? [fiche.plateau_technique.mention] : []),
+  ];
+  const gauche: { groupe: string; texte: string; paras: Para[] }[] = [
+    { groupe: "Groupe 22", texte: "Espace réservé du texte 1", paras: [p("titre", "Public concerné"), p("texte", fiche.public_cible)] },
+    {
+      groupe: "Groupe 24", texte: "Espace réservé du texte 12",
+      paras: [p("titre", "Prérequis"), ...(prerequis.length === 1 ? [p("texte", prerequis[0])] : prerequis.map((t) => puce({ texte: t })))],
+    },
+    { groupe: "Groupe 25", texte: "Espace réservé du texte 13", paras: [p("titre", "Durée"), p("valeur", dureeCourte(fiche.duree_jours))] },
+    { groupe: "Groupe 27", texte: "Espace réservé du texte 14", paras: [p("titre", "Modalités"), ...modalites.map((t) => puce({ texte: t }))] },
+    {
+      groupe: "Groupe 29", texte: "Espace réservé du texte 15",
+      paras: [p("titre", "Tarif"), p("valeur", "Sur demande"), p("texte", `Tarif communiqué sur demande à ${contact}`)],
+    },
+    { groupe: "Groupe extra1", texte: "Clone 902", paras: [p("titre", "Intervenants"), p("texte", fiche.intervenants?.trim() || INTERVENANTS_DEFAUT)] },
+  ];
+  const g = disposer(gauche.map((b) => ({ paras: b.paras, decalage: 0.71 })), 6.51, 7.28, 28.4, [0.27, 0.9]);
+  gauche.forEach((b, i) => {
+    recto = remplacerTexte(recto, b.texte, blanc(b.paras), g.echelle);
+    recto = placerGroupe(recto, b.groupe, b.texte, g.places[i].icone, g.places[i].hauteur);
   });
-  recto = remplirZone(recto, {
-    nom: "Espace réservé du texte 16", garder: 1, largeur: 70,
-    lignes: [
-      { niveau: 2, texte: INTRO_METHODES },
-      ...methodesFiche(fiche).map((m) => ({ niveau: 4, texte: m })),
-      ...(fiche.plateau_technique.necessaire && fiche.plateau_technique.mention
-        ? [{ niveau: 3, texte: fiche.plateau_technique.mention }]
-        : []),
-    ],
-  });
-  recto = remplirZone(recto, {
-    nom: "Espace réservé du texte 17", garder: 1,
-    lignes: [{ niveau: 3, texte: EVALUATION_FICHE.intro }, ...EVALUATION_FICHE.elements.map((e) => ({ niveau: 4, texte: e }))],
+
+  const droite: { icone: string; texte: string; decalage: number; paras: Para[] }[] = [
+    {
+      icone: "Graphique 9", texte: "Espace réservé du texte 2", decalage: 1.36,
+      paras: [
+        p("titre", "Objectifs pédagogiques"), p("texte", fiche.objectif_general), p("sous", SOUS_TITRE_OBJECTIFS),
+        ...fiche.objectifs.map((t) => puce({ texte: t })),
+      ],
+    },
+    {
+      icone: "Graphique 10", texte: "Espace réservé du texte 16", decalage: 1.3,
+      paras: [p("titre", "Méthodes pédagogiques"), ...methodesFiche(fiche).map((m) => puce(elementFiche(m)))],
+    },
+    {
+      icone: "Graphique 11", texte: "Espace réservé du texte 17", decalage: 1.34,
+      paras: [p("titre", "Notre signature pédagogique"), ...SIGNATURE_MODELE.map(puce)],
+    },
+  ];
+  const d = disposer(droite, 10.08, 7.22, 28.4, [0.33, 0.6]);
+  droite.forEach((b, i) => {
+    recto = remplacerTexte(recto, b.texte, bleu(b.paras), d.echelle);
+    recto = placer(recto, b.icone, "pic", d.places[i].icone);
+    recto = placer(recto, b.texte, "sp", d.places[i].texte, d.places[i].hauteur);
   });
   zip.file("ppt/slides/slide1.xml", recto);
 
-  // Verso
+  // ---------------- Verso ----------------
   let verso = await zip.file("ppt/slides/slide2.xml")!.async("string");
-  verso = remplirZone(verso, {
-    nom: "Espace réservé du texte 6", garder: 1,
-    lignes: [{ niveau: 3, texte: RESSOURCES_FICHE.intro }, ...RESSOURCES_FICHE.elements.map((e) => ({ niveau: 4, texte: e }))],
-  });
-  verso = remplirZone(verso, {
-    nom: "Espace réservé du texte 7", garder: 1,
-    lignes: [{
-      niveau: 4,
-      texte: `Nos formations sont accessibles à tous ; en cas de besoin spécifique (notamment situation de handicap), merci de nous contacter à ${mentions.contact_handicap} afin d’adapter les modalités pédagogiques.`,
-    }],
-  });
-  verso = remplirZone(verso, {
-    nom: "Espace réservé du texte 8", garder: 1,
-    lignes: [
-      { niveau: 4, label: "Modalités d’accès : ", texte: `pour vous inscrire et nous écrire : ${contact}` },
-      { niveau: 4, label: "Délais d’accès : ", texte: "sur demande à minima 2 semaines avant la date souhaitée en fonction des disponibilités des formateurs." },
-      { niveau: 4, label: "Référent pédagogique : ", texte: `Responsable pédagogique : ${mentions.referente_handicap} – ${mentions.contact_handicap}` },
-    ],
+  verso = remplacerTexte(verso, "Espace réservé du texte 3", [
+    `<a:p><a:r><a:rPr lang="fr-FR" dirty="0"/><a:t>${echapper(reference ? `${reference} · ${fiche.titre}` : fiche.titre)}</a:t></a:r></a:p>`,
+  ]);
+
+  const suite = (fiche.suite_parcours ?? []).filter(Boolean);
+  const versoGauche: { groupe: string; texte: string; paras: Para[] }[] = [
+    { groupe: "Groupe 1", texte: "Espace réservé du texte 6", paras: [p("titre", "Modalités d’évaluation"), ...EVALUATION_MODELE.map(puce)] },
+    ...(suite.length
+      ? [{ groupe: "Groupe 5", texte: "Espace réservé du texte 7", paras: [p("titre", "Suite de parcours"), ...suite.map((t) => puce({ texte: t }))] }]
+      : []),
+    {
+      groupe: "Groupe 17", texte: "Espace réservé du texte 8",
+      paras: [
+        p("titre", "Accessibilité"),
+        p("texte", "Accessible aux personnes en situation de handicap : nous contacter pour adapter les modalités."),
+        libelle("Référente handicap", `${mentions.referente_handicap} – ${mentions.contact_handicap}`),
+      ],
+    },
+    {
+      groupe: "Groupe 19", texte: "Espace réservé du texte 9",
+      paras: [p("titre", "Modalités et délais d’accès"), p("texte", ACCES_MODELE), libelle("Contact", mentions.contact.replace(/^nous contacter\s*:\s*/i, ""))],
+    },
+    { groupe: "Groupe 20", texte: "Espace réservé du texte 10", paras: [p("titre", "Lieu"), p("texte", lieuFiche(fiche.modalite))] },
+  ];
+  if (!suite.length) verso = supprimer(verso, "Groupe 5", "grpSp");
+  const vg = disposer(versoGauche.map((b) => ({ paras: b.paras, decalage: 0.68 })), 6.51, 3.25, 27.3, [0.27, 0.9]);
+  versoGauche.forEach((b, i) => {
+    verso = remplacerTexte(verso, b.texte, blanc(b.paras), vg.echelle);
+    verso = placerGroupe(verso, b.groupe, b.texte, vg.places[i].icone, vg.places[i].hauteur);
   });
 
-  const prog = paragraphesDe(verso, "Espace réservé du texte 2");
-  const interligne = prog[10]; // ligne vide de niveau 1 entre deux séquences
-  const titreSequence = (t: string) => remplacerTexte(prog[1], t);
-  const titreFinal = (t: string) => remplacerTexte(prog[21], t);
-  const sequences = programmeFiche(fiche);
-  verso = remplirZone(verso, {
-    nom: "Espace réservé du texte 2", garder: 1, largeur: 75,
-    lignes: [
-      ...sequences.flatMap((s, i): Ligne[] => [
-        ...(i ? [{ niveau: 0, texte: "", brut: interligne }] : []),
-        { niveau: 0, texte: "", brut: titreSequence(s.titre) },
-        ...(s.intro ? [{ niveau: 3, texte: s.intro }] : []),
-        ...s.points.map((p) => ({ niveau: 4, texte: p.texte, label: p.label ? `${p.label} : ` : undefined })),
-      ]),
-      { niveau: 0, texte: "", brut: interligne },
-      { niveau: 0, texte: "", brut: titreFinal(LIGNE_EVALUATION) },
-      ...(fiche.les_plus.length
-        ? [
-            { niveau: 0, texte: "", brut: prog[22] },
-            { niveau: 0, texte: "", brut: titreFinal("Les +") },
-            ...fiche.les_plus.map((p) => ({ niveau: 4, texte: p })),
-          ]
-        : []),
-    ],
-  });
+  const programme: Para[] = [
+    p("titre", "Programme"),
+    ...programmeFiche(fiche).flatMap((s, i): Para[] => [
+      p("sous", s.titre, i ? 4.5 : 0),
+      ...(s.intro ? [p("texte", s.intro)] : []),
+      ...s.points.map((pt) => puce({ label: pt.label, texte: pt.texte })),
+    ]),
+    ...(fiche.les_plus.length ? [p("titre", "Les +", 9), ...fiche.les_plus.map((t) => p("valeur", t))] : []),
+  ];
+  const prog = disposer([{ paras: programme, decalage: 0 }], 10.08, 4.69, 4.69 + 22.32, [0, 0]);
+  verso = remplacerTexte(verso, "Espace réservé du texte 2", bleu(programme), prog.echelle);
 
-  const pied = paragraphesDe(verso, "Espace réservé du texte 18");
-  verso = remplirZone(verso, {
-    nom: "Espace réservé du texte 18", garder: 0,
-    lignes: [
-      { niveau: 0, texte: "", brut: remplacerTexte(pied[0], majLe ? `Dernière mise à jour ${dateFiche(majLe)}` : "") },
-      {
-        niveau: 0, texte: "",
-        brut: `<a:p><a:r><a:rPr lang="fr-FR" sz="600" dirty="0"/><a:t>${echapper(`NDA ${mentions.nda} – ${mentions.nda_mention}. Référente handicap : ${mentions.referente_handicap}.`)}</a:t></a:r></a:p>`,
-      },
-    ],
-  });
+  verso = remplacerTexte(verso, "Espace réservé du texte 18", bleu([p("texte", `Mise à jour : ${moisFiche(majLe ?? new Date().toISOString())}`)]));
+  verso = remplacerTexte(verso, "Espace réservé du pied de page 4", [
+    `<a:p><a:r><a:rPr lang="fr-FR" dirty="0"/><a:t>${echapper(`ESME Executive Education · NDA ${mentions.nda}`)}</a:t></a:r><a:br><a:rPr lang="fr-FR"/></a:br><a:r><a:rPr lang="fr-FR" sz="700" b="0" dirty="0"/><a:t>${echapper(mentions.nda_mention)}</a:t></a:r></a:p>`,
+  ]);
   zip.file("ppt/slides/slide2.xml", verso);
 
   zip.file(

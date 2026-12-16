@@ -14,18 +14,18 @@ test("la fiche IA 300 s'affiche au format fiche programme ESME et s'exporte en P
   await expect(page.getByTestId("fiche-titre")).toHaveText("Exploitez pleinement l’IA générative grâce au prompt engineering");
   const fiche = page.getByTestId("fiche-programme");
   await expect(fiche).toContainText("Aucun prérequis n’est exigé");
-  await expect(fiche).toContainText("La formation repose sur une pédagogie active et expérientielle, combinant :");
-  await expect(fiche).toContainText("Évaluation individuelle finale des acquis", { ignoreCase: true });
+  await expect(fiche).toContainText("Les objectifs opérationnels visés :", { ignoreCase: true });
+  await expect(fiche).toContainText("Test de positionnement sur Queoval", { ignoreCase: true });
   await expect(fiche).toContainText("Aude Bosvieux");
   await expect(fiche).toContainText("NDA 11941432494");
-  // Recto-verso au modèle « Fiche Prog » : colonne d'informations pratiques et pied de page
+  // Recto-verso au modèle « Fiche Prog » (fiche IA 100X21) : colonne d'informations pratiques et pied de page
   await expect(fiche.locator(".fiche-page")).toHaveCount(2);
-  for (const bloc of ["Public concerné", "Prérequis", "Durée", "Modalité", "Tarifs", "Objectifs", "Méthodes et moyens pédagogiques",
-    "Modalités d’évaluation", "Ressources pédagogiques", "Accessibilité", "Infos utiles", "Indicateurs de performance", "Adresse", "Programme"]) {
+  for (const bloc of ["Public concerné", "Prérequis", "Durée", "Modalités", "Tarif", "Intervenants", "Objectifs pédagogiques", "Méthodes pédagogiques",
+    "Notre signature pédagogique", "Modalités d’évaluation", "Accessibilité", "Modalités et délais d’accès", "Lieu", "Programme"]) {
     await expect(fiche.getByRole("heading", { name: bloc, exact: true })).toBeVisible();
   }
-  await expect(fiche).toContainText("½ journée (3,5 heures)");
-  await expect(fiche).toContainText(/Dernière mise à jour \d{2}\/\d{2}\/\d{4}/);
+  await expect(fiche).toContainText("½ journée (3,5 h)");
+  await expect(fiche).toContainText(/Mise à jour : \p{L}+ \d{4}/u);
   await page.screenshot({ path: "docs/captures/etape2-programme.png", fullPage: true });
 
   const id = page.url().split("/").pop();

@@ -6,7 +6,20 @@ import { depuisTexte, differences, ErreurSection, validerSection, versTexte } fr
 describe("représentation texte des sections", () => {
   it("fait l'aller-retour sans perte sur toutes les sections de la fiche IA 300", () => {
     for (const type of SECTIONS) {
-      expect(depuisTexte(type, versTexte(type, FICHE_IA_300[type])), type).toEqual(FICHE_IA_300[type]);
+      // Rubriques facultatives absentes de la fiche IA 300 : relues vides
+      const attendu = FICHE_IA_300[type] ?? (type === "suite_parcours" ? [] : "");
+      expect(depuisTexte(type, versTexte(type, FICHE_IA_300[type])), type).toEqual(attendu);
+    }
+  });
+
+  it("fait l'aller-retour sur les rubriques du modèle IA 100X21", () => {
+    const valeurs = {
+      proposition: "« Cap IA » : des usages utiles. Un parcours progressif.",
+      intervenants: "Formateur expert de l’IA générative, ESME Executive Education.",
+      suite_parcours: ["IA 310 : Automatiser ses tâches", "IA 420 : Créer une assistance IA"],
+    } as const;
+    for (const [type, v] of Object.entries(valeurs) as [keyof typeof valeurs, (typeof valeurs)[keyof typeof valeurs]][]) {
+      expect(depuisTexte(type, versTexte(type, v as never)), type).toEqual(v);
     }
   });
 

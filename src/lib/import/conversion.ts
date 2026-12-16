@@ -171,6 +171,9 @@ export function convertirLigne(
       methodes: elements(valeurs.methodes ?? ""),
       programme: programme(valeurs.programme ?? ""),
       les_plus: elements(valeurs.les_plus ?? ""),
+      ...(valeurs.proposition?.trim() && { proposition: valeurs.proposition.replace(/\s+/g, " ").trim() }),
+      ...(valeurs.intervenants?.trim() && { intervenants: valeurs.intervenants.replace(/\s+/g, " ").trim() }),
+      ...(valeurs.suite_parcours?.trim() && { suite_parcours: elements(valeurs.suite_parcours) }),
       plateau_technique: { necessaire: false, mention: "" },
       note_conception: notes.join("\n"),
     });

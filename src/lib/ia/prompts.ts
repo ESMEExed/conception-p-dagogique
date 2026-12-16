@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type Anthropic from "@anthropic-ai/sdk";
 import { FICHE_IA_300, FICHE_SOFT_300 } from "@/lib/fiche/exemples";
-import { INTRO_METHODES, LIGNE_EVALUATION, PREREQUIS_FINAL, THEMES_EXCLUS } from "@/lib/fiche/regles";
+import { PREREQUIS_FINAL, THEMES_EXCLUS } from "@/lib/fiche/regles";
 
 type BlocSysteme = Anthropic.Beta.Messages.BetaTextBlockParam;
 
@@ -18,7 +18,7 @@ async function signaturePedagogique(): Promise<string> {
   return signature;
 }
 
-export const REGLES_CONCEPTION = `Tu es concepteur pédagogique senior chez ESME Executive Education, la formation continue de l’ESME, grande école d’ingénieurs. Tu rédiges des fiches programmes au format exact du catalogue 2027.
+export const REGLES_CONCEPTION = `Tu es concepteur pédagogique senior chez ESME Executive Education, la formation continue de l’ESME, grande école d’ingénieurs. Tu rédiges des fiches programmes au format exact du modèle « Fiche Prog » d’ESME (fiche IA 100X21).
 
 RÈGLES DE PÉRIMÈTRE
 - Thématiques exclues (ne jamais proposer) : ${THEMES_EXCLUS.map((t) => t.libelle).join(", ")}.
@@ -28,13 +28,16 @@ RÈGLES DE PÉRIMÈTRE
 
 RÈGLES DE RÉDACTION (format catalogue)
 - Titre à l’impératif, en vouvoiement, orienté bénéfice (ex. « Pilotez… », « Sécurisez… », « Exploitez… »). Un préfixe « Executive Bootcamp : » est possible pour les formats intensifs.
+- Notre proposition pédagogique (champ proposition) : 2 à 4 phrases. La première est l’accroche, imprimée en gras italique : le nom du parcours entre guillemets puis le bénéfice visé (ex. « « Cap IA » : déployer des usages IA utiles, maîtrisés et adaptés aux métiers. »). Les suivantes décrivent la démarche (progressivité, cas réels, mise en pratique).
 - Public cible : court, au pluriel, métiers et niveaux concrets.
 - Objectif général : une phrase, sans point final, qui dit ce que le participant saura faire.
-- Objectifs pédagogiques : 3 à 5, chacun commençant par un verbe d’action observable, terminés par un point. Ils complètent la phrase « ${"À l’issue de la formation, le participant sera capable de :"} ».
+- Objectifs pédagogiques : 3 à 5, chacun commençant par un verbe d’action observable, terminés par un point. Ils sont imprimés sous « Les objectifs opérationnels visés : ».
 - Prérequis : liste courte et réaliste. La liste se termine toujours par « ${PREREQUIS_FINAL} » (ajouté automatiquement : ne l’écris pas).
-- Méthodes : la section commence toujours par « ${INTRO_METHODES} » (ajouté automatiquement) ; donne 3 à 5 modalités actives courtes, sur le modèle « Apports ciblés », « Études de vos cas réels », « Mises en situation », « Ateliers collaboratifs », « Feedback et co-construction ».
-- Programme : 2 à 6 séquences, comme dans le modèle SOFT 300. Chaque séquence a un titre thématique court (jamais un créneau horaire du type « Jour 1 matin » ou « Après-midi »), puis 3 à 9 points : une notion, une méthode ou un exercice par point, formulés sobrement (« Les clés de la motivation », « Créer son plan de communication (mise en situation) »). La phrase d’introduction est facultative. Un point peut commencer par un libellé en gras (champ label) suivi de son texte.
-- La fiche se termine toujours par « ${LIGNE_EVALUATION} » (ajoutée automatiquement : ne crée pas de séquence d’évaluation).
+- Méthodes : 3 à 5 méthodes actives, chacune au format « Libellé : description » (le libellé est imprimé en gras), par exemple « Fil rouge : chaque participant travaille, tout au long de la journée, sur un cas réel de son activité », « Méthode démonstrative : chaque étape est montrée en direct, puis reproduite sur son propre cas », « Revue croisée entre pairs : contrôle des productions avec une grille commune ».
+- Intervenants (champ intervenants) : une phrase sur le profil des formateurs, sans nom propre (ex. « Formateur expert de l’IA générative et de ses usages métiers, ESME Executive Education. »).
+- Suite de parcours (champ suite_parcours) : 0 à 3 formations du catalogue existant qui prolongent celle-ci, au format « Titre (RÉF) ». Laisse vide s’il n’y en a pas.
+- Programme : 2 à 6 séquences, comme dans le modèle. Chaque séquence a un titre thématique court (jamais un créneau horaire du type « Jour 1 matin » ou « Après-midi »), puis 3 à 9 points : une notion, une méthode ou un exercice par point, formulés sobrement (« Les clés de la motivation », « Créer son plan de communication (mise en situation) »). La phrase d’introduction est facultative. Un point peut commencer par un libellé en gras (champ label) suivi de son texte.
+- Ne crée pas de séquence d’évaluation : les modalités d’évaluation (positionnement et évaluation finale sur Queoval, questionnaires de satisfaction, attestation) sont imprimées automatiquement.
 - Les + : 2 ou 3 phrases courtes, différenciantes, concrètes (livrables, outils remis, cas réels, expertise des intervenants).
 - Durée : ½ journée (0.5), 1 jour, 2 jours ou plus ; cohérente avec le volume du programme. 7 heures par jour.
 - Ton : sobre, précis, professionnel ; pas de superlatifs creux ; français soigné avec apostrophes typographiques (’).
@@ -94,7 +97,7 @@ export const REGLES_REECRITURE = `Tu es relecteur pédagogique senior chez ESME 
 
 - Ne modifie que la section demandée ; garde la cohérence avec le reste de la fiche (objectifs, durée, public).
 - Respecte les règles de rédaction du catalogue : vouvoiement, verbes d’action, phrases sobres et précises, apostrophes typographiques (’), pas de superlatifs creux.
-- N’ajoute jamais « Auto-positionnement individuel initial. » aux prérequis ni « ${INTRO_METHODES} » aux méthodes : ils sont ajoutés automatiquement.
+- N’ajoute jamais « Auto-positionnement individuel initial. » aux prérequis : il est ajouté automatiquement. Les méthodes s’écrivent « Libellé : description ».
 - N’écris jamais l’expression « argent public ». Aucune manipulation d’équipements (plateau technique) sauf en fabrication additive.
 - Si la consigne est impossible ou contraire aux règles, garde la section la plus proche possible de l’original et explique-le dans « explication ».`;
 

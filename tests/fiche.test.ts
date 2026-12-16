@@ -155,20 +155,22 @@ describe("export Word", () => {
     const pied = Object.keys(zip.files).filter((n) => n.startsWith("word/footer"));
     const piedTexte = (await Promise.all(pied.map((n) => zip.file(n)!.async("string")))).join("");
     expect(corps).toContain("Exploitez pleinement l’IA générative grâce au prompt engineering");
-    expect(corps).toContain("Quiz d’auto-positionnement initial");
-    expect(corps).toContain("Études de cas en lien avec votre activité");
-    expect(corps).toContain("La formation repose sur une pédagogie active et expérientielle, combinant :");
-    // Modèle « Fiche Prog » : colonne bleue, rubriques du recto et du verso, durée en heures, icônes
+    expect(corps).toContain(FICHE_IA_300.objectif_general);
+    expect(corps).toContain("Les objectifs opérationnels visés :");
+    // Modèle « Fiche Prog » IA 100X21 : colonne bleue, rubriques du recto et du verso, durée en heures, icônes, trame
     expect(corps).toContain("16418E");
-    expect(corps).toContain("RÉF : IA 300");
-    for (const r of ["Public concerné", "Tarifs", "Modalités d’évaluation", "Ressources pédagogiques", "Infos utiles", "Indicateurs de performance", "Adresse", "Programme"]) {
+    expect(corps).toContain("Réf : IA 300");
+    for (const r of ["Public concerné", "Prérequis", "Durée", "Modalités", "Tarif", "Intervenants", "Objectifs pédagogiques", "Méthodes pédagogiques",
+      "Notre signature pédagogique", "Modalités d’évaluation", "Accessibilité", "Modalités et délais d’accès", "Lieu", "Programme"]) {
       expect(corps).toContain(r);
     }
-    expect(corps).toContain("½ journée (3,5 heures)");
+    expect(corps).toContain("½ journée (3,5 h)");
     expect(corps).toContain("executive-education@esme.fr");
+    expect(corps).toContain("Aude Bosvieux – aude.bosvieux@esme.fr");
+    expect(corps).toContain('behindDoc="1"');
     expect(Object.keys(zip.files).filter((n) => n.startsWith("word/media/")).length).toBeGreaterThanOrEqual(14);
-    expect(piedTexte).toContain("Dernière mise à jour 10/08/2026");
-    expect(piedTexte).toContain("Aude Bosvieux");
+    expect(piedTexte).toContain("Mise à jour : août 2026");
+    expect(piedTexte).toContain("NDA 11941432494");
     expect(piedTexte).toContain("ne vaut pas agrément de l");
   });
 

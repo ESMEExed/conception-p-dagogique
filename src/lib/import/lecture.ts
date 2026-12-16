@@ -37,6 +37,9 @@ const COLONNES_FICHE: (keyof ChampsFiche)[] = [
   "methodes",
   "programme",
   "les_plus",
+  "proposition",
+  "intervenants",
+  "suite_parcours",
 ];
 
 function feuilleDeFiches(fiches: { numero: number; champs: ChampsFiche }[]): Feuille {

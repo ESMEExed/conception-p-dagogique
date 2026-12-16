@@ -21,6 +21,9 @@ export const CIBLES = {
   methodes: "Méthodes",
   programme: "Programme",
   les_plus: "Les +",
+  proposition: "Notre proposition pédagogique",
+  intervenants: "Intervenants",
+  suite_parcours: "Suite de parcours",
   note_conception: "Note de conception (interne)",
 } as const;
 export type Cible = keyof typeof CIBLES;

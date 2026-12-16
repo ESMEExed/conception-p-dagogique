@@ -12,12 +12,15 @@ import { FicheSchema, type Fiche, type TypeSection } from "./schema";
  */
 export const LIBELLES_SECTIONS: Record<TypeSection, string> = {
   public_cible: "Public cible",
+  proposition: "Notre proposition pédagogique",
   objectif_general: "Objectif général",
   objectifs: "Objectifs pédagogiques",
   prerequis: "Prérequis",
   methodes: "Méthodes et moyens pédagogiques",
   programme: "Programme",
   les_plus: "Les +",
+  intervenants: "Intervenants",
+  suite_parcours: "Suite de parcours",
   plateau_technique: "Plateau technique",
   note_conception: "Note de conception (interne)",
 };
@@ -27,15 +30,20 @@ export const AIDES_SECTIONS: Partial<Record<TypeSection, string>> = {
   prerequis: "Un prérequis par ligne. « Auto-positionnement individuel initial. » est ajouté automatiquement en dernier.",
   methodes: "Une modalité par ligne. L’introduction « La formation repose sur une pédagogie active et expérientielle, combinant : » est ajoutée automatiquement.",
   les_plus: "Un argument par ligne.",
+  proposition: "Facultatif. 2 à 4 phrases ; la première est l’accroche, imprimée en gras italique.",
+  intervenants: "Facultatif. Le profil des intervenants, sans nom. Par défaut : « Formateurs experts du domaine… ».",
+  suite_parcours: "Facultatif. Une formation par ligne, avec sa réf. entre parenthèses.",
   programme: "« ## Titre de séquence », puis une phrase d’introduction, puis un point par ligne : « - Libellé : texte » (le libellé est facultatif).",
   plateau_technique: "Première ligne : « oui » ou « non ». Ensuite, la mention (ex. « via partenaire / site employeur »).",
 };
 
-const LISTES = ["objectifs", "prerequis", "methodes", "les_plus"] as const;
+const LISTES = ["objectifs", "prerequis", "methodes", "les_plus", "suite_parcours"] as const;
+/** Sections facultatives : elles peuvent rester vides. */
+export const FACULTATIVES: readonly TypeSection[] = ["proposition", "intervenants", "suite_parcours", "note_conception", "prerequis", "les_plus"];
 const estListe = (t: TypeSection): t is (typeof LISTES)[number] => (LISTES as readonly string[]).includes(t);
 
 export function versTexte(type: TypeSection, valeur: unknown): string {
-  if (estListe(type)) return (valeur as string[]).join("\n");
+  if (estListe(type)) return ((valeur as string[] | undefined) ?? []).join("\n");
   if (type === "programme") {
     return (valeur as Fiche["programme"])
       .map((s) =>
@@ -89,10 +97,11 @@ export function depuisTexte(type: TypeSection, texte: string): unknown {
 export function validerSection(type: TypeSection, valeur: unknown): string | null {
   const r = FicheSchema.shape[type].safeParse(valeur);
   if (!r.success) return `Section « ${LIBELLES_SECTIONS[type]} » invalide : ${r.error.issues[0]?.message ?? "format inattendu"}.`;
-  if (Array.isArray(valeur) && type !== "prerequis" && type !== "les_plus" && valeur.length === 0) {
+  if (FACULTATIVES.includes(type)) return null;
+  if (Array.isArray(valeur) && valeur.length === 0) {
     return `La section « ${LIBELLES_SECTIONS[type]} » ne peut pas être vide.`;
   }
-  if (typeof valeur === "string" && type !== "note_conception" && !valeur) {
+  if (typeof valeur === "string" && !valeur) {
     return `La section « ${LIBELLES_SECTIONS[type]} » ne peut pas être vide.`;
   }
   return null;

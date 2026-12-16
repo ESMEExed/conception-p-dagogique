@@ -22,7 +22,10 @@ export type ChampsFiche = Partial<
     | "prerequis"
     | "methodes"
     | "programme"
-    | "les_plus",
+    | "les_plus"
+    | "proposition"
+    | "intervenants"
+    | "suite_parcours",
     string
   >
 >;
@@ -30,11 +33,16 @@ export type ChampsFiche = Partial<
 /** Séparateur inséré entre deux pages d'une même fiche (le haut de page suivant est écarté). */
 export const SAUT_DE_PAGE = "<<<saut de page>>>";
 
-type Rubrique = keyof ChampsFiche | "evaluation" | "fin" | "autre";
+type Rubrique = keyof ChampsFiche | "objectifs_vises" | "evaluation" | "fin" | "autre";
 
 const RUBRIQUES: [RegExp, Rubrique][] = [
   [/^objectifs pedagogiques$/, "objectifs"],
   [/^objectif general$/, "objectif_general"],
+  // Modèle IA 100X21 : objectif général sous « Objectifs pédagogiques », puis les objectifs visés
+  [/^les objectifs operationnels vises$/, "objectifs_vises"],
+  [/^notre proposition pedagogique$/, "proposition"],
+  [/^intervenants?$/, "intervenants"],
+  [/^suite de parcours$/, "suite_parcours"],
   [/^public( cible| concerne)?$/, "public_cible"],
   [/^pre-?requis$/, "prerequis"],
   [/^methodes( et moyens)?( pedagogiques)?$/, "methodes"],
@@ -46,7 +54,7 @@ const RUBRIQUES: [RegExp, Rubrique][] = [
   [/^ref\.? ?:?$/, "ref"],
   [/^(nous contacter|accessibilite)\b/, "fin"],
   // Rubriques des fiches « Fiche Prog » sans équivalent dans la fiche catalogue : écartées
-  [/^(objectifs|modalites d'evaluation|tarifs?|indicateurs de( performance)?|adresse|ressources( pedagogiques)?|infos utiles|derniere mise a jour\b.*)$/, "autre"],
+  [/^(objectifs|modalites d'evaluation|tarifs?|indicateurs de( performance)?|adresse|ressources( pedagogiques)?|infos utiles|derniere mise a jour\b.*|mise a jour : .*|notre signature pedagogique|lieu|modalites et delais d'acces)$/, "autre"],
 ];
 
 /**
@@ -83,6 +91,11 @@ const COLLES: [string, Rubrique][] = [
   ["ressourcespedagogiques", "autre"],
   ["infosutiles", "autre"],
   ["les+", "les_plus"],
+  ["lesobjectifsoperationnelsvises", "objectifs_vises"],
+  ["notrepropositionpedagogique", "proposition"],
+  ["suitedeparcours", "suite_parcours"],
+  ["notresignaturepedagogique", "autre"],
+  ["modalitesetdelaisd'acces", "autre"],
 ];
 
 /** Mots écrits en capitales par mise en forme, jamais des sigles. */
@@ -384,6 +397,14 @@ export function analyserFiche(
     }
   }
 
+  // Modèle IA 100X21 : sous « Objectifs pédagogiques », l'objectif général ; les objectifs
+  // eux-mêmes suivent « Les objectifs opérationnels visés ».
+  if (trouvees.has("objectifs_vises")) {
+    const general = blocs.find((b) => b.rubrique === "objectifs");
+    if (general && !trouvees.has("objectif_general")) general.rubrique = "objectif_general";
+    for (const b of blocs) if (b.rubrique === "objectifs_vises") b.rubrique = "objectifs";
+  }
+
   const champs: ChampsFiche = {};
   const libres: string[] = [];
   for (const b of blocs) {
@@ -413,6 +434,13 @@ export function analyserFiche(
         break;
       case "les_plus":
         champs.les_plus = liste(b.lignes, mode, true).join("\n");
+        break;
+      case "suite_parcours":
+        champs.suite_parcours = liste(b.lignes, mode, true).join("\n");
+        break;
+      case "proposition":
+      case "intervenants":
+        champs[b.rubrique] = recoller(b.lignes.map(sansPuce));
         break;
       case "duree":
       case "modalite": {
