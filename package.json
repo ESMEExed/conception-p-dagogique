@@ -28,6 +28,7 @@
     "next": "16.5.1",
     "papaparse": "^5.7.2",
     "playwright-core": "^1.63.0",
+    "pptxgenjs": "^4.0.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "read-excel-file": "^9.3.28",

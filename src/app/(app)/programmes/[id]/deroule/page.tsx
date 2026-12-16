@@ -9,6 +9,10 @@ import { ETAPE_DEROULE } from "@/lib/pipeline/etapes";
 import { chargerPipeline, sortieExportable } from "@/lib/pipeline/pipeline";
 import type { Deroule } from "@/lib/pipeline/schemas";
 import { Carte, EnTete, Pastille } from "@/components/ui";
+import { DepotFichiers } from "@/components/formation/depot-fichiers";
+import { fichiersDeposes } from "@/lib/livrables/fichiers";
+import { peutEditer } from "@/lib/edition";
+import { estEquipe } from "@/lib/roles";
 
 const nombre = (n: number) => String(n).replace(".", ",");
 const COLONNES = [
@@ -23,10 +27,11 @@ const COLONNES = [
 ];
 
 export default async function PageDeroule({ params }: PageProps<"/programmes/[id]/deroule">) {
-  await exigerRole();
+  const profil = await exigerRole();
   const { id } = await params;
   const supabase = await supabaseServeur();
-  const p = await chargerPipeline(supabase, id);
+  const [p, fichiers, editable] = await Promise.all([chargerPipeline(supabase, id), fichiersDeposes(supabase, id, "deroule"), peutEditer(supabase, id)]);
+  const equipe = estEquipe(profil.role);
   if (!p?.programme.fiche) notFound();
   const { fiche, ref, thematique } = p.programme;
 
@@ -44,7 +49,7 @@ export default async function PageDeroule({ params }: PageProps<"/programmes/[id
         actions={
           <div className="flex flex-wrap gap-2">
             <a href={`/api/programmes/${id}/deroule`} className="rounded-full bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit">Télécharger (Excel)</a>
-            <Link href={`/programmes/${id}`} className="rounded-full border-2 border-bleu px-5 py-2 font-bold text-bleu">Retour à la fiche</Link>
+            {equipe && <Link href={`/programmes/${id}/pipeline`} className="rounded-full border-2 border-bleu px-5 py-2 font-bold text-bleu">Modifier dans le pipeline</Link>}
           </div>
         }
       />
@@ -59,6 +64,17 @@ export default async function PageDeroule({ params }: PageProps<"/programmes/[id
         </p>
         <p className="mt-2"><span className="font-semibold">Objectif de la formation (stratégique) :</span> {d.objectif_strategique}</p>
         {[...controles.erreurs, ...controles.alertes].map((m) => <p key={m} className="mt-2 text-sm font-semibold text-framboise-fonce">{m}</p>)}
+      </Carte>
+      <Carte className="mb-6">
+        <DepotFichiers
+          id={id}
+          rubrique="deroule"
+          fichiers={fichiers}
+          peutDeposer={equipe || editable}
+          peutSupprimer={equipe}
+          titre="Déroulé retravaillé et documents"
+          aide="Pour modifier le déroulé à la main : téléchargez-le en Excel, modifiez-le, puis déposez-le ici. Il reste attaché à la formation."
+        />
       </Carte>
 
       <div className="space-y-6">

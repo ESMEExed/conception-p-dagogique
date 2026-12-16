@@ -24,6 +24,47 @@
   /* Dérivés pour l'accessibilité (texte framboise lisible sur fond clair) */
   --color-framboise-fonce: #b8306f;
   --color-texte: #3a4468;
+
+  /* Animations de l'interface (désactivées si l'utilisateur réduit les animations) */
+  --animate-apparition: apparition 0.35s ease-out both;
+  --animate-respire: respire 2.4s ease-in-out infinite;
+  --animate-reflet: reflet 1.6s linear infinite;
+}
+
+@keyframes apparition {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes respire {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+@keyframes reflet {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+
+/* Barre de progression « IA » : dégradé ESME animé */
+.barre-ia {
+  background: linear-gradient(90deg, var(--color-bleu), var(--color-framboise), var(--color-lilas), var(--color-bleu));
+  background-size: 200% 100%;
+  animation: var(--animate-reflet);
+}
+
+/* Transitions douces sur les éléments interactifs */
+a, button, summary, input, select, textarea {
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+button:not(:disabled):active, a.rounded-full:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 html,

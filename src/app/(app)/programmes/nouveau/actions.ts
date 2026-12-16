@@ -17,6 +17,8 @@ const Demande = z.object({
   modalite: z.string().max(60).optional(),
   catalogue: z.enum(["socle", "niche"]).optional(),
   public: z.string().max(300).optional(),
+  type: z.enum(["inter", "intra"]).default("inter"),
+  titre: z.string().trim().max(160).optional(),
 });
 
 const vide = (v: FormDataEntryValue | null) => (v === null || v === "" ? undefined : String(v));
@@ -30,6 +32,8 @@ export async function genererProgramme(_: Etat, form: FormData): Promise<Etat> {
     modalite: vide(form.get("modalite")),
     catalogue: vide(form.get("catalogue")),
     public: vide(form.get("public")),
+    type: vide(form.get("type")),
+    titre: vide(form.get("titre")),
   };
   const lu = Demande.safeParse(brut);
   if (!lu.success) return { erreur: lu.error.issues[0].message, idee: brut.idee };
@@ -39,8 +43,15 @@ export async function genererProgramme(_: Etat, form: FormData): Promise<Etat> {
   let id: string;
   try {
     const [ctx, m] = await Promise.all([contexteCatalogue(supabase), modeles(supabase)]);
-    const resultat = await genererFiche(demande, ctx, m.conception);
-    const fiche = demande.thematique ? { ...resultat.fiche, thematique: demande.thematique } : resultat.fiche;
+    const { type, titre, ...demandeIA } = demande;
+    const resultat = await genererFiche({ ...demandeIA, idee: titre ? `Intitulé imposé : « ${titre} ».\n${demande.idee}` : demande.idee }, ctx, m.conception);
+    // Choix de l'utilisatrice : intitulé, inter ou intra, thématique
+    const fiche = {
+      ...resultat.fiche,
+      ...(titre && { titre }),
+      ...(demande.thematique && { thematique: demande.thematique }),
+      dispositifs: [type, ...resultat.fiche.dispositifs.filter((d) => d !== "inter" && d !== "intra")],
+    };
     if (!ctx.thematiques.some((t) => t.code === fiche.thematique)) {
       return { erreur: `Thématique inconnue proposée par le modèle : ${fiche.thematique}.`, idee: brut.idee };
     }

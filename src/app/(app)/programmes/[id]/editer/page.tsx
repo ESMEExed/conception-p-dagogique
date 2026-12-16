@@ -74,7 +74,7 @@ export default async function PageEditeur({ params }: PageProps<"/programmes/[id
   return (
     <>
       <EnTete
-        titre={`Éditer ${p.ref ?? "le programme"}`}
+        titre={`Modifier la fiche ${p.ref ?? ""}`.trim()}
         sousTitre="Chaque section se modifie séparément ; chaque enregistrement crée une version. L’IA propose, vous décidez : rien n’est appliqué sans validation."
         actions={
           <div className="flex gap-3 text-sm font-semibold">

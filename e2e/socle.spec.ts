@@ -22,7 +22,7 @@ test("une adresse inconnue reçoit la même réponse, sans e-mail", async ({ pag
 test("admin : tableau de bord, administration et pondération", async ({ page }) => {
   await seConnecter(page, "admin");
   const nav = page.getByRole("navigation", { name: "Navigation principale" });
-  for (const l of ["Tableau de bord", "Cartographie", "Veille", "Idées", "Programmes", "Import", "Utilisateurs", "Réglages", "Journal"]) {
+  for (const l of ["Tableau de bord", "Cartographie", "Veille", "Idées", "Formations", "Import", "Utilisateurs", "Réglages", "Journal"]) {
     await expect(nav.getByRole("link", { name: new RegExp(`^${l}`) })).toBeVisible();
   }
   await page.screenshot({ path: "docs/captures/etape1-tableau-de-bord.png", fullPage: true });

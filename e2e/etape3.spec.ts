@@ -97,7 +97,7 @@ test("circuit : attribution au formateur, commentaires, puis verrouillage à la 
   await seConnecter(pf, "formateur");
   await pf.goto("/programmes");
   await pf.getByRole("link", { name: "E2E Circuit formateur" }).click();
-  await pf.getByRole("link", { name: "Éditer" }).click();
+  await pf.getByRole("link", { name: "Modifier la fiche" }).click();
   const publicCible = pf.getByTestId("section-public_cible");
   await publicCible.getByText(/^Commentaires/).click();
   await publicCible.getByLabel("Commenter : Public cible").fill("Préciser : chefs de projet en site industriel ?");

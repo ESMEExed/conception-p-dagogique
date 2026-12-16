@@ -13,6 +13,23 @@ export function FormulaireGeneration({ thematiques, iaDisponible, depart }: { th
   return (
     <form action={action} className="space-y-5">
       {depart && <input type="hidden" name="idee_id" value={depart.idee_id} />}
+      <div className="grid gap-4 md:grid-cols-[auto_1fr]">
+        <fieldset className="flex flex-col gap-1">
+          <legend className="mb-1 font-semibold">Type de formation</legend>
+          <div className="flex gap-2">
+            {[["inter", "Inter-entreprises"], ["intra", "Intra-entreprise"]].map(([v, l]) => (
+              <label key={v} className="flex cursor-pointer items-center gap-2 rounded-full border-2 border-gris bg-white px-4 py-2 has-[:checked]:border-bleu has-[:checked]:bg-bleu has-[:checked]:text-white">
+                <input type="radio" name="type" value={v} defaultChecked={v === "inter"} className="sr-only" />
+                {l}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <label className="flex flex-col gap-1 font-semibold">
+          Nom de la formation
+          <input name="titre" maxLength={160} className={`${champ} font-normal`} placeholder="Facultatif : sinon Claude propose un intitulé" />
+        </label>
+      </div>
       <label className="flex flex-col gap-1 font-semibold">
         Idée de formation
         <textarea

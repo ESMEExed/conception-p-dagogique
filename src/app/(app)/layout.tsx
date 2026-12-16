@@ -12,7 +12,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-screen">
       <BarreLaterale entrees={entrees} nom={profil.nom} role={LIBELLES_ROLES[profil.role]} deconnecter={deconnecter} />
-      <main className="flex-1 overflow-x-auto px-10 py-8">{children}</main>
+      <main className="flex-1 overflow-x-auto px-10 py-8"><div className="animate-apparition">{children}</div></main>
     </div>
   );
 }

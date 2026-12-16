@@ -1,0 +1,134 @@
+import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
+import { exigerRole } from "@/lib/auth";
+import { supabaseServeur } from "@/lib/supabase/server";
+import { chargerFiche } from "@/lib/programmes";
+import { estEquipe } from "@/lib/roles";
+import { peutEditer } from "@/lib/edition";
+import { iaConfiguree } from "@/lib/ia/client";
+import { chargerLivrables, derouleDeReference, interrompue, type Livrable } from "@/lib/livrables/livrables";
+import { planLivrable } from "@/lib/livrables/plan";
+import { fichiersDeposes, type RubriqueFichier } from "@/lib/livrables/fichiers";
+import type { TypeLivrable } from "@/lib/livrables/schemas";
+import { Carte, EnTete, Pastille } from "@/components/ui";
+import { BoutonGenerer, SuiviGeneration } from "./generation";
+import { DepotFichiers } from "./depot-fichiers";
+
+export type Telechargement = { type: TypeLivrable; libelle: string; detail: string; format: "PowerPoint" | "Word" };
+
+/**
+ * Gabarit d'une rubrique générée (support de cours, exercices) : génération par l'IA avec
+ * suivi en direct, téléchargements, aperçu du contenu, et fichiers déposés par l'équipe.
+ */
+export async function PageLivrable({ id, rubrique, titre, presentation, types, libelle, telechargements, apercu, estimation }: {
+  id: string;
+  rubrique: "support" | "exercices";
+  titre: string;
+  presentation: string;
+  types: TypeLivrable[];
+  libelle: string;
+  telechargements: (l: Partial<Record<TypeLivrable, Livrable>>) => Telechargement[];
+  apercu: (l: Partial<Record<TypeLivrable, Livrable>>) => ReactNode;
+  estimation: (plan: ReturnType<typeof planLivrable>) => string;
+}) {
+  const profil = await exigerRole();
+  const supabase = await supabaseServeur();
+  const p = await chargerFiche(supabase, id);
+  if (!p?.fiche) notFound();
+  const [livrables, editable, fichiers, ref] = await Promise.all([
+    chargerLivrables(supabase, id),
+    peutEditer(supabase, id),
+    fichiersDeposes(supabase, id, rubrique as RubriqueFichier),
+    derouleDeReference(supabase, id),
+  ]);
+  const equipe = estEquipe(profil.role);
+  const miens = types.map((t) => livrables[t]).filter((l): l is Livrable => Boolean(l));
+  const enCours = miens.filter((l) => l.statut === "en_redaction");
+  // Interrompue depuis longtemps (plus de 3 verrous) : on propose de relancer
+  const bloque = interrompue(enCours);
+  const echec = miens.find((l) => l.statut === "echec");
+  const pret = miens.length === types.length && miens.every((l) => l.statut === "pret");
+  const faites = miens.reduce((s, l) => s + l.parties.length, 0);
+  const total = miens.reduce((s, l) => s + l.plan.length, 0);
+  const plan = ref ? planLivrable(ref.deroule, types[0]) : [];
+
+  return (
+    <>
+      <EnTete titre={titre} sousTitre={`${p.ref ? `${p.ref} · ` : ""}${p.fiche.titre}`} />
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="space-y-6">
+          <Carte className="relative overflow-hidden">
+            <div className="trame pointer-events-none absolute inset-y-0 right-0 w-40 opacity-60" aria-hidden="true" />
+            <div className="relative">
+              <div className="flex flex-wrap items-center gap-2">
+                <Pastille ton="prune">Généré par l’IA</Pastille>
+                <Pastille ton="gris">Format ESME</Pastille>
+                {pret && <Pastille ton="bleu">Prêt</Pastille>}
+              </div>
+              <p className="mt-3 max-w-2xl">{presentation}</p>
+              {plan.length > 0 && <p className="mt-2 text-sm font-semibold text-bleu">{estimation(plan)}</p>}
+
+              <div className="mt-5">
+                {enCours.length > 0 && !bloque ? (
+                  <SuiviGeneration id={id} faites={faites} total={total} libelle={libelle} />
+                ) : (
+                  <>
+                    {echec && (
+                      <p role="alert" className="mb-4 rounded-xl border-l-4 border-framboise-fonce bg-rose/20 px-4 py-3 text-sm">
+                        <strong>La génération a échoué :</strong> {echec.erreur ?? "erreur inconnue"}. Vous pouvez relancer.
+                      </p>
+                    )}
+                    {bloque && <p role="alert" className="mb-4 rounded-xl bg-sable px-4 py-3 text-sm">La génération s’est interrompue. Relancez-la.</p>}
+                    {pret && (
+                      <div className="mb-5 grid gap-3 lg:grid-cols-2">
+                        {telechargements(livrables).map((t) => (
+                          <a
+                            key={t.type}
+                            href={`/api/programmes/${id}/livrables/${t.type}`}
+                            className="group flex items-center gap-4 rounded-2xl border-2 border-gris bg-white p-4 hover:-translate-y-0.5 hover:border-bleu hover:shadow-lg"
+                          >
+                            <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl text-sm font-extrabold text-white ${t.format === "PowerPoint" ? "bg-framboise" : "bg-bleu"}`} aria-hidden="true">
+                              {t.format === "PowerPoint" ? "P" : "W"}
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block font-extrabold text-nuit group-hover:text-bleu">{t.libelle}</span>
+                              <span className="block text-sm text-texte">{t.detail}</span>
+                            </span>
+                            <span className="ml-auto text-xl text-bleu transition-transform group-hover:translate-y-0.5" aria-hidden="true">↓</span>
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    {equipe ? (
+                      <BoutonGenerer
+                        id={id}
+                        rubrique={rubrique}
+                        existe={miens.length > 0}
+                        libelle={rubrique === "support" ? "le support de cours" : "les exercices"}
+                        desactive={!iaConfiguree() ? "La clé ANTHROPIC_API_KEY n’est pas configurée sur ce serveur." : undefined}
+                      />
+                    ) : (
+                      !pret && <p className="text-sm text-texte">L’équipe de conception n’a pas encore généré cette rubrique.</p>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          </Carte>
+          {pret && <Carte><h2 className="text-lg font-extrabold text-bleu">Aperçu du contenu</h2><div className="mt-3">{apercu(livrables)}</div></Carte>}
+        </div>
+        <Carte className="h-fit xl:sticky xl:top-6">
+          <DepotFichiers
+            id={id}
+            rubrique={rubrique}
+            fichiers={fichiers}
+            peutDeposer={equipe || editable}
+            peutSupprimer={equipe}
+            titre="Vos propres fichiers"
+            aide="Déposez ici votre version retravaillée ou vos documents existants : ils restent attachés à la formation."
+          />
+        </Carte>
+      </div>
+    </>
+  );
+}

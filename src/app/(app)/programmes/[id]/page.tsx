@@ -9,6 +9,8 @@ import { controler } from "@/lib/fiche/regles";
 import { estEquipe } from "@/lib/roles";
 import { peutEditer } from "@/lib/edition";
 import { ChoixStatut, Formateurs } from "./pilotage";
+import { DepotFichiers } from "@/components/formation/depot-fichiers";
+import { fichiersDeposes } from "@/lib/livrables/fichiers";
 
 const bouton = "rounded-full px-5 py-2.5 font-bold";
 
@@ -20,11 +22,12 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
   if (!p) notFound();
 
   const equipe = estEquipe(profil.role);
-  const [editable, { data: attributions }, { data: formateurs }, { count: commentairesOuverts }] = await Promise.all([
+  const [editable, { data: attributions }, { data: formateurs }, { count: commentairesOuverts }, fichiers] = await Promise.all([
     peutEditer(supabase, id),
     supabase.from("programme_formateurs").select("profils(id, nom, email)").eq("programme_id", id),
     equipe ? supabase.from("profils").select("id, nom, email").eq("role", "formateur").eq("actif", true).order("nom") : Promise.resolve({ data: [] }),
     supabase.from("commentaires").select("*", { count: "exact", head: true }).eq("programme_id", id).eq("resolu", false),
+    fichiersDeposes(supabase, id, "fiche"),
   ]);
   const attribues = (attributions ?? []).map((a) => a.profils as unknown as { id: string; nom: string; email: string });
   const disponibles = (formateurs ?? []).filter((f) => !attribues.some((a) => a.id === f.id));
@@ -38,17 +41,16 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
   return (
     <>
       <EnTete
-        titre={p.ref ? `${p.ref}` : "Programme"}
+        titre={p.ref ? `${p.ref}` : "Formation"}
         sousTitre={titre}
         actions={
           p.fiche && (
             <div className="flex flex-wrap gap-2">
-              <Link href={`/programmes/${p.id}/editer`} className={`${bouton} bg-nuit text-white hover:bg-bleu`}>{editable ? "Éditer" : "Sections et commentaires"}</Link>
+              <Link href={`/programmes/${p.id}/editer`} className={`${bouton} bg-nuit text-white hover:bg-bleu`}>{editable ? "Modifier la fiche" : "Sections et commentaires"}</Link>
               <Link href={`/programmes/${p.id}/pipeline`} className={`${bouton} bg-prune text-white hover:bg-violet`}>Pipeline de conception</Link>
               <a href={`/api/programmes/${p.id}/pdf`} className={`${bouton} bg-bleu text-white hover:bg-nuit`}>Exporter en PDF</a>
               <a href={`/api/programmes/${p.id}/docx`} className={`${bouton} bg-framboise text-nuit hover:bg-rose`}>Exporter en Word</a>
               <a href={`/api/programmes/${p.id}/pptx`} className={`${bouton} bg-sable text-nuit hover:bg-rose`}>Exporter en PowerPoint</a>
-              <Link href={`/programmes/${p.id}/deroule`} className={`${bouton} border-2 border-prune text-prune`}>Déroulé pédagogique</Link>
               <Link href={`/impression/programmes/${p.id}`} target="_blank" className={`${bouton} border-2 border-bleu text-bleu`}>Aperçu impression</Link>
               <Link href={`/impression/programmes/${p.id}?format=catalogue`} target="_blank" className={`${bouton} border-2 border-gris text-texte`}>Page catalogue</Link>
             </div>
@@ -94,6 +96,9 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
                   ))}
                 </ul>
               </Carte>
+            <Carte>
+              <DepotFichiers id={p.id} rubrique="fiche" fichiers={fichiers} peutDeposer={equipe || editable} peutSupprimer={equipe} titre="Documents de la fiche" aide="Fiche retravaillée, version client, cahier des charges intra…" />
+            </Carte>
             {p.fiche.note_conception && (
               <Carte>
                 <h2 className="text-lg font-extrabold text-bleu">Note de conception</h2>
