@@ -79,3 +79,12 @@ describe("e-mails de connexion", () => {
     expect(invit).toContain("{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=invite");
   });
 });
+
+describe("export PDF sur Vercel", () => {
+  it("embarque les fichiers de playwright-core lus à l'exécution", async () => {
+    const { default: config } = await import("../next.config");
+    const inclus = Object.values(config.outputFileTracingIncludes ?? {}).flat();
+    expect(inclus).toContain("./node_modules/playwright-core/browsers.json");
+    expect(inclus).toContain("./node_modules/@sparticuz/chromium/bin/**");
+  });
+});

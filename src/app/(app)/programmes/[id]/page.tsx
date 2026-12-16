@@ -47,6 +47,7 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
               <Link href={`/programmes/${p.id}/pipeline`} className={`${bouton} bg-prune text-white hover:bg-violet`}>Pipeline de conception</Link>
               <a href={`/api/programmes/${p.id}/pdf`} className={`${bouton} bg-bleu text-white hover:bg-nuit`}>Exporter en PDF</a>
               <a href={`/api/programmes/${p.id}/docx`} className={`${bouton} bg-framboise text-nuit hover:bg-rose`}>Exporter en Word</a>
+              <a href={`/api/programmes/${p.id}/pptx`} className={`${bouton} bg-sable text-nuit hover:bg-rose`}>Exporter en PowerPoint</a>
               <Link href={`/programmes/${p.id}/deroule`} className={`${bouton} border-2 border-prune text-prune`}>Déroulé pédagogique</Link>
               <Link href={`/impression/programmes/${p.id}`} target="_blank" className={`${bouton} border-2 border-bleu text-bleu`}>Aperçu impression</Link>
               <Link href={`/impression/programmes/${p.id}?format=catalogue`} target="_blank" className={`${bouton} border-2 border-gris text-texte`}>Page catalogue</Link>

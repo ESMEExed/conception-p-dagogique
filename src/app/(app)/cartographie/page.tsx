@@ -127,13 +127,23 @@ function Puce({ e }: { e: ElementCarte }) {
     idee: "border-2 border-lilas bg-creme text-nuit",
     veille: "border-l-4 border-rose bg-white text-nuit shadow-sm",
   }[e.type];
-  return (
-    <li className={`rounded-lg px-3 py-1.5 text-sm leading-snug ${style}`}>
+  const contenu = (
+    <>
       <span className="flex justify-between gap-2 text-[11px] font-extrabold">
         <span>{e.ref ?? (e.type === "idee" ? "IDÉE" : e.type === "veille" ? "VEILLE" : "SANS RÉF.")}</span>
         <span className="font-semibold opacity-80">{e.detail}</span>
       </span>
-      {e.lien ? <Link href={e.lien} className="hover:underline">{e.titre}</Link> : e.titre}
+      <span className="block">{e.titre}</span>
+    </>
+  );
+  // Toute la vignette est cliquable et mène au programme (ou à l'idée, à la note de veille).
+  return (
+    <li className={`rounded-lg text-sm leading-snug ${style}`}>
+      {e.lien ? (
+        <Link href={e.lien} className="block rounded-lg px-3 py-1.5 transition hover:opacity-85 hover:ring-2 hover:ring-rose">{contenu}</Link>
+      ) : (
+        <div className="px-3 py-1.5" title={e.type === "catalogue" ? "Programme pas encore importé dans Forge" : undefined}>{contenu}</div>
+      )}
     </li>
   );
 }

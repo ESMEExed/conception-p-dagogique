@@ -15,9 +15,17 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/**": ["./sources/signature-pedagogique.md"],
     // Export PDF sur Vercel : Chromium allégé (lu à l'exécution, invisible pour le traçage)
-    "/api/programmes/\\[id\\]/pdf": ["./node_modules/@sparticuz/chromium/bin/**"],
+    // et playwright-core, dont browsers.json est lu à l'exécution (absent sinon : export en échec).
+    "/api/programmes/\\[id\\]/pdf": [
+      "./node_modules/@sparticuz/chromium/bin/**",
+      "./node_modules/playwright-core/browsers.json",
+      "./node_modules/playwright-core/package.json",
+      "./node_modules/playwright-core/lib/**",
+    ],
     // Export Word : logo et icônes du modèle « Fiche Prog », lus à l'exécution
     "/api/programmes/\\[id\\]/docx": ["./public/fiche-prog/png/**"],
+    // Export PowerPoint : modèle « Fiche Prog » (masques, icônes, bandeaux des domaines), lu à l'exécution
+    "/api/programmes/\\[id\\]/pptx": ["./sources/modele-fiche-prog.pptx"],
   },
   turbopack: {
     rules: {

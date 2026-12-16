@@ -13,7 +13,7 @@ test("la fiche IA 300 s'affiche au format fiche programme ESME et s'exporte en P
   await expect(page.getByTestId("fiche-ref")).toHaveText("IA 300");
   await expect(page.getByTestId("fiche-titre")).toHaveText("Exploitez pleinement l’IA générative grâce au prompt engineering");
   const fiche = page.getByTestId("fiche-programme");
-  await expect(fiche).toContainText("Auto-positionnement individuel initial.");
+  await expect(fiche).toContainText("Aucun prérequis n’est exigé");
   await expect(fiche).toContainText("La formation repose sur une pédagogie active et expérientielle, combinant :");
   await expect(fiche).toContainText("Évaluation individuelle finale des acquis", { ignoreCase: true });
   await expect(fiche).toContainText("Aude Bosvieux");
@@ -46,6 +46,17 @@ test("la fiche IA 300 s'affiche au format fiche programme ESME et s'exporte en P
   const octetsDocx = await docx.body();
   expect(octetsDocx.subarray(0, 2).toString()).toBe("PK");
   await writeFile("test-results/IA-300.docx", octetsDocx);
+
+  // PowerPoint au modèle « Fiche Prog », bouton visible sur la fiche
+  await page.goto(`/programmes/${id}`);
+  await expect(page.getByRole("link", { name: "Exporter en PowerPoint" })).toHaveAttribute("href", `/api/programmes/${id}/pptx`);
+  const pptx = await page.request.get(`/api/programmes/${id}/pptx`);
+  expect(pptx.status()).toBe(200);
+  expect(pptx.headers()["content-type"]).toBe("application/vnd.openxmlformats-officedocument.presentationml.presentation");
+  expect(pptx.headers()["content-disposition"]).toContain(".pptx");
+  const octetsPptx = await pptx.body();
+  expect(octetsPptx.subarray(0, 2).toString()).toBe("PK");
+  await writeFile("test-results/IA-300.pptx", octetsPptx);
 });
 
 test("un formateur n'accède ni à la création ni aux fiches qui ne lui sont pas attribuées", async ({ page }) => {
