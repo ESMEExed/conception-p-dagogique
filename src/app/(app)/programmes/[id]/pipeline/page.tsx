@@ -109,7 +109,7 @@ export default async function PagePipeline({ params }: PageProps<"/programmes/[i
       <EnTete
         titre="Pipeline de conception"
         sousTitre={`${programme.ref ? `${programme.ref} · ` : ""}${programme.fiche?.titre ?? ""}`}
-        actions={<Link href={`/programmes/${id}`} className="rounded-full border-2 border-bleu px-5 py-2 font-bold text-bleu">Retour à la fiche</Link>}
+        actions={<Link href={`/programmes/${id}`} className="rounded-xl border-2 border-bleu px-5 py-2 font-bold text-bleu">Retour à la fiche</Link>}
       />
       {!programme.fiche ? (
         <Carte><p>Ce programme n’a pas encore de fiche : le pipeline part de la fiche rédigée.</p></Carte>
@@ -134,14 +134,14 @@ export default async function PagePipeline({ params }: PageProps<"/programmes/[i
               <h2 className="text-lg font-extrabold text-bleu">Exports</h2>
               <div className="mt-3 flex flex-col gap-2">
                 {derouleOk ? (
-                  <a href={`/api/programmes/${id}/deroule`} className="rounded-full bg-bleu px-5 py-2 text-center font-bold text-white hover:bg-nuit">Déroulé (Excel)</a>
+                  <a href={`/api/programmes/${id}/deroule`} className="rounded-xl bg-bleu px-5 py-2 text-center font-bold text-white hover:bg-nuit">Déroulé (Excel)</a>
                 ) : (
-                  <span className="rounded-full bg-gris px-5 py-2 text-center font-bold text-texte">Déroulé : PROMPT15 à terminer</span>
+                  <span className="rounded-xl bg-gris px-5 py-2 text-center font-bold text-texte">Déroulé : PROMPT15 à terminer</span>
                 )}
                 {quizOk ? (
-                  <a href={`/api/programmes/${id}/quiz`} className="rounded-full bg-framboise px-5 py-2 text-center font-bold text-nuit hover:bg-rose">Quiz (Excel)</a>
+                  <a href={`/api/programmes/${id}/quiz`} className="rounded-xl bg-framboise px-5 py-2 text-center font-bold text-nuit hover:bg-rose">Quiz (Excel)</a>
                 ) : (
-                  <span className="rounded-full bg-gris px-5 py-2 text-center font-bold text-texte">Quiz : PROMPT16 et 17 à terminer</span>
+                  <span className="rounded-xl bg-gris px-5 py-2 text-center font-bold text-texte">Quiz : PROMPT16 et 17 à terminer</span>
                 )}
               </div>
               <p className="mt-3 text-sm text-texte">Une étape qui présente des erreurs de contrôle n’est pas exportée.</p>

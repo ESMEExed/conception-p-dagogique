@@ -30,7 +30,7 @@ export function FormulairePoids({ criteres }: { criteres: Critere[] }) {
           </tr>
         </tbody>
       </table>
-      <button disabled={enCours || total !== 100} className="mt-4 rounded-full bg-bleu px-5 py-2.5 font-bold text-white disabled:opacity-50">
+      <button disabled={enCours || total !== 100} className="mt-4 rounded-xl bg-bleu px-5 py-2.5 font-bold text-white disabled:opacity-50">
         Enregistrer la pondération
       </button>
       {etat.ok && <p role="status" className="mt-3 text-sm text-bleu">{etat.ok}</p>}

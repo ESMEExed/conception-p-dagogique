@@ -133,7 +133,7 @@ export default async function PageImportDetail({ params, searchParams }: PagePro
           </div>
           <div className="overflow-x-auto">
             <table className="mt-3 w-full text-left text-sm">
-              <thead className="bg-rose/60">
+              <thead className="entete-tableau">
                 <tr>
                   <th className="px-5 py-3"><span className="sr-only">Importer</span></th>
                   <th>{imp.type === "pdf" ? "Page" : "Ligne"}</th><th>Réf.</th><th>Titre</th><th>Thématique</th><th>Durée</th><th>État</th><th className="pr-5">Remarques</th>

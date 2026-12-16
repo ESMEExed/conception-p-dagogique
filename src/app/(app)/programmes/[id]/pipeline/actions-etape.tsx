@@ -4,8 +4,8 @@ import { useActionState, useState, useTransition } from "react";
 import type { SortieTexte } from "@/lib/pipeline/schemas";
 import { corrigerEtape, garderEtape, lancerEtape, type ResultatAction } from "./actions";
 
-const boutonPlein = "rounded-full bg-bleu px-5 py-2 font-bold text-white hover:bg-nuit disabled:opacity-50";
-const boutonContour = "rounded-full border-2 border-bleu px-4 py-1.5 text-sm font-bold text-bleu hover:bg-bleu hover:text-white disabled:opacity-50";
+const boutonPlein = "rounded-xl bg-bleu px-5 py-2 font-bold text-white hover:bg-nuit disabled:opacity-50";
+const boutonContour = "rounded-xl border-2 border-bleu px-4 py-1.5 text-sm font-bold text-bleu hover:bg-bleu hover:text-white disabled:opacity-50";
 
 function Retour({ r }: { r: ResultatAction | null }) {
   if (!r) return null;

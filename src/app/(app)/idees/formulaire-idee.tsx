@@ -165,7 +165,7 @@ export function FormulaireIdee({
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-4">
-        <button disabled={enCours} className="rounded-full bg-bleu px-6 py-3 font-bold text-white hover:bg-nuit disabled:opacity-60">
+        <button disabled={enCours} className="rounded-xl bg-bleu px-6 py-3 font-bold text-white hover:bg-nuit disabled:opacity-60">
           {enCours ? "Enregistrement…" : libelleBouton}
         </button>
         <p className="text-sm text-texte">Une idée relevant d’une thématique exclue est enregistrée comme rejetée, avec le motif.</p>

@@ -65,7 +65,7 @@ export default async function PageCartographie({ searchParams }: PageProps<"/car
           {filtres.map((f) => (
             <Link key={f.v} href={f.v === "tout" ? "/cartographie" : `/cartographie?voir=${f.v}`}
               aria-current={filtre === f.v ? "true" : undefined}
-              className={`rounded-full px-4 py-1.5 text-sm font-bold ${filtre === f.v ? "bg-nuit text-white" : "bg-white text-nuit"}`}>
+              className={`rounded-xl px-4 py-1.5 text-sm font-bold ${filtre === f.v ? "bg-nuit text-white" : "bg-white text-nuit"}`}>
               {f.l}
             </Link>
           ))}

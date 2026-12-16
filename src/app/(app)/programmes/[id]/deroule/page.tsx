@@ -48,9 +48,9 @@ export default async function PageDeroule({ params }: PageProps<"/programmes/[id
         sousTitre={fiche.titre}
         actions={
           <div className="flex flex-wrap gap-2">
-            <a href={`/api/programmes/${id}/deroule?format=pdf`} className="rounded-full bg-framboise px-5 py-2.5 font-bold text-white hover:bg-framboise-fonce">Télécharger (PDF ESME)</a>
-            <a href={`/api/programmes/${id}/deroule`} className="rounded-full bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit">Télécharger (Excel)</a>
-            {equipe && <Link href={`/programmes/${id}/pipeline`} className="rounded-full border-2 border-bleu px-5 py-2 font-bold text-bleu">Modifier dans le pipeline</Link>}
+            <a href={`/api/programmes/${id}/deroule?format=pdf`} className="rounded-xl bg-framboise px-5 py-2.5 font-bold text-white hover:bg-framboise-fonce">Télécharger (PDF ESME)</a>
+            <a href={`/api/programmes/${id}/deroule`} className="rounded-xl bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit">Télécharger (Excel)</a>
+            {equipe && <Link href={`/programmes/${id}/pipeline`} className="rounded-xl border-2 border-bleu px-5 py-2 font-bold text-bleu">Modifier dans le pipeline</Link>}
           </div>
         }
       />

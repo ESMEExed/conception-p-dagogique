@@ -21,7 +21,7 @@ export function ChoixStatut({ programmeId, statut }: { programmeId: string; stat
           {STATUTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </label>
-      <button disabled={enCours} className="rounded-full bg-bleu px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Appliquer</button>
+      <button disabled={enCours} className="rounded-xl bg-bleu px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Appliquer</button>
       {etat.ok && <p role="status" className="w-full text-sm text-bleu">{etat.ok}</p>}
       {etat.erreur && <p role="alert" className="w-full text-sm text-framboise-fonce">{etat.erreur}</p>}
     </form>
@@ -53,7 +53,7 @@ export function Formateurs({ programmeId, attribues, disponibles }: { programmeI
           <select name="profil_id" aria-label="Formateur à attribuer" className={`${champ} min-w-0 flex-1`}>
             {disponibles.map((f) => <option key={f.id} value={f.id}>{f.nom || f.email}</option>)}
           </select>
-          <button disabled={enCours} className="rounded-full bg-nuit px-4 py-2 text-sm font-bold text-white">Attribuer</button>
+          <button disabled={enCours} className="rounded-xl bg-nuit px-4 py-2 text-sm font-bold text-white">Attribuer</button>
         </form>
       )}
       {etat.erreur && <p role="alert" className="text-sm text-framboise-fonce">{etat.erreur}</p>}

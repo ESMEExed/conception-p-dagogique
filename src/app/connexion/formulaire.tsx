@@ -3,7 +3,7 @@ import { useActionState } from "react";
 import { connecterMotDePasse, envoyerLienMagique, type EtatConnexion } from "./actions";
 
 const champ = "rounded-xl border-2 border-gris bg-white px-4 py-3 text-nuit focus:border-bleu";
-const bouton = "mt-2 rounded-full bg-bleu px-6 py-3 font-bold text-white transition hover:bg-nuit disabled:opacity-60";
+const bouton = "mt-2 rounded-xl bg-bleu px-6 py-3 font-bold text-white transition hover:bg-nuit disabled:opacity-60";
 
 export function FormulaireMotDePasse() {
   const [etat, action, enCours] = useActionState<EtatConnexion, FormData>(connecterMotDePasse, { statut: "initial" });

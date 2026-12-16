@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { exigerRole } from "@/lib/auth";
 import { supabaseServeur } from "@/lib/supabase/server";
 import { chargerFiche } from "@/lib/programmes";
+import { Icone } from "@/components/icone";
 import { Carte, EnTete, LIBELLES_STATUTS, Pastille } from "@/components/ui";
 import { FicheProgramme } from "@/components/fiche-programme";
 import { controler } from "@/lib/fiche/regles";
@@ -12,7 +13,8 @@ import { ChoixStatut, Formateurs } from "./pilotage";
 import { DepotFichiers } from "@/components/formation/depot-fichiers";
 import { fichiersDeposes } from "@/lib/livrables/fichiers";
 
-const bouton = "rounded-full px-5 py-2.5 font-bold";
+const bouton = "rounded-xl px-4 py-2.5 text-sm font-bold";
+const exportBtn = "rounded-lg px-3 py-1.5 text-sm font-bold text-nuit hover:bg-bleu hover:text-white";
 
 export default async function PageProgramme({ params }: PageProps<"/programmes/[id]">) {
   const profil = await exigerRole();
@@ -45,14 +47,22 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
         sousTitre={titre}
         actions={
           p.fiche && (
-            <div className="flex flex-wrap gap-2">
-              <Link href={`/programmes/${p.id}/editer`} className={`${bouton} bg-nuit text-white hover:bg-bleu`}>{editable ? "Modifier la fiche" : "Sections et commentaires"}</Link>
-              <Link href={`/programmes/${p.id}/pipeline`} className={`${bouton} bg-prune text-white hover:bg-violet`}>Pipeline de conception</Link>
-              <a href={`/api/programmes/${p.id}/pdf`} className={`${bouton} bg-bleu text-white hover:bg-nuit`}>Exporter en PDF</a>
-              <a href={`/api/programmes/${p.id}/docx`} className={`${bouton} bg-framboise text-nuit hover:bg-rose`}>Exporter en Word</a>
-              <a href={`/api/programmes/${p.id}/pptx`} className={`${bouton} bg-sable text-nuit hover:bg-rose`}>Exporter en PowerPoint</a>
-              <Link href={`/impression/programmes/${p.id}`} target="_blank" className={`${bouton} border-2 border-bleu text-bleu`}>Aperçu impression</Link>
-              <Link href={`/impression/programmes/${p.id}?format=catalogue`} target="_blank" className={`${bouton} border-2 border-gris text-texte`}>Page catalogue</Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href={`/programmes/${p.id}/editer`} className={`${bouton} bg-bleu text-white hover:bg-nuit`}>{editable ? "Modifier la fiche" : "Sections et commentaires"}</Link>
+              <Link href={`/programmes/${p.id}/pipeline`} className={`${bouton} flex items-center gap-2 bg-gradient-to-r from-prune to-framboise text-white`}>
+                <Icone nom="etincelle" className="h-4 w-4" />Pipeline de conception
+              </Link>
+              <div role="group" aria-label="Exporter la fiche" className="flex items-center rounded-xl border border-gris bg-white p-1 shadow-sm">
+                <span className="px-2 text-xs font-bold uppercase tracking-wider text-texte">Exporter</span>
+                <a href={`/api/programmes/${p.id}/pdf`} aria-label="Exporter en PDF" className={exportBtn}>PDF</a>
+                <a href={`/api/programmes/${p.id}/docx`} aria-label="Exporter en Word" className={exportBtn}>Word</a>
+                <a href={`/api/programmes/${p.id}/pptx`} aria-label="Exporter en PowerPoint" className={exportBtn}>PowerPoint</a>
+              </div>
+              <div role="group" aria-label="Aperçus" className="flex items-center rounded-xl border border-gris bg-white p-1 shadow-sm">
+                <span className="px-2 text-xs font-bold uppercase tracking-wider text-texte">Aperçu</span>
+                <Link href={`/impression/programmes/${p.id}`} target="_blank" aria-label="Aperçu impression" className={exportBtn}>Impression</Link>
+                <Link href={`/impression/programmes/${p.id}?format=catalogue`} target="_blank" aria-label="Page catalogue" className={exportBtn}>Catalogue</Link>
+              </div>
             </div>
           )
         }

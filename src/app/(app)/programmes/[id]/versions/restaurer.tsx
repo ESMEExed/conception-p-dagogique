@@ -8,7 +8,7 @@ export function BoutonRestaurer({ programmeId, numero }: { programmeId: string; 
     <form action={action} className="flex items-center gap-3">
       <input type="hidden" name="programme_id" value={programmeId} />
       <input type="hidden" name="numero" value={numero} />
-      <button disabled={enCours} className="rounded-full bg-bleu px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+      <button disabled={enCours} className="rounded-xl bg-bleu px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
         {enCours ? "Restauration…" : `Restaurer la version ${numero}`}
       </button>
       {etat.ok && <p role="status" className="text-sm text-bleu">{etat.ok}</p>}

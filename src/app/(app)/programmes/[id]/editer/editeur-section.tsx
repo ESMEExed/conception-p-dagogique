@@ -38,7 +38,7 @@ type Props = {
   commentaires: Commentaire[];
 };
 
-const bouton = "rounded-full px-4 py-2 text-sm font-bold disabled:opacity-50";
+const bouton = "rounded-xl px-4 py-2 text-sm font-bold disabled:opacity-50";
 const champ = "w-full rounded-xl border-2 border-gris bg-white px-3 py-2";
 
 export function EditeurSection(p: Props) {

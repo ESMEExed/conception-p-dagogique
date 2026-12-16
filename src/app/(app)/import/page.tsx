@@ -37,7 +37,7 @@ export default async function PageImport() {
       <Carte className="mt-6 p-0">
         <h2 className="px-5 pt-5 text-xl font-extrabold text-nuit">Imports récents</h2>
         <table className="mt-3 w-full text-left">
-          <thead className="bg-rose/60 text-sm">
+          <thead className="entete-tableau">
             <tr><th className="px-5 py-3">Fichier</th><th>Type</th><th>Lignes lues</th><th>Par</th><th>Date</th><th className="pr-5">État</th></tr>
           </thead>
           <tbody className="divide-y divide-gris">

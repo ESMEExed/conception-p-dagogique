@@ -35,13 +35,13 @@ export function FormulaireConsigne(props: {
         </label>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button disabled={enCours} onClick={() => setRetour(null)} className="rounded-full bg-bleu px-5 py-2 font-bold text-white hover:bg-nuit disabled:opacity-50">Enregistrer</button>
+        <button disabled={enCours} onClick={() => setRetour(null)} className="rounded-xl bg-bleu px-5 py-2 font-bold text-white hover:bg-nuit disabled:opacity-50">Enregistrer</button>
         {props.personnalisee && (
           <button
             type="button"
             disabled={reinit}
             onClick={() => demarrer(async () => setRetour(await reinitialiser(props.code)))}
-            className="rounded-full border-2 border-bleu px-4 py-1.5 text-sm font-bold text-bleu hover:bg-bleu hover:text-white disabled:opacity-50"
+            className="rounded-xl border-2 border-bleu px-4 py-1.5 text-sm font-bold text-bleu hover:bg-bleu hover:text-white disabled:opacity-50"
           >
             Revenir au brouillon livré
           </button>

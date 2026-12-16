@@ -87,7 +87,7 @@ export default async function PageNoteVeille({ params }: PageProps<"/veille/[id]
               <p className="text-texte">Aucune idée ne s’appuie encore sur cette note.</p>
             )}
             {equipe && !note.aucune_source && (
-              <Link href={`/idees/generer?veille=${note.id}`} className="mt-4 inline-block rounded-full bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit">
+              <Link href={`/idees/generer?veille=${note.id}`} className="mt-4 inline-block rounded-xl bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit">
                 Générer des idées à partir de cette note
               </Link>
             )}
@@ -114,7 +114,7 @@ export default async function PageNoteVeille({ params }: PageProps<"/veille/[id]
             <Carte className="space-y-3">
               <form action={changerStatutVeille.bind(null, note.id)} className="flex flex-wrap gap-2">
                 {(Object.keys(STATUTS_NOTE) as (keyof typeof STATUTS_NOTE)[]).filter((s) => s !== note.statut).map((s) => (
-                  <button key={s} name="statut" value={s} className="rounded-full border-2 border-bleu px-4 py-1.5 text-sm font-bold text-bleu hover:bg-bleu hover:text-white">
+                  <button key={s} name="statut" value={s} className="rounded-xl border-2 border-bleu px-4 py-1.5 text-sm font-bold text-bleu hover:bg-bleu hover:text-white">
                     {s === "archivee" ? "Archiver" : s === "lue" ? "Marquer comme lue" : "Marquer comme nouvelle"}
                   </button>
                 ))}

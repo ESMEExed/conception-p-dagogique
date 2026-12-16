@@ -87,7 +87,7 @@ export function FormulaireGeneration({ thematiques, iaDisponible, depart }: { th
       <div className="flex flex-wrap items-center gap-4">
         <button
           disabled={enCours || !iaDisponible}
-          className="rounded-full bg-bleu px-6 py-3 font-bold text-white hover:bg-nuit disabled:opacity-60"
+          className="rounded-xl bg-bleu px-6 py-3 font-bold text-white hover:bg-nuit disabled:opacity-60"
         >
           {enCours ? "Conception en cours…" : "Générer la fiche"}
         </button>

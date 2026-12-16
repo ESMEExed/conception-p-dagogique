@@ -22,7 +22,7 @@ export function NouveauJeton({ urlMcp }: { urlMcp: string }) {
             <option value="aucune">Sans expiration</option>
           </select>
         </label>
-        <button disabled={enCours} className="rounded-full bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit disabled:opacity-60">
+        <button disabled={enCours} className="rounded-xl bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit disabled:opacity-60">
           {enCours ? "Création…" : "Créer un jeton"}
         </button>
       </form>
@@ -34,7 +34,7 @@ export function NouveauJeton({ urlMcp }: { urlMcp: string }) {
           <p className="text-sm">Pour Claude Code, dans un terminal :</p>
           <code className="block break-all rounded-lg bg-white p-3 text-sm">{commande}</code>
           <button type="button" onClick={() => navigator.clipboard.writeText(commande).then(() => setCopie(true))}
-            className="rounded-full border-2 border-bleu px-4 py-1.5 text-sm font-bold text-bleu hover:bg-bleu hover:text-white">
+            className="rounded-xl border-2 border-bleu px-4 py-1.5 text-sm font-bold text-bleu hover:bg-bleu hover:text-white">
             {copie ? "Commande copiée" : "Copier la commande"}
           </button>
           <p className="text-sm text-texte">Ne le collez ni dans un e-mail ni dans une conversation : il donne accès à ESME Forge avec vos droits. En cas de doute, révoquez-le.</p>

@@ -53,7 +53,7 @@ export function FormulaireGenerationIdees({ notes, iaDisponible, preselection = 
       </div>
 
       <div className="flex flex-wrap items-center gap-4">
-        <button disabled={enCours || !iaDisponible} className="rounded-full bg-bleu px-6 py-3 font-bold text-white hover:bg-nuit disabled:opacity-60">
+        <button disabled={enCours || !iaDisponible} className="rounded-xl bg-bleu px-6 py-3 font-bold text-white hover:bg-nuit disabled:opacity-60">
           {enCours ? "Idéation en cours…" : "Générer et noter les idées"}
         </button>
         {enCours && <p role="status" className="text-texte">Claude propose, argumente et note les idées : comptez une à deux minutes.</p>}

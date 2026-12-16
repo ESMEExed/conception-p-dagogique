@@ -26,13 +26,13 @@ export function LancementVeille({ iaDisponible, enCours }: { iaDisponible: boole
     <form action={action} className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <button name="flux" value="tous" disabled={envoi || !iaDisponible || tousOccupes}
-          className="rounded-full bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit disabled:opacity-60">
+          className="rounded-xl bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit disabled:opacity-60">
           Lancer les 5 flux
         </button>
         {FLUX_ACTIFS.map((f) => (
           <button key={f} name="flux" value={f} disabled={envoi || !iaDisponible || enCours.includes(f)}
             title={enCours.includes(f) ? "Recherche déjà en cours pour ce flux" : undefined}
-            className="rounded-full border-2 border-bleu px-4 py-2 text-sm font-bold text-bleu hover:bg-bleu hover:text-white disabled:opacity-60">
+            className="rounded-xl border-2 border-bleu px-4 py-2 text-sm font-bold text-bleu hover:bg-bleu hover:text-white disabled:opacity-60">
             {FLUX[f].libelle}{enCours.includes(f) ? " (en cours…)" : ""}
           </button>
         ))}

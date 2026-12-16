@@ -18,7 +18,7 @@ export default async function PageJournal() {
       <EnTete titre="Journal des actions" sousTitre="Qui a fait quoi, et quand. Les 200 dernières actions." />
       <Carte className="p-0">
         <table className="w-full text-left text-sm">
-          <thead className="bg-rose/60"><tr><th className="px-5 py-3">Date</th><th>Utilisateur</th><th>Action</th><th>Objet</th><th className="pr-5">Détails</th></tr></thead>
+          <thead className="entete-tableau"><tr><th className="px-5 py-3">Date</th><th>Utilisateur</th><th>Action</th><th>Objet</th><th className="pr-5">Détails</th></tr></thead>
           <tbody className="divide-y divide-gris">
             {lignes?.map((l) => (
               <tr key={l.id}>

@@ -4,8 +4,9 @@ export function EnTete({ titre, sousTitre, actions }: { titre: string; sousTitre
   return (
     <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-3xl font-extrabold text-bleu">{titre}</h1>
-        {sousTitre && <p className="mt-1 max-w-3xl text-texte">{sousTitre}</p>}
+        <h1 className="text-3xl font-extrabold tracking-tight text-bleu">{titre}</h1>
+        <span aria-hidden="true" className="mt-2 block h-1 w-12 rounded-full bg-gradient-to-r from-framboise to-lilas" />
+        {sousTitre && <p className="mt-3 max-w-3xl text-texte">{sousTitre}</p>}
       </div>
       {actions}
     </header>
@@ -14,17 +15,17 @@ export function EnTete({ titre, sousTitre, actions }: { titre: string; sousTitre
 
 export function Carte({ children, className = "" }: { children: ReactNode; className?: string }) {
   const fond = /(^|\s)bg-/.test(className) ? "" : "bg-white";
-  return <section className={`rounded-2xl p-6 shadow-sm ${fond} ${className}`}>{children}</section>;
+  return <section className={`rounded-2xl border border-white/70 p-6 shadow-[0_1px_2px_rgba(22,34,89,0.04),0_8px_24px_-12px_rgba(22,34,89,0.12)] ${fond} ${className}`}>{children}</section>;
 }
 
 export function Pastille({ children, ton = "bleu" }: { children: ReactNode; ton?: "bleu" | "framboise" | "gris" | "prune" }) {
   const tons = {
-    bleu: "bg-bleu text-white",
-    framboise: "bg-framboise text-nuit",
-    gris: "bg-gris text-nuit",
-    prune: "bg-prune text-white",
+    bleu: "bg-bleu/10 text-bleu ring-bleu/20",
+    framboise: "bg-framboise/15 text-framboise-fonce ring-framboise/30",
+    gris: "bg-gris/50 text-nuit ring-gris",
+    prune: "bg-prune/10 text-prune ring-prune/20",
   };
-  return <span className={`inline-block rounded-full px-3 py-0.5 text-xs font-bold ${tons[ton]}`}>{children}</span>;
+  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ring-1 ring-inset ${tons[ton]}`}>{children}</span>;
 }
 
 /** Module prévu à une étape ultérieure du plan. */

@@ -19,7 +19,7 @@ export default async function PageConsignesPipeline() {
       <EnTete
         titre="Consignes du pipeline"
         sousTitre="Les 16 étapes PROMPT4 → PROMPT19 appliquées à chaque programme. L’ordre et le format de sortie sont fixes ; la consigne et le modèle sont modifiables."
-        actions={<Link href="/reglages" className="rounded-full border-2 border-bleu px-5 py-2 font-bold text-bleu">Retour aux réglages</Link>}
+        actions={<Link href="/reglages" className="rounded-xl border-2 border-bleu px-5 py-2 font-bold text-bleu">Retour aux réglages</Link>}
       />
       <Carte className="mb-6 border-l-8 border-framboise">
         <p>

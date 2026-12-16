@@ -38,7 +38,7 @@ export function SupprimerFormation({ id, titre }: { id: string; titre: string })
             if (r?.erreur) setErreur(r.erreur);
           });
         }}
-        className="rounded-full border-2 border-framboise-fonce px-3 py-1 text-sm font-bold text-framboise-fonce hover:bg-framboise-fonce hover:text-white disabled:opacity-50"
+        className="rounded-lg border-2 border-framboise-fonce px-3 py-1 text-sm font-bold text-framboise-fonce hover:bg-framboise-fonce hover:text-white disabled:opacity-50"
       >
         {enCours ? "Suppression…" : "Supprimer"}
       </button>

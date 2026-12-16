@@ -4,7 +4,7 @@ import { genererNumero, modifierNumero, repondreQuiz, type EtatEdition, type Eta
 import type { Question, Rubrique } from "@/lib/newsletter/regles";
 
 const champ = "rounded-xl border-2 border-gris bg-white px-3 py-2 font-normal";
-const bouton = "rounded-full bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit disabled:opacity-60";
+const bouton = "rounded-xl bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit disabled:opacity-60";
 
 export function FormulaireGeneration({ debut, fin, iaDisponible }: { debut: string; fin: string; iaDisponible: boolean }) {
   const [etat, action, enCours] = useActionState<EtatGeneration, FormData>(genererNumero, {});

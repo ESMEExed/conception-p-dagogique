@@ -58,10 +58,10 @@ export default async function PageFormations({ searchParams }: PageProps<"/progr
                 <option value="publie">Formations publiées</option>
                 <option value="valide">Publiées et validées pédagogie</option>
               </select>
-              <button className="rounded-full bg-nuit px-4 py-2 text-sm font-bold text-white hover:bg-bleu">Exporter</button>
+              <button className="rounded-xl bg-nuit px-4 py-2 text-sm font-bold text-white hover:bg-bleu">Exporter</button>
             </form>
-            <Link href="/import" className="rounded-full bg-rose px-5 py-2.5 font-bold text-nuit hover:bg-framboise">Importer</Link>
-            <Link href="/programmes/nouveau" className="rounded-full bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit">Nouvelle formation</Link>
+            <Link href="/import" className="rounded-xl border-2 border-bleu/20 bg-white px-5 py-2.5 font-bold text-bleu hover:border-bleu">Importer</Link>
+            <Link href="/programmes/nouveau" className="rounded-xl bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit">Nouvelle formation</Link>
           </div>
         )}
       />
@@ -91,7 +91,7 @@ export default async function PageFormations({ searchParams }: PageProps<"/progr
             </select>
           </label>
           <div className="flex gap-2">
-            <button className="rounded-full bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit">Filtrer</button>
+            <button className="rounded-xl bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit">Filtrer</button>
             {filtre && <Link href="/programmes" className="rounded-full border-2 border-gris px-4 py-2 font-semibold">Effacer</Link>}
           </div>
         </form>
@@ -105,7 +105,7 @@ export default async function PageFormations({ searchParams }: PageProps<"/progr
           {formations.length} formation{formations.length > 1 ? "s" : ""}{filtre ? ` sur ${toutes.length}` : ""}
         </p>
         <table className="w-full text-left">
-          <thead className="bg-rose/60 text-sm">
+          <thead className="entete-tableau">
             <tr>
               <th className="px-5 py-3">Réf.</th><th>Intitulé</th><th>Type</th><th>Domaine</th><th>Durée</th><th>Statut</th>
               {equipe && <th className="pr-5"><span className="sr-only">Actions</span></th>}

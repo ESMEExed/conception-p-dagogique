@@ -50,7 +50,7 @@ export default async function PageNewsletter({ params }: PageProps<"/newsletters
             {statut === "echec" ? `La rédaction a échoué : ${n.erreur ?? "motif inconnu"}` : "La rédaction s’est interrompue (le serveur s’est arrêté avant la fin)."}
           </p>
           <form action={supprimerNumero.bind(null, id)}>
-            <button className="rounded-full border-2 border-framboise px-5 py-2 font-bold text-framboise-fonce hover:bg-framboise hover:text-white">Supprimer et revenir à la liste</button>
+            <button className="rounded-xl border-2 border-framboise px-5 py-2 font-bold text-framboise-fonce hover:bg-framboise hover:text-white">Supprimer et revenir à la liste</button>
           </form>
         </Carte>
       )}
@@ -61,10 +61,10 @@ export default async function PageNewsletter({ params }: PageProps<"/newsletters
           {bloquants.map((b) => <p key={b} className="font-semibold text-framboise-fonce">{b}</p>)}
           <div className="mt-3 flex flex-wrap gap-3">
             <form action={publierNumero.bind(null, id)}>
-              <button disabled={bloquants.length > 0} className="rounded-full bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit disabled:opacity-60">Publier pour les formateurs</button>
+              <button disabled={bloquants.length > 0} className="rounded-xl bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit disabled:opacity-60">Publier pour les formateurs</button>
             </form>
             <form action={supprimerNumero.bind(null, id)}>
-              <button className="rounded-full border-2 border-framboise px-5 py-2 font-bold text-framboise-fonce hover:bg-framboise hover:text-white">Supprimer le brouillon</button>
+              <button className="rounded-xl border-2 border-framboise px-5 py-2 font-bold text-framboise-fonce hover:bg-framboise hover:text-white">Supprimer le brouillon</button>
             </form>
           </div>
         </Carte>

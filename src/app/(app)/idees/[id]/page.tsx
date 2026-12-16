@@ -146,12 +146,12 @@ export default async function PageIdee({ params }: PageProps<"/idees/[id]">) {
                 <div className="space-y-2 border-t-2 border-gris pt-4">
                   <p className="font-semibold">Développer en programme</p>
                   {iaConfiguree() && (
-                    <Link href={`/programmes/nouveau?idee=${idee.id}`} className="block rounded-full bg-bleu px-4 py-2 text-center text-sm font-bold text-white hover:bg-nuit">
+                    <Link href={`/programmes/nouveau?idee=${idee.id}`} className="block rounded-xl bg-bleu px-4 py-2 text-center text-sm font-bold text-white hover:bg-nuit">
                       Concevoir la fiche avec Claude
                     </Link>
                   )}
                   <form action={developperEnBrouillon.bind(null, idee.id)}>
-                    <button disabled={!idee.thematique} className="w-full rounded-full border-2 border-bleu px-4 py-1.5 text-sm font-bold text-bleu hover:bg-bleu hover:text-white disabled:opacity-50">
+                    <button disabled={!idee.thematique} className="w-full rounded-xl border-2 border-bleu px-4 py-1.5 text-sm font-bold text-bleu hover:bg-bleu hover:text-white disabled:opacity-50">
                       Créer un brouillon de fiche
                     </button>
                   </form>

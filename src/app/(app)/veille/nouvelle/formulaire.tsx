@@ -95,7 +95,7 @@ export function FormulaireNote({ thematiques }: { thematiques: { code: string; l
         </label>
       </div>
 
-      <button disabled={enCours} className="rounded-full bg-bleu px-6 py-3 font-bold text-white hover:bg-nuit disabled:opacity-60">
+      <button disabled={enCours} className="rounded-xl bg-bleu px-6 py-3 font-bold text-white hover:bg-nuit disabled:opacity-60">
         {enCours ? "Enregistrement…" : "Enregistrer la note"}
       </button>
     </form>

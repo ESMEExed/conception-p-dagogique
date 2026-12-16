@@ -98,7 +98,7 @@ const estExpire = (expireLe: string | null) => Boolean(expireLe && Date.parse(ex
 function TableJetons({ jetons, avecProprietaire = false }: { jetons: (Jeton & { profils?: { nom: string; email: string } })[]; avecProprietaire?: boolean }) {
   return (
     <table className="mt-3 w-full text-left text-sm">
-      <thead className="bg-rose/60">
+      <thead className="entete-tableau">
         <tr>
           <th className="px-5 py-2">Nom</th>
           {avecProprietaire && <th className="px-5 py-2">Compte</th>}

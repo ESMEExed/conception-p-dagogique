@@ -26,7 +26,7 @@ export function FormulaireCompte() {
           {ROLES.map((r) => <option key={r} value={r}>{LIBELLES_ROLES[r]}</option>)}
         </select>
       </label>
-      <button disabled={enCours} className="rounded-full bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit disabled:opacity-60">
+      <button disabled={enCours} className="rounded-xl bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit disabled:opacity-60">
         {enCours ? "Création…" : "Créer le compte"}
       </button>
       {etat.ok && (

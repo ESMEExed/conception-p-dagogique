@@ -14,14 +14,14 @@ export function FormulaireDepot() {
           name="fichier"
           required
           accept=".xlsx,.csv,.docx,.pdf"
-          className="rounded-xl border-2 border-dashed border-gris bg-white px-4 py-6 font-normal file:mr-4 file:rounded-full file:border-0 file:bg-rose file:px-4 file:py-2 file:font-bold file:text-nuit"
+          className="rounded-xl border-2 border-dashed border-gris bg-white px-4 py-6 font-normal file:mr-4 file:rounded-xl file:border-0 file:bg-rose file:px-4 file:py-2 file:font-bold file:text-nuit"
         />
         <span className="text-sm font-normal text-texte">
           Excel (.xlsx), CSV, Word (.docx) ou PDF, 4 Mo au maximum. Le fichier n’est pas conservé : seules les lignes lues le sont.
         </span>
       </label>
       <div className="flex items-center gap-4">
-        <button disabled={enCours} className="rounded-full bg-bleu px-6 py-3 font-bold text-white hover:bg-nuit disabled:opacity-60">
+        <button disabled={enCours} className="rounded-xl bg-bleu px-6 py-3 font-bold text-white hover:bg-nuit disabled:opacity-60">
           {enCours ? "Lecture du fichier…" : "Lire le fichier"}
         </button>
       </div>
@@ -34,7 +34,7 @@ export function FormulaireDepot() {
 export function Envoyer({ children, enCours, className = "" }: { children: React.ReactNode; enCours: string; className?: string }) {
   const { pending } = useFormStatus();
   return (
-    <button disabled={pending} className={`rounded-full px-5 py-2.5 font-bold disabled:opacity-60 ${className}`}>
+    <button disabled={pending} className={`rounded-xl px-5 py-2.5 font-bold disabled:opacity-60 ${className}`}>
       {pending ? enCours : children}
     </button>
   );

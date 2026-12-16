@@ -71,7 +71,7 @@ export async function PageLivrable({ id, rubrique, titre, presentation, types, l
                   <p className="break-words text-lg font-extrabold text-nuit">{final.nom}</p>
                   <p className="text-sm text-texte">Déjà au format ESME et complète : c’est le document à remettre pour cette formation.</p>
                 </div>
-                <a href={`/api/programmes/${id}/fichiers/${final.id}`} className="rounded-full bg-framboise px-5 py-2.5 font-bold text-white hover:bg-framboise-fonce">Télécharger la version finale</a>
+                <a href={`/api/programmes/${id}/fichiers/${final.id}`} className="rounded-xl bg-framboise px-5 py-2.5 font-bold text-white hover:bg-framboise-fonce">Télécharger la version finale</a>
               </div>
             </Carte>
           )}

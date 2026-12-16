@@ -84,7 +84,7 @@ export function DepotFichiers({ id, rubrique, fichiers, peutDeposer, peutSupprim
           <svg viewBox="0 0 24 24" aria-hidden="true" className={`h-8 w-8 fill-none stroke-2 ${survol ? "stroke-framboise" : "stroke-bleu"}`}><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" /></svg>
           <p className="font-semibold">Glissez vos fichiers ici</p>
           <p className="text-sm text-texte">PowerPoint, Word, Excel, PDF, images… 50 Mo au plus</p>
-          <button type="button" onClick={() => champ.current?.click()} className="mt-1 rounded-full bg-bleu px-5 py-2 text-sm font-bold text-white hover:bg-nuit">
+          <button type="button" onClick={() => champ.current?.click()} className="mt-1 rounded-xl bg-bleu px-5 py-2 text-sm font-bold text-white hover:bg-nuit">
             Choisir un fichier
           </button>
           <input ref={champ} type="file" multiple className="sr-only" aria-label={`Déposer un fichier – ${titre}`} onChange={(e) => e.target.files && void deposer(e.target.files)} />
@@ -111,7 +111,7 @@ export function DepotFichiers({ id, rubrique, fichiers, peutDeposer, peutSupprim
                 </div>
               </div>
               <div className="mt-2 flex items-center justify-end gap-1">
-                <a href={`/api/programmes/${id}/fichiers/${f.id}`} className="shrink-0 rounded-full border-2 border-bleu px-3 py-1 text-sm font-bold text-bleu hover:bg-bleu hover:text-white">Télécharger</a>
+                <a href={`/api/programmes/${id}/fichiers/${f.id}`} className="shrink-0 rounded-lg border-2 border-bleu px-3 py-1 text-sm font-bold text-bleu hover:bg-bleu hover:text-white">Télécharger</a>
                 {peutMarquerFinal && (
                   <button
                     type="button"

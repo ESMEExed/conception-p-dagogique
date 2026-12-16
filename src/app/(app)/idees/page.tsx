@@ -28,15 +28,15 @@ export default async function PageIdees({ searchParams }: PageProps<"/idees">) {
         sousTitre="Des pistes dans le périmètre ESME, notées sur 100 selon six critères pondérés, argumentées et reliées à la veille."
         actions={
           <div className="flex flex-wrap gap-3">
-            <a href={`/idees/export${requete ? `?${requete}` : ""}`} className="rounded-full bg-rose px-5 py-2.5 font-bold text-nuit hover:bg-framboise">
+            <a href={`/idees/export${requete ? `?${requete}` : ""}`} className="rounded-xl bg-rose px-5 py-2.5 font-bold text-nuit hover:bg-framboise">
               Exporter en Excel
             </a>
             {estEquipe(profil.role) && (
               <>
-                <Link href="/idees/nouvelle" className="rounded-full border-2 border-bleu px-5 py-2 font-bold text-bleu hover:bg-bleu hover:text-white">
+                <Link href="/idees/nouvelle" className="rounded-xl border-2 border-bleu px-5 py-2 font-bold text-bleu hover:bg-bleu hover:text-white">
                   Saisir une idée
                 </Link>
-                <Link href="/idees/generer" className="rounded-full bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit">
+                <Link href="/idees/generer" className="rounded-xl bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit">
                   Générer des idées
                 </Link>
               </>
@@ -70,13 +70,13 @@ export default async function PageIdees({ searchParams }: PageProps<"/idees">) {
             {ENJEUX.map((e) => <option key={e}>{e}</option>)}
           </select>
         </label>
-        <button className="rounded-full bg-nuit px-4 py-1.5 text-sm font-bold text-white">Filtrer</button>
+        <button className="rounded-xl bg-nuit px-4 py-1.5 text-sm font-bold text-white">Filtrer</button>
         {requete && <Link href="/idees" className="text-sm font-semibold text-bleu underline">Effacer les filtres</Link>}
       </form>
 
       <Carte className="overflow-x-auto p-0">
         <table className="w-full text-left">
-          <thead className="bg-rose/60 text-sm">
+          <thead className="entete-tableau">
             <tr>
               <th className="px-5 py-3">Idée</th><th className="pr-4">Catalogue</th><th className="pr-4">Enjeu</th><th className="pr-4">Thém.</th>
               <th className="w-48">Note /100</th><th className="pr-5">Statut</th>

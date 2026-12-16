@@ -55,7 +55,12 @@
 a, button, summary, input, select, textarea {
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
-button:not(:disabled):active, a.rounded-full:active {
+main a.rounded-xl[class*="font-bold"][class*="bg-"]:not([aria-current]):hover,
+main button.rounded-xl[class*="font-bold"][class*="bg-"]:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--color-nuit) 45%, transparent);
+}
+button:not(:disabled):active, a.rounded-full:active, main a.rounded-xl:active {
   transform: scale(0.97);
 }
 
@@ -71,6 +76,59 @@ html,
 body {
   background: var(--color-creme);
   color: var(--color-nuit);
+}
+
+/* Fond de l'application : halos très doux aux couleurs ESME sur crème */
+.fond-app {
+  background:
+    radial-gradient(60rem 30rem at 100% -10%, color-mix(in srgb, var(--color-rose) 28%, transparent), transparent 70%),
+    radial-gradient(50rem 28rem at 0% 0%, color-mix(in srgb, var(--color-gris) 55%, transparent), transparent 70%),
+    var(--color-creme);
+  background-attachment: fixed;
+}
+
+/* Cartes et liens-cartes : élévation au survol */
+.carte-survol {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.carte-survol:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px -12px color-mix(in srgb, var(--color-nuit) 25%, transparent);
+}
+
+/* En-têtes de tableaux : sobres, en petites capitales */
+.entete-tableau {
+  background: color-mix(in srgb, var(--color-creme) 85%, white);
+  border-bottom: 1px solid var(--color-gris);
+}
+.entete-tableau th {
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+  padding-right: 1rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-texte);
+}
+table:has(> .entete-tableau) > tbody > tr {
+  transition: background-color 0.15s ease;
+}
+table:has(> .entete-tableau) > tbody > tr:hover {
+  background: color-mix(in srgb, var(--color-creme) 70%, white);
+}
+
+/* Texte en dégradé ESME (titres d'accueil) */
+.texte-degrade {
+  background: linear-gradient(90deg, var(--color-bleu), var(--color-prune) 55%, var(--color-framboise));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.trame-claire {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.35) 1px, transparent 1px);
+  background-size: 16px 16px;
 }
 
 /* Trame de points de la charte, en fond discret */

@@ -34,7 +34,7 @@ export default async function PageVeille({ searchParams }: PageProps<"/veille">)
         titre="Veille"
         sousTitre={`${FLUX_ACTIFS.map((f) => FLUX[f].libelle).join(", ")} : des notes sourcées pour nourrir l’idéation. Pas d’URL, pas de fait.`}
         actions={equipe && (
-          <Link href="/veille/nouvelle" className="rounded-full border-2 border-bleu px-5 py-2 font-bold text-bleu hover:bg-bleu hover:text-white">
+          <Link href="/veille/nouvelle" className="rounded-xl border-2 border-bleu px-5 py-2 font-bold text-bleu hover:bg-bleu hover:text-white">
             Saisir une note
           </Link>
         )}
@@ -93,7 +93,7 @@ export default async function PageVeille({ searchParams }: PageProps<"/veille">)
         <label className="flex flex-col gap-1 text-sm font-semibold">Titre contient
           <input name="q" defaultValue={filtres.q ?? ""} className={champ} />
         </label>
-        <button className="rounded-full bg-nuit px-4 py-1.5 text-sm font-bold text-white">Filtrer</button>
+        <button className="rounded-xl bg-nuit px-4 py-1.5 text-sm font-bold text-white">Filtrer</button>
         {filtre && <Link href="/veille" className="text-sm font-semibold text-bleu underline">Effacer les filtres</Link>}
       </form>
 
@@ -145,7 +145,7 @@ function Historique({ executions }: { executions: Execution[] }) {
   return (
     <Carte className="overflow-x-auto p-0">
       <table className="w-full text-left text-sm">
-        <thead className="bg-rose/60">
+        <thead className="entete-tableau">
           <tr>
             <th className="px-4 py-2">Date</th><th className="px-4 py-2">Flux</th><th className="px-4 py-2">Déclencheur</th>
             <th className="px-4 py-2">Statut</th><th className="px-4 py-2">Faits retenus</th><th className="px-4 py-2">Faits écartés</th><th className="px-4 py-2">Détail</th>

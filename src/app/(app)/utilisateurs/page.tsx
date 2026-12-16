@@ -20,7 +20,7 @@ export default async function PageUtilisateurs() {
       </Carte>
       <Carte className="p-0">
         <table className="w-full text-left">
-          <thead className="bg-rose/60 text-sm"><tr><th className="px-5 py-3">Nom</th><th>E-mail</th><th>Rôle</th><th className="px-4">Statut</th><th className="pr-5">Mot de passe</th></tr></thead>
+          <thead className="entete-tableau"><tr><th className="px-5 py-3">Nom</th><th>E-mail</th><th>Rôle</th><th className="px-4">Statut</th><th className="pr-5">Mot de passe</th></tr></thead>
           <tbody className="divide-y divide-gris">
             {profils?.map((p) => (
               <tr key={p.id} className={p.actif ? "" : "opacity-50"}>

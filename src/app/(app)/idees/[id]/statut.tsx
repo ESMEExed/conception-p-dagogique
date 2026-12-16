@@ -10,13 +10,13 @@ export function ChangerStatut({ id, statut, verrouillee }: { id: string; statut:
     <form action={action} className="space-y-3">
       <div className="flex flex-wrap gap-2">
         {statut !== "retenue" && (
-          <button name="statut" value="retenue" disabled={enCours} className="rounded-full bg-bleu px-4 py-2 text-sm font-bold text-white hover:bg-nuit">Retenir</button>
+          <button name="statut" value="retenue" disabled={enCours} className="rounded-xl bg-bleu px-4 py-2 text-sm font-bold text-white hover:bg-nuit">Retenir</button>
         )}
         {statut !== "proposee" && (
-          <button name="statut" value="proposee" disabled={enCours} className="rounded-full border-2 border-bleu px-4 py-1.5 text-sm font-bold text-bleu">Remettre en proposition</button>
+          <button name="statut" value="proposee" disabled={enCours} className="rounded-xl border-2 border-bleu px-4 py-1.5 text-sm font-bold text-bleu">Remettre en proposition</button>
         )}
         {statut !== "rejetee" && !rejet && (
-          <button type="button" onClick={() => setRejet(true)} className="rounded-full bg-framboise px-4 py-2 text-sm font-bold text-nuit">Rejeter…</button>
+          <button type="button" onClick={() => setRejet(true)} className="rounded-xl bg-framboise px-4 py-2 text-sm font-bold text-nuit">Rejeter…</button>
         )}
       </div>
       {rejet && (
@@ -24,7 +24,7 @@ export function ChangerStatut({ id, statut, verrouillee }: { id: string; statut:
           <label className="flex flex-col gap-1 text-sm font-semibold">Motif du rejet
             <input name="motif" required className="rounded-xl border-2 border-gris px-3 py-2 font-normal" placeholder="Ex. : public trop restreint, offre concurrente déjà installée" />
           </label>
-          <button name="statut" value="rejetee" disabled={enCours} className="self-start rounded-full bg-framboise px-4 py-2 text-sm font-bold text-nuit">Confirmer le rejet</button>
+          <button name="statut" value="rejetee" disabled={enCours} className="self-start rounded-xl bg-framboise px-4 py-2 text-sm font-bold text-nuit">Confirmer le rejet</button>
         </div>
       )}
       {etat.erreur && <p role="alert" className="text-sm font-semibold text-framboise-fonce">{etat.erreur}</p>}

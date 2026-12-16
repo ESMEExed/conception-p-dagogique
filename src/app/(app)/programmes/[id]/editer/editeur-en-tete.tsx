@@ -51,7 +51,7 @@ export function EditeurEnTete(p: Props) {
         </div>
       </fieldset>
       <div className="flex items-center gap-3 md:col-span-4">
-        <button disabled={enCours} className="rounded-full bg-bleu px-5 py-2 text-sm font-bold text-white disabled:opacity-50">{enCours ? "Enregistrement…" : "Enregistrer l’en-tête"}</button>
+        <button disabled={enCours} className="rounded-xl bg-bleu px-5 py-2 text-sm font-bold text-white disabled:opacity-50">{enCours ? "Enregistrement…" : "Enregistrer l’en-tête"}</button>
         {etat.ok && <p role="status" className="text-sm text-bleu">{etat.ok}</p>}
         {etat.erreur && <p role="alert" className="text-sm font-semibold text-framboise-fonce">{etat.erreur}</p>}
       </div>

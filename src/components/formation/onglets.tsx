@@ -15,7 +15,7 @@ export function OngletsFormation({ id }: { id: string }) {
   const base = `/programmes/${id}`;
   const actif = ONGLETS.findLast((o) => o.suffixe && chemin.startsWith(base + o.suffixe))?.suffixe ?? "";
   return (
-    <nav aria-label="Rubriques de la formation" className="mb-6 flex flex-wrap gap-1 rounded-2xl bg-white p-1.5 shadow-sm">
+    <nav aria-label="Rubriques de la formation" className="mb-6 flex flex-wrap gap-1 rounded-2xl border border-white/70 bg-white/80 p-1.5 shadow-sm backdrop-blur">
       {ONGLETS.map((o) => {
         const courant = o.suffixe === actif;
         return (
@@ -24,7 +24,7 @@ export function OngletsFormation({ id }: { id: string }) {
             href={base + o.suffixe}
             aria-current={courant ? "page" : undefined}
             className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold ${
-              courant ? "bg-bleu text-white shadow" : "text-nuit hover:bg-creme hover:text-bleu"
+              courant ? "bg-gradient-to-r from-bleu to-nuit text-white shadow-md shadow-bleu/25" : "text-nuit hover:bg-creme hover:text-bleu"
             }`}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]"><path d={o.icone} /></svg>

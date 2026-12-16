@@ -73,7 +73,7 @@ export function BoutonGenerer({ id, rubrique, existe, desactive, libelle, source
             router.refresh();
           });
         }}
-        className="group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-bleu to-prune px-6 py-3 font-bold text-white shadow-md hover:shadow-lg hover:brightness-110 disabled:opacity-60"
+        className="group inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-bleu to-prune px-6 py-3 font-bold text-white shadow-md hover:shadow-lg hover:brightness-110 disabled:opacity-60"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-current transition-transform group-hover:rotate-12">
           <path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8zM19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9zM5 15l.7 1.6L7.3 17.3 5.7 18 5 19.6 4.3 18 2.7 17.3l1.6-.7z" />
