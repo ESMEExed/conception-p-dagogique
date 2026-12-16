@@ -16,7 +16,7 @@ type Ligne = {
   thematiques: { libelle: string; famille: string; familles: { libelle: string; couleur_bandeau: string } } | null;
 };
 
-const champ = "rounded-xl border-2 border-gris bg-white px-3 py-2";
+const champ = "rounded-xl border border-gris bg-white px-3 py-2";
 const sansAccent = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 export default async function PageFormations({ searchParams }: PageProps<"/programmes">) {
@@ -72,7 +72,7 @@ export default async function PageFormations({ searchParams }: PageProps<"/progr
             <legend className="mb-1 text-sm font-semibold">Type</legend>
             <div className="flex gap-1">
               {[["", "Toutes"], ["inter", "Inter"], ["intra", "Intra"]].map(([v, l]) => (
-                <label key={v} className="flex cursor-pointer items-center rounded-full border-2 border-gris bg-white px-4 py-2 text-sm font-semibold has-[:checked]:border-bleu has-[:checked]:bg-bleu has-[:checked]:text-white">
+                <label key={v} className="flex cursor-pointer items-center rounded-full border border-gris bg-white px-4 py-2 text-sm font-semibold has-[:checked]:border-bleu has-[:checked]:bg-bleu has-[:checked]:text-white">
                   <input type="radio" name="type" value={v} defaultChecked={type === v} className="sr-only" />
                   {l}
                 </label>
@@ -92,7 +92,7 @@ export default async function PageFormations({ searchParams }: PageProps<"/progr
           </label>
           <div className="flex gap-2">
             <button className="rounded-xl bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit">Filtrer</button>
-            {filtre && <Link href="/programmes" className="rounded-full border-2 border-gris px-4 py-2 font-semibold">Effacer</Link>}
+            {filtre && <Link href="/programmes" className="rounded-full border border-gris px-4 py-2 font-semibold">Effacer</Link>}
           </div>
         </form>
         <div className="mt-4 border-t border-gris pt-4">

@@ -9,7 +9,7 @@ const STATUTS = [
   ["publie", "Publié"],
 ] as const;
 
-const champ = "rounded-xl border-2 border-gris bg-white px-3 py-2 text-sm";
+const champ = "rounded-xl border border-gris bg-white px-3 py-2 text-sm";
 
 export function ChoixStatut({ programmeId, statut }: { programmeId: string; statut: string }) {
   const [etat, action, enCours] = useActionState<Etat, FormData>(changerStatut, {});

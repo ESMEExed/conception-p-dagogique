@@ -4,7 +4,7 @@ import { creerNote, type EtatNote } from "../actions";
 import { DISPOSITIFS, ENJEUX, SECTEURS } from "@/lib/idees/referentiel";
 import { FLUX, FLUX_ACTIFS, NB_FAITS_SAISIE } from "@/lib/veille/regles";
 
-const champ = "rounded-xl border-2 border-gris bg-white px-3 py-2 font-normal";
+const champ = "rounded-xl border border-gris bg-white px-3 py-2 font-normal";
 
 export function FormulaireNote({ thematiques }: { thematiques: { code: string; libelle: string }[] }) {
   const [etat, action, enCours] = useActionState<EtatNote, FormData>(creerNote, {});

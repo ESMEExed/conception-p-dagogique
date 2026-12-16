@@ -7,6 +7,7 @@ test("recherche rapide : Ctrl K ouvre la palette, une formation s'ouvre au clavi
   await expect(page.getByRole("heading", { level: 1, name: /^Bonjour/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Actions rapides" })).toBeVisible();
   await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(1200); // fin du défilement des compteurs
   await page.screenshot({ path: "docs/captures/interface-tableau-de-bord.png" });
 
   await page.keyboard.press("Control+k");

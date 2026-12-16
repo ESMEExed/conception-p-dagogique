@@ -104,7 +104,7 @@ export async function PageLivrable({ id, rubrique, titre, presentation, types, l
                           <a
                             key={`${t.type}-${t.format}`}
                             href={`/api/programmes/${id}/livrables/${t.type}${t.format === "PDF" ? "?format=pdf" : ""}`}
-                            className="group flex items-center gap-4 rounded-2xl border-2 border-gris bg-white p-4 hover:-translate-y-0.5 hover:border-bleu hover:shadow-lg"
+                            className="group flex items-center gap-4 rounded-2xl border border-gris bg-white p-4 hover:-translate-y-0.5 hover:border-bleu hover:shadow-lg"
                           >
                             <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl text-sm font-extrabold text-white ${t.format === "PowerPoint" ? "bg-framboise" : t.format === "PDF" ? "bg-nuit" : "bg-bleu"}`} aria-hidden="true">
                               {t.format === "PowerPoint" ? "P" : t.format === "PDF" ? "PDF" : "W"}

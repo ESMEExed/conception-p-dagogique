@@ -3,6 +3,7 @@ import { exigerRole } from "@/lib/auth";
 import { NAVIGATION, LIBELLES_ROLES, estEquipe } from "@/lib/roles";
 import { BarreLaterale } from "@/components/barre-laterale";
 import { BarreHaut } from "@/components/barre-haut";
+import { EffetsInterface } from "@/components/effets-interface";
 import { deconnecter } from "@/app/connexion/actions";
 
 export default async function LayoutApp({ children }: LayoutProps<"/">) {
@@ -11,10 +12,11 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
   if (profil.mdpProvisoire) redirect("/mot-de-passe");
   const entrees = NAVIGATION.filter((n) => n.roles.includes(profil.role));
   return (
-    <div className="flex min-h-screen">
+    <div className="fond-app flex min-h-screen">
       <BarreLaterale entrees={entrees} nom={profil.nom} role={LIBELLES_ROLES[profil.role]} deconnecter={deconnecter} />
-      <div className="fond-app relative min-w-0 flex-1">
-        <BarreHaut pages={entrees.map(({ href, libelle }) => ({ href, libelle }))} equipe={estEquipe(profil.role)} />
+      <EffetsInterface />
+      <div className="relative min-w-0 flex-1">
+        <BarreHaut pages={entrees.map(({ href, libelle }) => ({ href, libelle }))} equipe={estEquipe(profil.role)} iaPrete={Boolean(process.env.ANTHROPIC_API_KEY)} />
         <main className="overflow-x-auto px-10 pb-12 pt-8"><div className="animate-apparition">{children}</div></main>
       </div>
     </div>

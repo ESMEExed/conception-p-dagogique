@@ -12,7 +12,7 @@ import { Envoyer } from "../depot";
 // Un import de catalogue complet crée plusieurs dizaines de programmes.
 export const maxDuration = 120;
 
-const champ = "rounded-xl border-2 border-gris bg-white px-3 py-2";
+const champ = "rounded-xl border border-gris bg-white px-3 py-2";
 
 function etatLigne(a: Apercu): { libelle: string; ton: "bleu" | "framboise" | "gris" | "prune"; message: string; cochee: boolean } {
   const { ligne, conversion, doublon } = a;

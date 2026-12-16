@@ -3,7 +3,7 @@ import { useActionState } from "react";
 import { genererDesIdees, type EtatGeneration } from "../actions";
 import { ENJEUX } from "@/lib/idees/referentiel";
 
-const champ = "rounded-xl border-2 border-gris bg-white px-3 py-2 font-normal";
+const champ = "rounded-xl border border-gris bg-white px-3 py-2 font-normal";
 
 export function FormulaireGenerationIdees({ notes, iaDisponible, preselection = [] }: { notes: { id: string; titre: string; flux: string }[]; iaDisponible: boolean; preselection?: string[] }) {
   const [etat, action, enCours] = useActionState<EtatGeneration, FormData>(genererDesIdees, {});

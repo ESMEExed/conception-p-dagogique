@@ -2,7 +2,7 @@
 import { useActionState } from "react";
 import { changerMotDePasse, type EtatMdp } from "./actions";
 
-const champ = "rounded-xl border-2 border-gris bg-white px-4 py-3 text-nuit focus:border-bleu";
+const champ = "rounded-xl border border-gris bg-white px-4 py-3 text-nuit focus:border-bleu";
 
 export function FormulaireMotDePasse({ longueurMin }: { longueurMin: number }) {
   const [etat, action, enCours] = useActionState<EtatMdp, FormData>(changerMotDePasse, {});

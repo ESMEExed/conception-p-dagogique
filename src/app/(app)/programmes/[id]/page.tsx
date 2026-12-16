@@ -49,7 +49,7 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
           p.fiche && (
             <div className="flex flex-wrap items-center gap-2">
               <Link href={`/programmes/${p.id}/editer`} className={`${bouton} bg-bleu text-white hover:bg-nuit`}>{editable ? "Modifier la fiche" : "Sections et commentaires"}</Link>
-              <Link href={`/programmes/${p.id}/pipeline`} className={`${bouton} flex items-center gap-2 bg-gradient-to-r from-prune to-framboise text-white`}>
+              <Link href={`/programmes/${p.id}/pipeline`} className={`${bouton} bouton-ia flex items-center gap-2 text-white`}>
                 <Icone nom="etincelle" className="h-4 w-4" />Pipeline de conception
               </Link>
               <div role="group" aria-label="Exporter la fiche" className="flex items-center rounded-xl border border-gris bg-white p-1 shadow-sm">

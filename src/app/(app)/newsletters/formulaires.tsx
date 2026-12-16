@@ -3,7 +3,7 @@ import { useActionState } from "react";
 import { genererNumero, modifierNumero, repondreQuiz, type EtatEdition, type EtatGeneration, type EtatQuiz } from "./actions";
 import type { Question, Rubrique } from "@/lib/newsletter/regles";
 
-const champ = "rounded-xl border-2 border-gris bg-white px-3 py-2 font-normal";
+const champ = "rounded-xl border border-gris bg-white px-3 py-2 font-normal";
 const bouton = "rounded-xl bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit disabled:opacity-60";
 
 export function FormulaireGeneration({ debut, fin, iaDisponible }: { debut: string; fin: string; iaDisponible: boolean }) {
@@ -37,7 +37,7 @@ export function FormulaireEdition({ id, titre, edito, rubriques }: { id: string;
         <textarea name="edito" rows={4} defaultValue={edito} className={champ} />
       </label>
       {rubriques.map((r, i) => (
-        <fieldset key={i} className="space-y-2 rounded-xl border-2 border-gris p-4">
+        <fieldset key={i} className="space-y-2 rounded-xl border border-gris p-4">
           <legend className="px-2 font-bold text-bleu">Rubrique {i + 1}</legend>
           <label className="flex flex-col gap-1 text-sm font-semibold">Titre
             <input name={`rubrique_titre_${i}`} defaultValue={r.titre} className={champ} />

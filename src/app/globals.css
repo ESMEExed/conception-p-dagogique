@@ -96,6 +96,96 @@ body {
   box-shadow: 0 14px 30px -12px color-mix(in srgb, var(--color-nuit) 25%, transparent);
 }
 
+/* Champs de saisie : trait fin, halo doux au focus, flèche de liste dessinée */
+main input:not([type="radio"]):not([type="checkbox"]):not([type="file"]):not([type="range"]),
+main select,
+main textarea {
+  border-color: color-mix(in srgb, var(--color-gris) 90%, var(--color-nuit));
+  box-shadow: 0 1px 2px rgba(22, 34, 89, 0.05);
+}
+main input:not([type="radio"]):not([type="checkbox"]):not([type="file"]):not([type="range"]):hover,
+main select:hover,
+main textarea:hover {
+  border-color: color-mix(in srgb, var(--color-bleu) 35%, var(--color-gris));
+}
+main input:not([type="radio"]):not([type="checkbox"]):not([type="file"]):not([type="range"]):focus,
+main select:focus,
+main textarea:focus {
+  outline: none;
+  border-color: var(--color-bleu);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-bleu) 14%, transparent);
+}
+main select:not([multiple]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23174290' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+  padding-right: 2.5rem;
+}
+
+/* Halo lumineux qui suit la souris sur les cartes cliquables */
+.carte-survol {
+  position: relative;
+  isolation: isolate;
+}
+.carte-survol::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  background: radial-gradient(22rem circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--color-framboise) 14%, transparent), transparent 60%);
+}
+.carte-survol:hover::before {
+  opacity: 1;
+}
+
+/* Boutons « IA » : dégradé ESME qui ondule doucement et halo */
+.bouton-ia {
+  background-image: linear-gradient(110deg, var(--color-prune), var(--color-framboise), var(--color-lilas), var(--color-prune));
+  background-size: 250% 100%;
+  animation: ondule 6s ease-in-out infinite;
+  box-shadow: 0 8px 22px -10px color-mix(in srgb, var(--color-framboise) 80%, transparent);
+}
+.bouton-ia:hover {
+  box-shadow: 0 12px 28px -10px color-mix(in srgb, var(--color-framboise) 95%, transparent);
+}
+@keyframes ondule {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+/* Point « IA connectée » qui pulse */
+.point-pulse {
+  position: relative;
+}
+.point-pulse::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0.35;
+  animation: pulse-point 2s ease-out infinite;
+}
+@keyframes pulse-point {
+  from { transform: scale(0.6); opacity: 0.45; }
+  to { transform: scale(1.8); opacity: 0; }
+}
+
+/* Apparition en cascade des éléments d'une grille */
+.cascade > * {
+  animation: var(--animate-apparition);
+}
+.cascade > *:nth-child(2) { animation-delay: 60ms; }
+.cascade > *:nth-child(3) { animation-delay: 120ms; }
+.cascade > *:nth-child(4) { animation-delay: 180ms; }
+.cascade > *:nth-child(5) { animation-delay: 240ms; }
+.cascade > *:nth-child(6) { animation-delay: 300ms; }
+
 /* En-têtes de tableaux : sobres, en petites capitales */
 .entete-tableau {
   background: color-mix(in srgb, var(--color-creme) 85%, white);

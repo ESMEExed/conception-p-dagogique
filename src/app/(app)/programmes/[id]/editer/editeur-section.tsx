@@ -39,7 +39,7 @@ type Props = {
 };
 
 const bouton = "rounded-xl px-4 py-2 text-sm font-bold disabled:opacity-50";
-const champ = "w-full rounded-xl border-2 border-gris bg-white px-3 py-2";
+const champ = "w-full rounded-xl border border-gris bg-white px-3 py-2";
 
 export function EditeurSection(p: Props) {
   const [mode, setMode] = useState<"lecture" | "edition" | "ia">("lecture");
@@ -215,7 +215,7 @@ function FilCommentaires(p: Props & { ouverts: number }) {
         <form action={action} className="mt-2 flex gap-2">
           <input type="hidden" name="programme_id" value={p.programmeId} />
           <input type="hidden" name="section_id" value={p.sectionId} />
-          <input name="contenu" aria-label={`Commenter : ${p.libelle}`} placeholder="Ajouter un commentaire sur cette section…" className="min-w-0 flex-1 rounded-xl border-2 border-gris px-3 py-1.5 text-sm" />
+          <input name="contenu" aria-label={`Commenter : ${p.libelle}`} placeholder="Ajouter un commentaire sur cette section…" className="min-w-0 flex-1 rounded-xl border border-gris px-3 py-1.5 text-sm" />
           <button disabled={enCours} className={`${bouton} bg-nuit text-white`}>Commenter</button>
         </form>
       )}

@@ -30,7 +30,7 @@ export default async function PageUtilisateurs() {
                   {p.id === moi.id ? <Pastille>{LIBELLES_ROLES[p.role as keyof typeof LIBELLES_ROLES]}</Pastille> : (
                     <form action={changerRole} className="flex gap-2">
                       <input type="hidden" name="id" value={p.id} />
-                      <select name="role" defaultValue={p.role} aria-label={`Rôle de ${p.nom}`} className="rounded-lg border-2 border-gris px-2 py-1">
+                      <select name="role" defaultValue={p.role} aria-label={`Rôle de ${p.nom}`} className="rounded-lg border border-gris px-2 py-1">
                         {ROLES.map((r) => <option key={r} value={r}>{LIBELLES_ROLES[r]}</option>)}
                       </select>
                       <button className="text-sm font-bold text-bleu">Enregistrer</button>

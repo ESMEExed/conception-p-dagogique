@@ -3,7 +3,7 @@ import { useActionState, useState } from "react";
 import type { EtatIdee } from "./actions";
 import { DISPOSITIFS, ENJEUX, SECTEURS } from "@/lib/idees/referentiel";
 
-const champ = "rounded-xl border-2 border-gris bg-white px-3 py-2 font-normal";
+const champ = "rounded-xl border border-gris bg-white px-3 py-2 font-normal";
 
 type Critere = { code: string; libelle: string; poids: number };
 type Note = { id: string; titre: string };

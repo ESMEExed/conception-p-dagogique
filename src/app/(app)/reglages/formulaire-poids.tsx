@@ -19,7 +19,7 @@ export function FormulairePoids({ criteres }: { criteres: Critere[] }) {
                 <input
                   type="number" min={0} max={100} name={`poids_${c.code}`} value={poids[c.code]} aria-label={`Poids : ${c.libelle}`}
                   onChange={(e) => setPoids({ ...poids, [c.code]: Number(e.target.value) })}
-                  className="w-20 rounded-lg border-2 border-gris px-2 py-1"
+                  className="w-20 rounded-lg border border-gris px-2 py-1"
                 />
               </td>
             </tr>

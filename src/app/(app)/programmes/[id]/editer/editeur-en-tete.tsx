@@ -2,7 +2,7 @@
 import { useActionState } from "react";
 import { sauverEnTete, type Etat } from "../actions";
 
-const champ = "rounded-xl border-2 border-gris bg-white px-3 py-2";
+const champ = "rounded-xl border border-gris bg-white px-3 py-2";
 const DISPOSITIFS = [
   ["inter", "Inter"],
   ["intra", "Intra"],

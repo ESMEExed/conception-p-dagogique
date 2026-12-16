@@ -12,7 +12,7 @@ type Element = { cle: string; href: string; libelle: string; detail?: string; ic
 const sansAccent = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 /** Barre du haut : recherche rapide (Ctrl K) et raccourcis de création. */
-export function BarreHaut({ pages, equipe }: { pages: Page[]; equipe: boolean }) {
+export function BarreHaut({ pages, equipe, iaPrete }: { pages: Page[]; equipe: boolean; iaPrete: boolean }) {
   const [ouverte, setOuverte] = useState(false);
 
   useEffect(() => {
@@ -28,23 +28,31 @@ export function BarreHaut({ pages, equipe }: { pages: Page[]; equipe: boolean })
 
   return (
     <>
-    <div className="sticky top-0 z-30 border-b border-white/60 bg-creme/75 px-10 py-3 backdrop-blur-md">
+    <div className="sticky top-0 z-30 bg-creme/60 px-10 py-3 backdrop-blur-xl shadow-[0_1px_0_rgba(255,255,255,0.7)]">
       <div className="flex items-center gap-3">
         <button
           type="button" onClick={() => setOuverte(true)}
-          className="group flex w-full max-w-md items-center gap-3 rounded-xl border border-gris/80 bg-white/80 px-4 py-2 text-left text-sm text-texte shadow-sm hover:border-bleu/40 hover:bg-white"
+          className="group flex min-w-0 basis-md shrink items-center gap-3 rounded-xl border border-gris/80 bg-white/80 px-4 py-2 text-left text-sm text-texte shadow-sm hover:border-bleu/40 hover:bg-white"
         >
           <Icone nom="recherche" className="h-4 w-4 text-bleu" />
-          <span className="flex-1">Rechercher une formation, une page…</span>
+          <span className="flex-1 truncate">Rechercher une formation, une page…</span>
           <kbd className="rounded-md border border-gris bg-creme px-1.5 py-0.5 text-[11px] font-semibold text-texte">Ctrl K</kbd>
         </button>
+        <span aria-hidden="true" className="flex-1" />
+        <span
+          title={iaPrete ? "Claude est branché : les générations sont disponibles." : "Clé API Claude absente : les générations sont indisponibles."}
+          className={`hidden items-center gap-2 shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold xl:flex ${iaPrete ? "bg-white/80 text-bleu ring-1 ring-gris" : "bg-rose/40 text-framboise-fonce"}`}
+        >
+          <span className={`point-pulse h-2 w-2 rounded-full ${iaPrete ? "bg-emerald-500 text-emerald-500" : "bg-framboise-fonce text-framboise-fonce"}`} aria-hidden="true" />
+          {iaPrete ? "IA connectée" : "IA non connectée"}
+        </span>
         {equipe && (
-          <div className="ml-auto flex items-center gap-2">
-            <Link href="/idees/generer" className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-prune to-framboise px-4 py-2 text-sm font-bold text-white shadow-md shadow-framboise/25 hover:-translate-y-0.5 hover:shadow-lg">
+          <div className="flex items-center gap-2">
+            <Link href="/idees/generer" className="bouton-ia flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-bold text-white hover:-translate-y-0.5">
               <Icone nom="etincelle" className="h-4 w-4" />
               Idées par l’IA
             </Link>
-            <Link href="/programmes/nouveau" className="flex items-center gap-2 rounded-xl bg-bleu px-4 py-2 text-sm font-bold text-white shadow-md shadow-bleu/25 hover:-translate-y-0.5 hover:bg-nuit hover:shadow-lg">
+            <Link href="/programmes/nouveau" className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-bleu px-4 py-2 text-sm font-bold text-white shadow-md shadow-bleu/25 hover:-translate-y-0.5 hover:bg-nuit hover:shadow-lg">
               <Icone nom="plus" className="h-4 w-4" />
               Nouvelle formation
             </Link>

@@ -22,7 +22,7 @@ export function ChangerStatut({ id, statut, verrouillee }: { id: string; statut:
       {rejet && (
         <div className="flex flex-col gap-2">
           <label className="flex flex-col gap-1 text-sm font-semibold">Motif du rejet
-            <input name="motif" required className="rounded-xl border-2 border-gris px-3 py-2 font-normal" placeholder="Ex. : public trop restreint, offre concurrente déjà installée" />
+            <input name="motif" required className="rounded-xl border border-gris px-3 py-2 font-normal" placeholder="Ex. : public trop restreint, offre concurrente déjà installée" />
           </label>
           <button name="statut" value="rejetee" disabled={enCours} className="self-start rounded-xl bg-framboise px-4 py-2 text-sm font-bold text-nuit">Confirmer le rejet</button>
         </div>

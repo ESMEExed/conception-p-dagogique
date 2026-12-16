@@ -12,7 +12,7 @@ import { LancementVeille } from "./lancement";
 // Le lancement manuel (server action) peut durer plusieurs minutes.
 export const maxDuration = 300;
 
-const champ = "rounded-xl border-2 border-gris bg-white px-3 py-1.5 text-sm";
+const champ = "rounded-xl border border-gris bg-white px-3 py-1.5 text-sm";
 const date = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Paris" });
 
 export default async function PageVeille({ searchParams }: PageProps<"/veille">) {

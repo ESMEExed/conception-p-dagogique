@@ -34,7 +34,7 @@ export function BoutonGenerer({ id, rubrique, existe, desactive, libelle, source
   return (
     <div>
       {sources.length > 0 && (
-        <fieldset className="mb-5 rounded-2xl border-2 border-gris bg-creme/60 p-4">
+        <fieldset className="mb-5 rounded-2xl border border-gris bg-creme/60 p-4">
           <legend className="px-2 font-extrabold text-nuit">Point de départ</legend>
           <div className="grid gap-2">
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border-2 border-transparent bg-white p-3 has-[:checked]:border-bleu">
@@ -51,7 +51,7 @@ export function BoutonGenerer({ id, rubrique, existe, desactive, libelle, source
           {fichier && (
             <div className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Traitement du support du formateur">
               {DEPARTS.map((d) => (
-                <label key={d.mode} className="flex cursor-pointer items-start gap-3 rounded-xl border-2 border-gris bg-white p-3 animate-apparition has-[:checked]:border-framboise has-[:checked]:bg-rose/10">
+                <label key={d.mode} className="flex cursor-pointer items-start gap-3 rounded-xl border border-gris bg-white p-3 animate-apparition has-[:checked]:border-framboise has-[:checked]:bg-rose/10">
                   <input type="radio" name={`mode-${rubrique}`} checked={mode === d.mode} onChange={() => setMode(d.mode)} className="mt-1 accent-framboise" />
                   <span><span className="font-bold">{d.titre}</span><span className="block text-sm text-texte">{d.detail}</span></span>
                 </label>
@@ -73,7 +73,7 @@ export function BoutonGenerer({ id, rubrique, existe, desactive, libelle, source
             router.refresh();
           });
         }}
-        className="group inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-bleu to-prune px-6 py-3 font-bold text-white shadow-md hover:shadow-lg hover:brightness-110 disabled:opacity-60"
+        className="bouton-ia group inline-flex items-center gap-2 rounded-xl px-6 py-3 font-bold text-white disabled:opacity-60"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 fill-current transition-transform group-hover:rotate-12">
           <path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8zM19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9zM5 15l.7 1.6L7.3 17.3 5.7 18 5 19.6 4.3 18 2.7 17.3l1.6-.7z" />

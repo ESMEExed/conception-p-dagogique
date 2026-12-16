@@ -23,6 +23,9 @@ Le plan complet (architecture, modèle de données, étapes) est dans [`docs/PLA
 - **Recherche rapide** : `Ctrl K` (ou `⌘ K`), ou le champ en haut de chaque page, ouvre une palette qui trouve une formation par référence ou titre et les pages de l'application (sans tenir compte des accents) ; flèches et Entrée pour ouvrir, Échap pour fermer.
 - **Barre du haut** : raccourcis « Idées par l'IA » et « Nouvelle formation » pour l'admin et les concepteurs.
 - **Tableau de bord** : bandeau ESME, répartition des formations par statut (barre de progression), notes de veille et idées, actions rapides, dernières formations modifiées cliquables.
+- **Pastille « IA connectée »** en haut à droite (point qui pulse) : indique d'un coup d'œil si la clé Claude est branchée sur le serveur.
+- **Boutons IA animés** (dégradé ESME qui ondule) pour toutes les actions qui font travailler Claude ; menu flottant aux coins arrondis ; chiffres du tableau de bord qui défilent ; halo lumineux qui suit la souris sur les cartes ; apparition en cascade.
+- Champs de saisie redessinés : trait fin, halo bleu au focus, flèche de liste dessinée.
 - Cartes et boutons qui réagissent au survol, tableaux aux en-têtes sobres, étiquettes de statut discrètes ; animations désactivées si le système demande de réduire les animations.
 
 ### Étape 1 : ce qui fonctionne
@@ -274,7 +277,7 @@ src/lib/pipeline/      pipeline PROMPT4–19 : étapes et consignes brouillon, s
 src/lib/livrables/     supports de cours, fiche mémo et exercices : schémas, plan par module, consignes, rédaction avec verrou, fichiers déposés
 src/components/documents/  fiche mémo et déroulé au graphisme ESME (aperçu et PDF)
 src/components/formation/  onglets, génération et suivi, dépôt de fichiers, page de rubrique
-src/components/barre-laterale.tsx, barre-haut.tsx, icone.tsx  habillage : menu, recherche rapide (Ctrl K), pictogrammes
+src/components/barre-laterale.tsx, barre-haut.tsx, icone.tsx, compteur.tsx, effets-interface.tsx  habillage : menu, recherche rapide (Ctrl K), pictogrammes, compteurs, halo au survol
 src/lib/import/        lecture des fichiers (Excel, CSV, Word, PDF), en-têtes et correspondances, conversion en fiche, import
 src/app/(app)/         pages de l'application connectée
 sources/               documents de référence (charte, catalogue, signature pédagogique, déroulés types)

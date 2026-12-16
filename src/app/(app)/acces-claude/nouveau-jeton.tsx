@@ -2,7 +2,7 @@
 import { useActionState, useState } from "react";
 import { nouveauJeton, type EtatJeton } from "./actions";
 
-const champ = "rounded-xl border-2 border-gris bg-white px-3 py-2 font-normal";
+const champ = "rounded-xl border border-gris bg-white px-3 py-2 font-normal";
 
 export function NouveauJeton({ urlMcp }: { urlMcp: string }) {
   const [etat, action, enCours] = useActionState<EtatJeton, FormData>(nouveauJeton, {});

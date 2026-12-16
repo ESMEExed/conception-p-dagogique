@@ -4,6 +4,7 @@ import { supabaseServeur } from "@/lib/supabase/server";
 import { estEquipe } from "@/lib/roles";
 import { Carte, LIBELLES_STATUTS, Pastille } from "@/components/ui";
 import { Icone } from "@/components/icone";
+import { Compteur } from "@/components/compteur";
 
 const ENJEUX = [
   "Transition énergétique",
@@ -65,7 +66,7 @@ export default async function TableauDeBord({ searchParams }: PageProps<"/">) {
                 <Link href="/programmes/nouveau" className="flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 font-bold text-nuit shadow-lg hover:-translate-y-0.5">
                   <Icone nom="plus" className="h-4 w-4" /> Nouvelle formation
                 </Link>
-                <Link href="/idees/generer" className="flex items-center gap-2 rounded-xl bg-white/10 px-5 py-2.5 font-bold text-white ring-1 ring-white/30 backdrop-blur hover:bg-white/20">
+                <Link href="/idees/generer" className="bouton-ia flex items-center gap-2 rounded-xl px-5 py-2.5 font-bold text-white ring-1 ring-white/30">
                   <Icone nom="etincelle" className="h-4 w-4" /> Idées par l’IA
                 </Link>
               </div>
@@ -79,11 +80,11 @@ export default async function TableauDeBord({ searchParams }: PageProps<"/">) {
         <p role="alert" className="mb-6 rounded-xl bg-rose/50 p-4">Cette page est réservée à un autre rôle.</p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {parStatut.map(({ statut, n }, i) => (
-          <Link key={statut} href="/programmes" style={{ animationDelay: `${i * 60}ms` }} className="carte-survol animate-apparition rounded-2xl border border-white/70 bg-white p-5 shadow-sm">
+      <div className="cascade grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {parStatut.map(({ statut, n }) => (
+          <Link key={statut} href="/programmes" className="carte-survol rounded-2xl border border-white/70 bg-white p-5 shadow-sm">
             <p className="text-sm font-semibold text-texte">{LIBELLES_STATUTS[statut]}</p>
-            <p className="mt-1 text-4xl font-extrabold tracking-tight text-nuit">{n}</p>
+            <p className="mt-1 text-4xl font-extrabold tracking-tight text-nuit"><Compteur valeur={n} /></p>
             <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-creme">
               <div className={`h-full rounded-full bg-gradient-to-r ${TEINTES[statut]}`} style={{ width: `${total ? Math.max(4, Math.round((n / total) * 100)) : 0}%` }} />
             </div>
@@ -96,11 +97,11 @@ export default async function TableauDeBord({ searchParams }: PageProps<"/">) {
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <Link href="/veille" className="carte-survol flex items-center gap-4 rounded-2xl border border-white/70 bg-white p-5 shadow-sm">
             <span className="grid h-12 w-12 place-items-center rounded-xl bg-prune/10 text-prune"><Icone nom="veille" className="h-6 w-6" /></span>
-            <span><span className="block text-3xl font-extrabold text-prune">{notes.count ?? 0}</span><span className="text-texte">Notes de veille</span></span>
+            <span><span className="block text-3xl font-extrabold text-prune"><Compteur valeur={notes.count ?? 0} /></span><span className="text-texte">Notes de veille</span></span>
           </Link>
           <Link href="/idees" className="carte-survol flex items-center gap-4 rounded-2xl border border-white/70 bg-white p-5 shadow-sm">
             <span className="grid h-12 w-12 place-items-center rounded-xl bg-framboise/15 text-framboise-fonce"><Icone nom="idees" className="h-6 w-6" /></span>
-            <span><span className="block text-3xl font-extrabold text-prune">{idees.count ?? 0}</span><span className="text-texte">Idées de formation</span></span>
+            <span><span className="block text-3xl font-extrabold text-prune"><Compteur valeur={idees.count ?? 0} /></span><span className="text-texte">Idées de formation</span></span>
           </Link>
         </div>
       )}
@@ -108,7 +109,7 @@ export default async function TableauDeBord({ searchParams }: PageProps<"/">) {
       {equipe && (
         <section className="mt-8">
           <h2 className="mb-3 text-lg font-extrabold">Actions rapides</h2>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="cascade grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {ACTIONS.map((a) => (
               <Link key={a.href} href={a.href} className="carte-survol group flex flex-col gap-3 rounded-2xl border border-white/70 bg-white p-5 shadow-sm">
                 <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-bleu to-prune text-white shadow-md shadow-bleu/20">

@@ -5,7 +5,7 @@ export function Differences({ avant, apres }: { avant: string; apres: string }) 
   const morceaux = differences(avant, apres);
   const inchange = morceaux.every((m) => m.type === "egal");
   return (
-    <div className="rounded-xl border-2 border-gris bg-white p-4 text-sm leading-relaxed whitespace-pre-wrap" data-testid="differences">
+    <div className="rounded-xl border border-gris bg-white p-4 text-sm leading-relaxed whitespace-pre-wrap" data-testid="differences">
       {inchange && <p className="mb-2 font-semibold text-texte">Aucune différence.</p>}
       {morceaux.map((m, i) =>
         m.type === "ajout" ? (

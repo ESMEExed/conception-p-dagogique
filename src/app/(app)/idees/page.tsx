@@ -8,7 +8,7 @@ import { moyenne } from "@/lib/idees/regles";
 import { Carte, EnTete, Pastille } from "@/components/ui";
 import { BarreScore } from "./barre-score";
 
-const champ = "rounded-xl border-2 border-gris bg-white px-3 py-1.5 text-sm";
+const champ = "rounded-xl border border-gris bg-white px-3 py-1.5 text-sm";
 
 export default async function PageIdees({ searchParams }: PageProps<"/idees">) {
   const profil = await exigerRole("admin", "concepteur", "lecteur");

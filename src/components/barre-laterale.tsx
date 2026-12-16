@@ -30,7 +30,7 @@ export function BarreLaterale({ entrees, nom, role, deconnecter }: {
   return (
     <aside
       data-replie={replie ? "oui" : "non"}
-      className={`sticky top-0 flex h-screen shrink-0 flex-col overflow-hidden bg-nuit text-white transition-[width] duration-300 ${replie ? "w-[76px]" : "w-64"}`}
+      className={`sticky top-3 m-3 mr-0 flex h-[calc(100vh-1.5rem)] shrink-0 flex-col overflow-hidden rounded-3xl bg-nuit text-white shadow-2xl shadow-nuit/30 ring-1 ring-white/5 transition-[width] duration-300 ${replie ? "w-[76px]" : "w-64"}`}
     >
       {/* Halo de couleur ESME en fond */}
       <div aria-hidden="true" className="pointer-events-none absolute -left-20 -top-24 h-64 w-64 rounded-full bg-bleu/60 blur-3xl" />

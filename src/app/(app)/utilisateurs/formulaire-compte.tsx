@@ -3,7 +3,7 @@ import { useActionState } from "react";
 import { creerCompte, reinitialiserMotDePasse, type Etat } from "./actions";
 import { LIBELLES_ROLES, ROLES } from "@/lib/roles";
 
-const champ = "rounded-xl border-2 border-gris bg-white px-3 py-2";
+const champ = "rounded-xl border border-gris bg-white px-3 py-2";
 
 /** Mot de passe provisoire : affiché une seule fois, à transmettre de vive voix ou par message interne. */
 function MotDePasseAffiche({ mdp }: { mdp: string }) {
