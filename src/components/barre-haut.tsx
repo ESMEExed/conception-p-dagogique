@@ -28,11 +28,11 @@ export function BarreHaut({ pages, equipe, iaPrete }: { pages: Page[]; equipe: b
 
   return (
     <>
-    <div className="sticky top-0 z-30 bg-creme/60 px-10 py-3 backdrop-blur-xl shadow-[0_1px_0_rgba(255,255,255,0.7)]">
+    <div className="sticky top-0 z-30 border-b border-white/60 bg-white/45 px-10 py-3 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_8px_30px_-20px_rgba(23,66,144,0.35)]">
       <div className="flex items-center gap-3">
         <button
           type="button" onClick={() => setOuverte(true)}
-          className="group flex min-w-0 basis-md shrink items-center gap-3 rounded-xl border border-gris/80 bg-white/80 px-4 py-2 text-left text-sm text-texte shadow-sm hover:border-bleu/40 hover:bg-white"
+          className="group flex min-w-0 basis-md shrink items-center gap-3 rounded-xl border border-white/80 bg-white/70 px-4 py-2 text-left text-sm text-texte shadow-sm hover:border-bleu/40 hover:bg-white hover:shadow-[0_0_0_4px_rgba(23,66,144,0.08),0_0_20px_-6px_rgba(23,66,144,0.4)]"
         >
           <Icone nom="recherche" className="h-4 w-4 text-bleu" />
           <span className="flex-1 truncate">Rechercher une formation, une page…</span>

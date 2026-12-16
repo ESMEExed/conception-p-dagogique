@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import type { EntreeNav, GroupeNav } from "@/lib/roles";
 import { Icone, ICONES_NAV } from "@/components/icone";
 
-const GROUPES: GroupeNav[] = ["Atelier", "Production", "Administration"];
+const GROUPES: GroupeNav[] = ["Pilotage", "Conception", "Diffusion et outils", "Administration"];
 const CLE_REPLI = "forge-menu-replie";
 
 export function BarreLaterale({ entrees, nom, role, deconnecter }: {
@@ -30,7 +30,7 @@ export function BarreLaterale({ entrees, nom, role, deconnecter }: {
   return (
     <aside
       data-replie={replie ? "oui" : "non"}
-      className={`sticky top-3 m-3 mr-0 flex h-[calc(100vh-1.5rem)] shrink-0 flex-col overflow-hidden rounded-3xl bg-nuit text-white shadow-2xl shadow-nuit/30 ring-1 ring-white/5 transition-[width] duration-300 ${replie ? "w-[76px]" : "w-64"}`}
+      className={`sticky top-3 m-3 mr-0 flex h-[calc(100vh-1.5rem)] shrink-0 flex-col overflow-hidden rounded-3xl bg-gradient-to-b from-nuit via-nuit to-[#0f1a4a] text-white shadow-2xl shadow-nuit/40 ring-1 ring-white/10 transition-[width] duration-300 ${replie ? "w-[76px]" : "w-64"}`}
     >
       {/* Halo de couleur ESME en fond */}
       <div aria-hidden="true" className="pointer-events-none absolute -left-20 -top-24 h-64 w-64 rounded-full bg-bleu/60 blur-3xl" />
@@ -65,11 +65,11 @@ export function BarreLaterale({ entrees, nom, role, deconnecter }: {
                     title={replie ? e.libelle : undefined}
                     aria-label={replie ? e.libelle : undefined}
                     className={`group relative flex items-center gap-3 rounded-xl px-3 py-[7px] text-[15px] font-semibold ${
-                      actif ? "bg-white/12 text-white shadow-inner shadow-white/5" : "text-white/75 hover:bg-white/8 hover:text-white"
+                      actif ? "bg-gradient-to-r from-bleu/80 to-bleu/10 text-white ring-1 ring-white/15 shadow-[0_0_22px_-6px_rgba(91,140,255,0.75)]" : "text-white/75 hover:translate-x-0.5 hover:bg-white/8 hover:text-white"
                     } ${replie ? "justify-center" : ""}`}
                   >
-                    {actif && <span aria-hidden="true" className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-framboise" />}
-                    <Icone nom={ICONES_NAV[e.href] ?? "document"} className={`h-5 w-5 ${actif ? "text-framboise" : "text-white/60 group-hover:text-white"}`} />
+                    {actif && <span aria-hidden="true" className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-framboise shadow-[0_0_10px_rgba(235,99,160,0.9)]" />}
+                    <Icone nom={ICONES_NAV[e.href] ?? "document"} className={`h-5 w-5 ${actif ? "text-white drop-shadow-[0_0_6px_rgba(140,180,255,0.9)]" : "text-white/60 group-hover:text-white"}`} />
                     {!replie && <span className="truncate">{e.libelle}</span>}
                   </Link>
                 );

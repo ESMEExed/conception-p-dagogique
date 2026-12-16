@@ -59,6 +59,20 @@ test("la formation s'organise en rubriques ; le support prêt se télécharge ; 
   await onglets.getByRole("link", { name: "Support de cours" }).click();
   await expect(page.getByText("Prêt", { exact: true })).toBeVisible();
   await expect(page.getByText("Cinq composantes d’un prompt efficace").first()).toBeVisible();
+  // Diaporama du support, consultable sans téléchargement
+  await page.getByRole("button", { name: /Voir le diaporama/ }).click();
+  const diaporama = page.getByRole("dialog", { name: /Support de cours/ });
+  await expect(diaporama.getByTestId("diapositive")).toContainText("Support de cours");
+  await page.keyboard.press("ArrowRight");
+  await expect(diaporama.getByTestId("diapositive")).toContainText("Sommaire");
+  await diaporama.getByRole("button", { name: /Cinq composantes d’un prompt efficace/ }).first().click();
+  await diaporama.getByRole("button", { name: "Notes du formateur" }).click();
+  await page.screenshot({ path: "docs/captures/formation-diaporama.png" });
+  await diaporama.getByRole("button", { name: "Fermer l’aperçu" }).click();
+  await expect(diaporama).toBeHidden();
+  // La fiche mémo PDF s'affiche dans l'interface (servie « inline »)
+  const apercuMemo = await page.request.get(`/api/programmes/${id}/livrables/memo?format=pdf&apercu=1`);
+  expect(apercuMemo.headers()["content-disposition"]).toMatch(/^inline/);
   const telechargement = page.waitForEvent("download");
   await page.getByRole("link", { name: /Présentation PowerPoint/ }).click();
   expect((await telechargement).suggestedFilename()).toMatch(/\.pptx$/);
@@ -86,11 +100,26 @@ test("support du formateur : point de départ au choix, version finale, mémo et
 
   // Point de départ : le support du formateur, remis au graphisme ESME puis étoffé
   const depart = page.getByRole("group", { name: "Point de départ" });
-  await depart.getByRole("radio", { name: /Partir du support du formateur.*Support formateur\.pptx/ }).check();
-  await page.getByRole("radio", { name: /Remettre au graphisme ESME et étoffer/ }).check();
-  await expect(page.getByRole("button", { name: "Remettre au graphisme ESME et étoffer" })).toBeVisible();
-  await page.getByRole("radio", { name: /^Remettre au graphisme ESME Le contenu/ }).check();
-  await expect(page.getByRole("button", { name: "Remettre au graphisme ESME", exact: true })).toBeVisible();
+  await depart.getByRole("radio", { name: /Partir de ce cours ou de ces notes.*Support formateur\.pptx/ }).check();
+  await page.getByRole("radio", { name: /Mettre au format ESME et étoffer/ }).check();
+  await expect(page.getByRole("button", { name: "Mettre au format ESME et étoffer" })).toBeVisible();
+  await page.getByRole("radio", { name: /Créer un vrai support à partir de mes notes/ }).check();
+  await expect(page.getByRole("button", { name: "Créer un vrai support à partir de mes notes" })).toBeVisible();
+  await page.getByRole("radio", { name: /^Mettre au format ESME Le cours/ }).check();
+  await expect(page.getByRole("button", { name: "Mettre au format ESME", exact: true })).toBeVisible();
+
+  // Le cours déposé se consulte dans l'interface, diapositive par diapositive
+  await page.getByRole("listitem").filter({ hasText: "Support formateur.pptx" }).getByRole("button", { name: "Voir" }).click();
+  const apercu = page.getByRole("dialog", { name: "Support formateur.pptx" });
+  await expect(apercu.getByTestId("diapositive")).toBeVisible();
+  await expect(apercu.getByText("Page 1")).toBeVisible();
+  await apercu.getByRole("button", { name: "Fermer l’aperçu" }).click();
+
+  // De simples notes texte peuvent aussi servir de point de départ
+  await page.getByLabel("Déposer un fichier – Vos propres fichiers").setInputFiles({
+    name: "Mes notes.md", mimeType: "text/markdown", buffer: Buffer.from("# Introduction\nLes cinq composantes d'un prompt\n\n# Atelier\nRéécrire trois mails clients"),
+  });
+  await expect(depart.getByRole("radio", { name: /Mes notes\.md/ })).toBeVisible();
   await page.screenshot({ path: "docs/captures/formation-support-formateur.png", fullPage: true });
 
   // Support déjà prêt : marqué « version finale »

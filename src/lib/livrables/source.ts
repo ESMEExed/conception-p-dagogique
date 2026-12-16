@@ -3,21 +3,18 @@ import JSZip from "jszip";
 /**
  * Support déposé par le formateur, lu en texte (diapositive par diapositive, ou page par page)
  * pour servir de base au support ESME : « reprise » remet le contenu au format ESME sans
- * ajouter de notion, « etoffer » le remet au format et l'enrichit. Le nombre de diapositives
+ * ajouter de notion, « etoffer » le remet au format et l'enrichit, « notes » rédige un support
+ * complet à partir de notes brutes (plan, idées, mots-clés). Le nombre de diapositives
  * suit toujours la durée des modules du déroulé.
  */
-export const MODES_SOURCE = ["reprise", "etoffer"] as const;
-export type ModeSource = (typeof MODES_SOURCE)[number];
-export const LIBELLES_MODE: Record<ModeSource, string> = {
-  reprise: "Remettre au graphisme ESME",
-  etoffer: "Remettre au graphisme ESME et étoffer",
-};
+import { type ModeSource } from "./modes";
+export { MODES_SOURCE, LIBELLES_MODE, type ModeSource } from "./modes";
 
 export type DiapoSource = { numero: number; texte: string; notes: string };
 export type SourceSupport = { fichier_id: string; nom: string; mode: ModeSource; diapos: DiapoSource[] };
 
 /** Formats lisibles comme support du formateur. */
-export const EXTENSIONS_SOURCE = ["pptx", "pdf", "docx"] as const;
+export const EXTENSIONS_SOURCE = ["pptx", "pdf", "docx", "txt", "md"] as const;
 /** Texte gardé au plus (environ 40 000 jetons) : au-delà, le reste est ignoré et signalé. */
 export const TEXTE_MAX = 150_000;
 
@@ -79,6 +76,16 @@ async function lirePdf(octets: Uint8Array): Promise<DiapoSource[]> {
 async function lireDocx(octets: Uint8Array): Promise<DiapoSource[]> {
   const { default: mammoth } = await import("mammoth");
   const { value } = await mammoth.extractRawText({ buffer: Buffer.from(octets) });
+  return enSections(value);
+}
+
+/** Texte brut (notes .txt ou .md), en UTF-8. */
+function lireTexte(octets: Uint8Array): DiapoSource[] {
+  return enSections(new TextDecoder("utf-8").decode(octets).replace(/^\uFEFF/, ""));
+}
+
+/** Découpe un texte en sections d'environ 1 500 caractères, aux fins de paragraphe. */
+export function enSections(value: string): DiapoSource[] {
   const sections: string[] = [];
   let courante = "";
   for (const para of value.split(/\n+/).map((p) => p.trim()).filter(Boolean)) {
@@ -95,10 +102,10 @@ async function lireDocx(octets: Uint8Array): Promise<DiapoSource[]> {
 /** Lit le support du formateur ; erreur claire s'il n'en sort aucun texte. */
 export async function lireSupport(nom: string, octets: Uint8Array): Promise<{ diapos: DiapoSource[]; tronque: boolean }> {
   const ext = extensionSource(nom);
-  if (!ext) throw new ErreurSource("Ce format ne peut pas servir de base : déposez le support en PowerPoint (.pptx), PDF ou Word (.docx).");
+  if (!ext) throw new ErreurSource("Ce format ne peut pas servir de base : déposez le cours en PowerPoint (.pptx), PDF, Word (.docx) ou texte (.txt, .md).");
   let diapos: DiapoSource[];
   try {
-    diapos = ext === "pptx" ? await lirePptx(octets) : ext === "pdf" ? await lirePdf(octets) : await lireDocx(octets);
+    diapos = ext === "pptx" ? await lirePptx(octets) : ext === "pdf" ? await lirePdf(octets) : ext === "docx" ? await lireDocx(octets) : lireTexte(octets);
   } catch {
     throw new ErreurSource("Lecture du support impossible : le fichier est peut-être abîmé ou protégé par un mot de passe.");
   }

@@ -15,7 +15,7 @@ export function OngletsFormation({ id }: { id: string }) {
   const base = `/programmes/${id}`;
   const actif = ONGLETS.findLast((o) => o.suffixe && chemin.startsWith(base + o.suffixe))?.suffixe ?? "";
   return (
-    <nav aria-label="Rubriques de la formation" className="mb-6 flex flex-wrap gap-1 rounded-2xl border border-white/70 bg-white/80 p-1.5 shadow-sm backdrop-blur">
+    <nav aria-label="Rubriques de la formation" className="mb-6 flex flex-wrap gap-1 rounded-2xl verre/80 p-1.5 shadow-sm backdrop-blur">
       {ONGLETS.map((o) => {
         const courant = o.suffixe === actif;
         return (

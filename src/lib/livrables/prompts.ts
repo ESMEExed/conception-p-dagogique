@@ -60,6 +60,12 @@ const CONSIGNES_SOURCE: Record<ModeSource, Record<TypeLivrable, string>> = {
     memo: "Rédige la fiche mémo à partir du support du formateur, complété par les contenus du déroulé.",
     exercices: "Appuie les exercices sur le contenu du support du formateur, complété par les contenus du déroulé.",
   },
+  notes: {
+    support:
+      "Mode « vrai support à partir des notes » : le document du formateur n’est qu’un ensemble de notes (plan, idées, mots-clés, exemples, chiffres). Rédige un support de cours complet et professionnel pour ce module : chaque idée des notes devient une notion expliquée, illustrée (cas de terrain, schéma d’étapes, comparaison, repères) et mise en activité, jusqu’au nombre de diapositives demandé. Garde toutes les idées, exemples et chiffres des notes, dans leur logique ; complète par les objectifs et contenus du déroulé. Les notes du formateur sont entièrement rédigées (ce qu’il dit, l’exemple, la question à poser, la transition).",
+    memo: "Rédige la fiche mémo à partir des notes du formateur, développées et complétées par les contenus du déroulé.",
+    exercices: "Appuie les exercices sur les notes du formateur, développées et complétées par les contenus du déroulé.",
+  },
 };
 
 /** Message d'une partie : formation et plan complets (mis en cache), puis la partie demandée. */

@@ -10,7 +10,7 @@ test("éditer une section crée une version, comparable et restaurable", async (
   await page.goto(`/programmes/${id}/editer`);
 
   const objectifs = page.getByTestId("section-objectifs");
-  await objectifs.getByRole("button", { name: "Modifier" }).click();
+  await objectifs.getByRole("button", { name: /Taper moi-même/ }).click();
   const zone = objectifs.getByLabel("Texte : Objectifs pédagogiques");
   await zone.fill("Expliquer le fonctionnement d’un modèle de langage.\nStructurer un prompt professionnel.\nVérifier les sorties et protéger les données.");
   await objectifs.getByText("Voir les changements").click();
@@ -97,13 +97,13 @@ test("circuit : attribution au formateur, commentaires, puis verrouillage à la 
   await seConnecter(pf, "formateur");
   await pf.goto("/programmes");
   await pf.getByRole("link", { name: "E2E Circuit formateur" }).click();
-  await pf.getByRole("link", { name: "Modifier la fiche" }).click();
+  await pf.getByRole("link", { name: "Modifier rubrique par rubrique" }).click();
   const publicCible = pf.getByTestId("section-public_cible");
   await publicCible.getByText(/^Commentaires/).click();
   await publicCible.getByLabel("Commenter : Public cible").fill("Préciser : chefs de projet en site industriel ?");
   await publicCible.getByRole("button", { name: "Commenter" }).click();
   await expect(publicCible.getByText("Préciser : chefs de projet en site industriel ?")).toBeVisible();
-  await publicCible.getByRole("button", { name: "Modifier" }).click();
+  await publicCible.getByRole("button", { name: /Taper moi-même/ }).click();
   await publicCible.getByLabel("Texte : Public cible").fill("Chefs de projet et PMO de sites industriels");
   await publicCible.getByRole("button", { name: "Enregistrer" }).click();
   await expect(pf.getByTestId("section-public_cible").getByTestId("texte-section")).toHaveText("Chefs de projet et PMO de sites industriels");
@@ -123,6 +123,6 @@ test("circuit : attribution au formateur, commentaires, puis verrouillage à la 
   // Le formateur est désormais en lecture seule
   await pf.goto(`/programmes/${id}/editer`);
   await expect(pf.getByText("Lecture seule")).toBeVisible();
-  await expect(pf.getByTestId("section-public_cible").getByRole("button", { name: "Modifier" })).toHaveCount(0);
+  await expect(pf.getByTestId("section-public_cible").getByRole("button", { name: /Taper moi-même/ })).toHaveCount(0);
   await ctx.close();
 });

@@ -1,8 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Fiche } from "@/lib/fiche/schema";
-import { chargerPipeline, sortieExportable } from "@/lib/pipeline/pipeline";
-import { ETAPE_DEROULE } from "@/lib/pipeline/etapes";
-import { derouleDeDepart } from "@/lib/pipeline/deroule-depart";
+import { chargerDeroule } from "@/lib/deroule/deroule";
 import type { Deroule } from "@/lib/pipeline/schemas";
 import { planLivrable } from "./plan";
 import type { Partie, PartiePlan, TypeLivrable } from "./schemas";
@@ -49,14 +47,8 @@ export function interrompue(enCours: Livrable[], maintenant = Date.now()): boole
 
 /** Déroulé de référence : celui du pipeline s'il est terminé, sinon le déroulé de départ. */
 export async function derouleDeReference(supabase: SupabaseClient, programmeId: string): Promise<{ fiche: Fiche; reference: string | null; deroule: Deroule } | null> {
-  const p = await chargerPipeline(supabase, programmeId);
-  if (!p?.programme.fiche) return null;
-  const r = sortieExportable<Deroule>(p, ETAPE_DEROULE);
-  return {
-    fiche: p.programme.fiche,
-    reference: p.programme.ref,
-    deroule: "erreur" in r ? derouleDeDepart(p.programme.fiche, p.programme.thematique) : r.sortie,
-  };
+  const d = await chargerDeroule(supabase, programmeId);
+  return d && { fiche: d.fiche, reference: d.reference, deroule: d.deroule };
 }
 
 /**

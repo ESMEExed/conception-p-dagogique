@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { Differences } from "@/components/differences";
 import {
   basculerResolu,
@@ -36,13 +36,19 @@ type Props = {
   actionsIA: Record<string, string>;
   propositionEnAttente: Proposition | null;
   commentaires: Commentaire[];
+  /** Rubrique ouverte d’emblée depuis la fiche : à la main ou avec l’IA. */
+  ouvrirEn?: "edition" | "ia";
 };
 
 const bouton = "rounded-xl px-4 py-2 text-sm font-bold disabled:opacity-50";
 const champ = "w-full rounded-xl border border-gris bg-white px-3 py-2";
 
 export function EditeurSection(p: Props) {
-  const [mode, setMode] = useState<"lecture" | "edition" | "ia">("lecture");
+  const [mode, setMode] = useState<"lecture" | "edition" | "ia">(p.peutEditer && p.ouvrirEn ? p.ouvrirEn : "lecture");
+  const cadre = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (p.ouvrirEn) cadre.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [p.ouvrirEn]);
   const [brouillon, setBrouillon] = useState(p.texte);
   const [propositionRetouchee, setPropositionRetouchee] = useState<string | null>(null);
   const [traitees, setTraitees] = useState<string[]>([]);
@@ -69,16 +75,16 @@ export function EditeurSection(p: Props) {
   const ouverts = p.commentaires.filter((c) => !c.resolu);
 
   return (
-    <section className="rounded-2xl bg-white p-5 shadow-sm" data-testid={`section-${p.type}`}>
+    <section ref={cadre} id={`rubrique-${p.type}`} className={`scroll-mt-24 rounded-2xl bg-white p-5 shadow-sm ${p.ouvrirEn ? "ring-2 ring-framboise/50" : ""}`} data-testid={`section-${p.type}`}>
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-extrabold text-bleu">{p.libelle}</h2>
         {p.peutEditer && mode === "lecture" && (
           <div className="flex gap-2">
-            <button type="button" onClick={() => { setBrouillon(p.texte); setMode("edition"); }} className={`${bouton} border-2 border-bleu text-bleu`}>
-              Modifier
+            <button type="button" onClick={() => { setBrouillon(p.texte); setMode("edition"); }} className={`${bouton} border-2 border-bleu text-bleu hover:bg-bleu hover:text-white`}>
+              ✎ Taper moi-même
             </button>
-            <button type="button" disabled={!p.iaDisponible} title={p.iaDisponible ? undefined : "Clé ANTHROPIC_API_KEY non configurée"} onClick={() => setMode("ia")} className={`${bouton} bg-framboise text-nuit`}>
-              Réécrire avec l’IA
+            <button type="button" disabled={!p.iaDisponible} title={p.iaDisponible ? undefined : "Clé ANTHROPIC_API_KEY non configurée"} onClick={() => setMode("ia")} className={`${bouton} bouton-ia text-white`}>
+              ✦ Reformuler avec l’IA
             </button>
           </div>
         )}
@@ -123,16 +129,16 @@ export function EditeurSection(p: Props) {
         <form action={demander} className="mt-4 grid gap-2 rounded-xl bg-creme p-4 md:grid-cols-[auto_1fr_auto] md:items-end">
           <input type="hidden" name="programme_id" value={p.programmeId} />
           <input type="hidden" name="type" value={p.type} />
-          <label className="flex flex-col gap-1 text-sm font-semibold">Action
+          <label className="flex flex-col gap-1 text-sm font-semibold">Ce que l’IA doit faire
             <select name="action" className={champ} defaultValue="reformuler">
               {Object.entries(p.actionsIA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-sm font-semibold">Consigne (facultative, obligatoire pour « libre »)
+          <label className="flex flex-col gap-1 text-sm font-semibold">Précision (facultative ; obligatoire pour « consigne libre »)
             <input name="consigne" className={champ} placeholder="Ex. : insister sur la sécurité des données industrielles" />
           </label>
           <div className="flex gap-2">
-            <button disabled={iaEnCours} className={`${bouton} bg-bleu text-white`}>{iaEnCours ? "Rédaction…" : "Proposer"}</button>
+            <button disabled={iaEnCours} className={`${bouton} bg-bleu text-white`}>{iaEnCours ? "L’IA rédige…" : "Proposer une version"}</button>
             <button type="button" onClick={() => setMode("lecture")} className={`${bouton} text-texte`}>Fermer</button>
           </div>
           {etatIA.erreur && <p role="alert" className="text-sm font-semibold text-framboise-fonce md:col-span-3">{etatIA.erreur}</p>}

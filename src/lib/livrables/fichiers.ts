@@ -7,7 +7,7 @@ export type RubriqueFichier = (typeof RUBRIQUES_FICHIERS)[number];
 
 /** 50 Mo, comme la limite du stockage. */
 export const TAILLE_MAX = 50 * 1024 * 1024;
-export const EXTENSIONS = ["pptx", "ppt", "pdf", "docx", "doc", "xlsx", "xls", "odp", "odt", "ods", "png", "jpg", "jpeg", "zip", "mp4"] as const;
+export const EXTENSIONS = ["pptx", "ppt", "pdf", "docx", "doc", "xlsx", "xls", "odp", "odt", "ods", "png", "jpg", "jpeg", "zip", "mp4", "txt", "md"] as const;
 
 /** `final` : version finale de la rubrique, déposée telle quelle (déjà au format ESME et complète). */
 export type FichierDepose = { id: string; rubrique: RubriqueFichier; nom: string; taille: number; created_at: string; final: boolean };

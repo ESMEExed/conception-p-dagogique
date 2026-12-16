@@ -40,7 +40,8 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/p
     if (pdf instanceof Response) return pdf;
     await supabase.rpc("journaliser", { p_action: "export_memo_pdf", p_objet_type: "programme", p_objet_id: id, p_details: {} });
     return new Response(new Uint8Array(pdf), {
-      headers: { "Content-Type": "application/pdf", "Content-Disposition": enTeteTelechargement(`${base} - Fiche mémo`, "pdf"), "Cache-Control": "no-store" },
+      headers: { "Content-Type": "application/pdf",
+        "Content-Disposition": enTeteTelechargement(`${base} - Fiche mémo`, "pdf").replace(/^attachment/, request.nextUrl.searchParams.has("apercu") ? "inline" : "attachment"), "Cache-Control": "no-store" },
     });
   } else if (type === "memo") {
     octets = await memoVersDocx(l.parties[0] as Memo, d);

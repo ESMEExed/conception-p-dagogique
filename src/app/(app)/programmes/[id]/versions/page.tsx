@@ -46,7 +46,7 @@ export default async function PageVersions({ params, searchParams }: PageProps<"
         actions={
           <div className="flex gap-3 text-sm font-semibold">
             <Link href={`/programmes/${id}`} className="text-bleu underline">Voir la fiche</Link>
-            <Link href={`/programmes/${id}/editer`} className="text-bleu underline">Modifier la fiche</Link>
+            <Link href={`/programmes/${id}/editer`} className="text-bleu underline">Modifier rubrique par rubrique</Link>
           </div>
         }
       />

@@ -5,6 +5,8 @@ import { estEquipe } from "@/lib/roles";
 import { Carte, LIBELLES_STATUTS, Pastille } from "@/components/ui";
 import { Icone } from "@/components/icone";
 import { Compteur } from "@/components/compteur";
+import { Anneau, Barres, COULEURS, CourbeActivite, Sparkline } from "@/components/graphiques";
+import { depuisSemaines, parSemaine, repartition, tendance } from "@/lib/analytique";
 
 const ENJEUX = [
   "Transition énergétique",
@@ -20,11 +22,23 @@ export default async function TableauDeBord({ searchParams }: PageProps<"/">) {
   const { refus } = await searchParams;
   const supabase = await supabaseServeur();
 
-  const [{ data: programmes }, idees, notes] = await Promise.all([
-    supabase.from("programmes").select("id, ref, titre, statut, updated_at").order("updated_at", { ascending: false }),
+  const SEMAINES = 12;
+  const depuis = depuisSemaines(SEMAINES);
+  const [{ data: programmes }, idees, notes, { data: ideesRecentes }, { data: notesRecentes }, { data: thematiques }] = await Promise.all([
+    supabase.from("programmes").select("id, ref, titre, statut, thematique, duree_heures, created_at, updated_at").order("updated_at", { ascending: false }),
     supabase.from("idees").select("*", { count: "exact", head: true }),
     supabase.from("veille_notes").select("*", { count: "exact", head: true }),
+    supabase.from("idees").select("created_at").gte("created_at", depuis),
+    supabase.from("veille_notes").select("created_at").gte("created_at", depuis),
+    supabase.from("thematiques").select("code, libelle"),
   ]);
+  const sFormations = parSemaine((programmes ?? []).map((p) => p.created_at), SEMAINES);
+  const sIdees = parSemaine((ideesRecentes ?? []).map((i) => i.created_at), SEMAINES);
+  const sNotes = parSemaine((notesRecentes ?? []).map((n) => n.created_at), SEMAINES);
+  const libelleTheme = new Map((thematiques ?? []).map((t) => [t.code, t.libelle]));
+  const domaines = repartition(programmes ?? [], (p) => (p.thematique ? libelleTheme.get(p.thematique) ?? p.thematique : "Sans domaine"), 6);
+  const heures = Math.round((programmes ?? []).reduce((s, p) => s + Number(p.duree_heures ?? 0), 0));
+  const COULEUR_STATUT: Record<string, string> = { brouillon: "#a9b6d3", revue_formateur: COULEURS.lilas, valide_pedagogie: COULEURS.framboise, publie: COULEURS.bleu };
   const parStatut = Object.keys(LIBELLES_STATUTS).map((s) => ({
     statut: s, n: programmes?.filter((p) => p.statut === s).length ?? 0,
   }));
@@ -34,10 +48,6 @@ export default async function TableauDeBord({ searchParams }: PageProps<"/">) {
   const prenom = profil.nom.split(" ")[0];
   const heure = Number(new Intl.DateTimeFormat("fr-FR", { hour: "numeric", timeZone: "Europe/Paris" }).format(new Date()));
   const salut = heure >= 18 || heure < 5 ? "Bonsoir" : "Bonjour";
-  const TEINTES: Record<string, string> = {
-    brouillon: "from-gris to-gris/40", revue_formateur: "from-lilas to-rose",
-    valide_pedagogie: "from-prune to-lilas", publie: "from-bleu to-framboise",
-  };
   const ACTIONS = [
     { href: "/idees/generer", titre: "Trouver des idées avec l’IA", texte: "À partir de la veille et des enjeux ESME", icone: "etincelle" as const },
     { href: "/programmes/nouveau", titre: "Concevoir une formation", texte: "Fiche, déroulé, support et exercices", icone: "formations" as const },
@@ -50,12 +60,13 @@ export default async function TableauDeBord({ searchParams }: PageProps<"/">) {
       <section className="relative mb-8 overflow-hidden rounded-3xl bg-gradient-to-br from-nuit via-bleu to-prune p-8 text-white shadow-xl shadow-nuit/20">
         <div aria-hidden="true" className="trame-claire pointer-events-none absolute inset-0 opacity-40" />
         <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-framboise/40 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-96 rounded-full bg-[#5b8cff]/30 blur-3xl" />
         <div className="relative flex flex-wrap items-center justify-between gap-6">
           <div className="max-w-2xl">
             <p className="flex items-center gap-2 text-sm font-semibold text-rose">
               <Icone nom="etincelle" className="h-4 w-4" /> ESME Forge · atelier de conception
             </p>
-            <h1 className="mt-2 text-4xl font-extrabold tracking-tight">{salut} {prenom}</h1>
+            <h1 className="texte-lueur mt-2 text-4xl font-extrabold tracking-tight">{salut} {prenom}</h1>
             <p className="mt-2 text-white/80">
               {profil.role === "formateur"
                 ? "Retrouvez ici les programmes qui vous sont attribués."
@@ -81,37 +92,90 @@ export default async function TableauDeBord({ searchParams }: PageProps<"/">) {
       )}
 
       <div className="cascade grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {parStatut.map(({ statut, n }) => (
-          <Link key={statut} href="/programmes" className="carte-survol rounded-2xl border border-white/70 bg-white p-5 shadow-sm">
-            <p className="text-sm font-semibold text-texte">{LIBELLES_STATUTS[statut]}</p>
-            <p className="mt-1 text-4xl font-extrabold tracking-tight text-nuit"><Compteur valeur={n} /></p>
-            <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-creme">
-              <div className={`h-full rounded-full bg-gradient-to-r ${TEINTES[statut]}`} style={{ width: `${total ? Math.max(4, Math.round((n / total) * 100)) : 0}%` }} />
-            </div>
-            <p className="mt-2 text-xs text-texte">{total ? Math.round((n / total) * 100) : 0} % des formations</p>
-          </Link>
-        ))}
+        {[
+          { titre: "Formations", valeur: total, serie: sFormations.map((x) => x.n), couleur: COULEURS.ciel, href: "/programmes", note: "créées sur 12 semaines" },
+          { titre: "En conception", valeur: (parStatut.find((x) => x.statut === "brouillon")?.n ?? 0) + (parStatut.find((x) => x.statut === "revue_formateur")?.n ?? 0), serie: sFormations.map((x) => x.n), couleur: COULEURS.lilas, href: "/programmes", note: "brouillon et revue formateur" },
+          ...(profil.role !== "formateur" ? [
+            { titre: "Idées de formation", valeur: idees.count ?? 0, serie: sIdees.map((x) => x.n), couleur: COULEURS.framboise, href: "/idees", note: "nouvelles sur 12 semaines" },
+            { titre: "Notes de veille", valeur: notes.count ?? 0, serie: sNotes.map((x) => x.n), couleur: COULEURS.prune, href: "/veille", note: "collectées sur 12 semaines" },
+          ] : [
+            { titre: "Publiées", valeur: parStatut.find((x) => x.statut === "publie")?.n ?? 0, serie: sFormations.map((x) => x.n), couleur: COULEURS.bleu, href: "/programmes", note: "au catalogue" },
+            { titre: "Heures de formation", valeur: heures, serie: sFormations.map((x) => x.n), couleur: COULEURS.framboise, href: "/programmes", note: "cumulées" },
+          ]),
+        ].map((k, i) => {
+          const t = tendance(k.serie);
+          return (
+            <Link key={k.titre} href={k.href} className="carte-survol bord-lumineux verre group rounded-2xl p-5">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-sm font-semibold text-texte">{k.titre}</p>
+                {t !== null && (
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${t >= 0 ? "bg-bleu/10 text-bleu" : "bg-framboise/15 text-framboise-fonce"}`}>
+                    {t >= 0 ? "↗" : "↘"} {Math.abs(t)} %
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-4xl font-extrabold tracking-tight text-nuit"><Compteur valeur={k.valeur} /></p>
+              <div className="mt-2"><Sparkline serie={k.serie} couleur={k.couleur} id={`k${i}`} /></div>
+              <p className="mt-1 text-xs text-texte">{k.note}</p>
+            </Link>
+          );
+        })}
       </div>
 
-      {profil.role !== "formateur" && (
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <Link href="/veille" className="carte-survol flex items-center gap-4 rounded-2xl border border-white/70 bg-white p-5 shadow-sm">
-            <span className="grid h-12 w-12 place-items-center rounded-xl bg-prune/10 text-prune"><Icone nom="veille" className="h-6 w-6" /></span>
-            <span><span className="block text-3xl font-extrabold text-prune"><Compteur valeur={notes.count ?? 0} /></span><span className="text-texte">Notes de veille</span></span>
-          </Link>
-          <Link href="/idees" className="carte-survol flex items-center gap-4 rounded-2xl border border-white/70 bg-white p-5 shadow-sm">
-            <span className="grid h-12 w-12 place-items-center rounded-xl bg-framboise/15 text-framboise-fonce"><Icone nom="idees" className="h-6 w-6" /></span>
-            <span><span className="block text-3xl font-extrabold text-prune"><Compteur valeur={idees.count ?? 0} /></span><span className="text-texte">Idées de formation</span></span>
-          </Link>
-        </div>
-      )}
+      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Carte className="bord-lumineux">
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-lg font-extrabold text-nuit">Activité de l’atelier</h2>
+            <span className="rounded-full bg-bleu/8 px-3 py-1 text-xs font-bold text-bleu">12 dernières semaines</span>
+          </div>
+          <CourbeActivite
+            semaines={sFormations.map((x) => x.debut)}
+            series={[
+              { nom: "Formations", couleur: COULEURS.bleu, valeurs: sFormations.map((x) => x.n) },
+              ...(profil.role !== "formateur" ? [
+                { nom: "Idées", couleur: COULEURS.framboise, valeurs: sIdees.map((x) => x.n) },
+                { nom: "Notes de veille", couleur: COULEURS.lilas, valeurs: sNotes.map((x) => x.n) },
+              ] : []),
+            ]}
+          />
+        </Carte>
+        <Carte className="bord-lumineux">
+          <h2 className="mb-4 text-lg font-extrabold text-nuit">Formations par statut</h2>
+          <Anneau libelle="formations" total={total} parts={parStatut.map(({ statut, n }) => ({ nom: LIBELLES_STATUTS[statut], n, couleur: COULEUR_STATUT[statut] }))} />
+        </Carte>
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <Carte className="bord-lumineux">
+          <div className="mb-4 flex items-baseline justify-between gap-2">
+            <h2 className="text-lg font-extrabold text-nuit">Formations par domaine</h2>
+            <Link href="/cartographie" className="text-sm font-bold text-bleu hover:underline">Cartographie →</Link>
+          </div>
+          {domaines.length ? <Barres lignes={domaines.map((d) => ({ nom: d.cle, n: d.n }))} /> : <p className="text-texte">Aucune formation pour l’instant.</p>}
+        </Carte>
+        <Carte className="relative overflow-hidden bg-gradient-to-br from-nuit via-bleu to-[#0f1a4a] text-white">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[#5b8cff]/35 blur-3xl" />
+          <div aria-hidden="true" className="pointer-events-none absolute -bottom-20 -left-10 h-48 w-48 rounded-full bg-framboise/25 blur-3xl" />
+          <p className="relative text-xs font-bold uppercase tracking-[0.18em] text-rose">Volume pédagogique</p>
+          <p className="texte-lueur relative mt-2 text-5xl font-extrabold tracking-tight"><Compteur valeur={heures} /> h</p>
+          <p className="relative mt-1 text-white/75">de formation conçues, toutes formations confondues</p>
+          <div className="relative mt-6 grid grid-cols-2 gap-3">
+            {parStatut.map(({ statut, n }) => (
+              <div key={statut} className="rounded-xl bg-white/8 px-3 py-2 ring-1 ring-white/10 backdrop-blur">
+                <p className="text-2xl font-extrabold"><Compteur valeur={n} /></p>
+                <p className="text-xs text-white/70">{LIBELLES_STATUTS[statut]}</p>
+              </div>
+            ))}
+          </div>
+        </Carte>
+      </div>
 
       {equipe && (
         <section className="mt-8">
           <h2 className="mb-3 text-lg font-extrabold">Actions rapides</h2>
           <div className="cascade grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {ACTIONS.map((a) => (
-              <Link key={a.href} href={a.href} className="carte-survol group flex flex-col gap-3 rounded-2xl border border-white/70 bg-white p-5 shadow-sm">
+              <Link key={a.href} href={a.href} className="carte-survol group flex flex-col gap-3 rounded-2xl verre p-5">
                 <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-bleu to-prune text-white shadow-md shadow-bleu/20">
                   <Icone nom={a.icone} className="h-5 w-5" />
                 </span>
@@ -126,7 +190,7 @@ export default async function TableauDeBord({ searchParams }: PageProps<"/">) {
         </section>
       )}
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[2fr_1fr]">
+      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Carte>
           <h2 className="mb-4 text-xl font-extrabold">{profil.role === "formateur" ? "Mes programmes" : "Derniers programmes modifiés"}</h2>
           {programmes?.length ? (

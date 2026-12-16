@@ -4,42 +4,32 @@ import { exigerRole } from "@/lib/auth";
 import { supabaseServeur } from "@/lib/supabase/server";
 import { heuresDe } from "@/lib/fiche/regles";
 import { controlerDeroule, dureeModules } from "@/lib/pipeline/controles";
-import { derouleDeDepart } from "@/lib/pipeline/deroule-depart";
-import { ETAPE_DEROULE } from "@/lib/pipeline/etapes";
-import { chargerPipeline, sortieExportable } from "@/lib/pipeline/pipeline";
-import type { Deroule } from "@/lib/pipeline/schemas";
+import { chargerDeroule, LIBELLES_ORIGINE } from "@/lib/deroule/deroule";
+import { iaConfiguree } from "@/lib/ia/client";
 import { Carte, EnTete, Pastille } from "@/components/ui";
 import { DepotFichiers } from "@/components/formation/depot-fichiers";
+import { DerouleInteractif } from "@/components/formation/deroule-interactif";
+import { Visionneuse } from "@/components/visionneuse";
 import { fichiersDeposes } from "@/lib/livrables/fichiers";
 import { peutEditer } from "@/lib/edition";
 import { estEquipe } from "@/lib/roles";
+import { BoutonRevenirAuto } from "./revenir";
 
 const nombre = (n: number) => String(n).replace(".", ",");
-const COLONNES = [
-  "Horaire",
-  "Durée (h)",
-  "Objectif pédagogique général",
-  "Sous-objectifs opérationnels",
-  "Méthodes et activités",
-  "Contenus abordés",
-  "Ressources et moyens",
-  "Suivi et évaluation",
-];
+const date = (iso: string) =>
+  new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" }).format(new Date(iso));
 
 export default async function PageDeroule({ params }: PageProps<"/programmes/[id]/deroule">) {
   const profil = await exigerRole();
   const { id } = await params;
   const supabase = await supabaseServeur();
-  const [p, fichiers, editable] = await Promise.all([chargerPipeline(supabase, id), fichiersDeposes(supabase, id, "deroule"), peutEditer(supabase, id)]);
+  const [d, fichiers, editable] = await Promise.all([chargerDeroule(supabase, id), fichiersDeposes(supabase, id, "deroule"), peutEditer(supabase, id)]);
   const equipe = estEquipe(profil.role);
-  if (!p?.programme.fiche) notFound();
-  const { fiche, ref, thematique } = p.programme;
-
-  const r = sortieExportable<Deroule>(p, ETAPE_DEROULE);
-  const pipeline = !("erreur" in r);
-  const d = pipeline ? r.sortie : derouleDeDepart(fiche, thematique);
+  if (!d) notFound();
+  const { fiche, reference: ref, thematique, deroule, origine } = d;
   const heures = heuresDe(fiche.duree_jours);
-  const controles = controlerDeroule(d, { duree_heures: heures, duree_jours: fiche.duree_jours, nb_objectifs: fiche.objectifs.length, thematique });
+  const controles = controlerDeroule(deroule, { duree_heures: heures, duree_jours: fiche.duree_jours, nb_objectifs: fiche.objectifs.length, thematique });
+  const peutModifier = equipe || editable;
 
   return (
     <>
@@ -47,66 +37,61 @@ export default async function PageDeroule({ params }: PageProps<"/programmes/[id
         titre={`Déroulé pédagogique${ref ? ` – ${ref}` : ""}`}
         sousTitre={fiche.titre}
         actions={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Visionneuse
+              libelle={<>👁 Voir le PDF</>}
+              titre={`Déroulé pédagogique ${ref ?? ""}`}
+              src={`/api/programmes/${id}/deroule?format=pdf&apercu=1`}
+              telecharger={`/api/programmes/${id}/deroule?format=pdf`}
+            />
             <a href={`/api/programmes/${id}/deroule?format=pdf`} className="rounded-xl bg-framboise px-5 py-2.5 font-bold text-white hover:bg-framboise-fonce">Télécharger (PDF ESME)</a>
             <a href={`/api/programmes/${id}/deroule`} className="rounded-xl bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit">Télécharger (Excel)</a>
-            {equipe && <Link href={`/programmes/${id}/pipeline`} className="rounded-xl border-2 border-bleu px-5 py-2 font-bold text-bleu">Modifier dans le pipeline</Link>}
           </div>
         }
       />
       <Carte className="mb-6">
-        <p className="mb-2">
-          {pipeline
-            ? <><Pastille>Pipeline de conception</Pastille> Déroulé détaillé rédigé à l’étape 15 du pipeline.</>
-            : <><Pastille ton="gris">Déroulé de départ</Pastille> Construit automatiquement à partir de la fiche programme : à compléter par le formateur (activités précises, timing fin), ou à remplacer par le déroulé détaillé du <Link href={`/programmes/${id}/pipeline`} className="font-semibold text-bleu underline">pipeline de conception</Link>.</>}
+        <div className="flex flex-wrap items-center gap-3">
+          <Pastille ton={origine === "modifie" ? "framboise" : origine === "pipeline" ? "prune" : "gris"}>{LIBELLES_ORIGINE[origine]}</Pastille>
+          <p className="text-sm text-texte">
+            {fiche.modalite} · {nombre(fiche.duree_jours)} jour(s) · {nombre(heures)} h · total des modules : {nombre(dureeModules(deroule))} h
+            {d.majLe && <> · modifié le {date(d.majLe)}</>}
+          </p>
+          {origine === "modifie" && equipe && <span className="ml-auto"><BoutonRevenirAuto id={id} /></span>}
+        </div>
+        <p className="mt-3 text-sm">
+          {origine === "depart"
+            ? "Construit automatiquement à partir de la fiche programme. "
+            : origine === "pipeline" ? "Rédigé en détail par la conception guidée. " : ""}
+          {peutModifier
+            ? "Cliquez sur une séquence pour la consulter en entier, puis tapez-la vous-même ou faites-la reformuler par l’IA. Les exports Excel et PDF, le support de cours et les exercices suivent ce déroulé."
+            : "Cliquez sur une séquence pour la consulter en entier."}
         </p>
-        <p className="text-sm text-texte">
-          {fiche.modalite} · {nombre(fiche.duree_jours)} jour(s) · {nombre(heures)} h · total des modules : {nombre(dureeModules(d))} h
-        </p>
-        <p className="mt-2"><span className="font-semibold">Objectif de la formation (stratégique) :</span> {d.objectif_strategique}</p>
         {[...controles.erreurs, ...controles.alertes].map((m) => <p key={m} className="mt-2 text-sm font-semibold text-framboise-fonce">{m}</p>)}
+        {equipe && (
+          <details className="mt-3 text-sm">
+            <summary className="cursor-pointer font-semibold text-bleu">Options avancées</summary>
+            <p className="mt-2 text-texte">
+              La <Link href={`/programmes/${id}/pipeline`} className="font-semibold text-bleu underline">conception guidée en 16 étapes</Link> fait
+              rédiger par l’IA un déroulé détaillé et les quiz, étape par étape (analyse du besoin, objectifs, modules, activités…).
+            </p>
+          </details>
+        )}
       </Carte>
-      <Carte className="mb-6">
+
+      <DerouleInteractif id={id} deroule={deroule} peutModifier={peutModifier} ia={iaConfiguree()} />
+
+      <Carte className="mt-6">
         <DepotFichiers
           id={id}
           rubrique="deroule"
           fichiers={fichiers}
-          peutDeposer={equipe || editable}
+          peutDeposer={peutModifier}
           peutSupprimer={equipe}
-          titre="Déroulé retravaillé et documents"
-          aide="Pour modifier le déroulé à la main : téléchargez-le en Excel, modifiez-le, puis déposez-le ici. Un déroulé déjà prêt peut être marqué « version finale » (étoile)."
+          titre="Documents du déroulé"
+          aide="Un déroulé déjà prêt (Excel, Word, PDF) peut être déposé ici et marqué « version finale » (étoile)."
           peutMarquerFinal={equipe}
         />
       </Carte>
-
-      <div className="space-y-6">
-        {d.blocs.map((b, i) => (
-          <Carte key={i} className="overflow-x-auto">
-            <h2 className="mb-3 text-lg font-extrabold text-bleu">{b.titre}</h2>
-            <table className="min-w-[1100px] text-left text-sm">
-              <thead>
-                <tr className="border-b-2 border-gris align-bottom">
-                  {COLONNES.map((c) => <th key={c} className="px-2 py-1 font-bold text-nuit">{c}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {b.lignes.map((l, k) => (
-                  <tr key={k} className="border-b border-gris align-top">
-                    <td className="whitespace-nowrap px-2 py-2">{l.horaire}</td>
-                    <td className="px-2 py-2">{l.duree_heures ? nombre(l.duree_heures) : ""}</td>
-                    <td className="px-2 py-2 font-semibold">{l.objectif_general}</td>
-                    <td className="whitespace-pre-line px-2 py-2">{l.sous_objectifs}</td>
-                    <td className="whitespace-pre-line px-2 py-2">{l.methodes}</td>
-                    <td className="whitespace-pre-line px-2 py-2">{l.contenus}</td>
-                    <td className="whitespace-pre-line px-2 py-2">{l.ressources}</td>
-                    <td className="whitespace-pre-line px-2 py-2">{l.evaluation}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Carte>
-        ))}
-      </div>
     </>
   );
 }

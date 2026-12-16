@@ -28,14 +28,14 @@ function Sortie({ e, objectifs }: { e: EtatEtape; objectifs: string[] }) {
   }
 }
 
-function Etape({ e, ouverte, programmeId, equipe, ia, objectifs }: {
-  e: EtatEtape; ouverte: boolean; programmeId: string; equipe: boolean; ia: boolean; objectifs: string[];
+function Etape({ e, numero, ouverte, programmeId, equipe, ia, objectifs }: {
+  e: EtatEtape; numero: number; ouverte: boolean; programmeId: string; equipe: boolean; ia: boolean; objectifs: string[];
 }) {
   const date = e.termine_le ? new Date(e.termine_le).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : null;
   return (
     <details open={ouverte} id={e.code} className="group rounded-2xl bg-white shadow-sm" data-statut={e.statut}>
       <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 p-5">
-        <span className="w-24 font-mono text-sm font-bold text-texte">{e.code}</span>
+        <span className="w-20 text-sm font-bold text-texte" title={e.code}>Étape {numero}</span>
         <span className="flex-1">
           <span className="block text-lg font-extrabold text-nuit">{e.titre}</span>
           <span className="text-sm text-texte">{e.cadre}</span>
@@ -107,17 +107,26 @@ export default async function PagePipeline({ params }: PageProps<"/programmes/[i
   return (
     <>
       <EnTete
-        titre="Pipeline de conception"
+        titre="Conception guidée en 16 étapes"
         sousTitre={`${programme.ref ? `${programme.ref} · ` : ""}${programme.fiche?.titre ?? ""}`}
-        actions={<Link href={`/programmes/${id}`} className="rounded-xl border-2 border-bleu px-5 py-2 font-bold text-bleu">Retour à la fiche</Link>}
+        actions={<Link href={`/programmes/${id}/deroule`} className="rounded-xl border-2 border-bleu px-5 py-2 font-bold text-bleu">Retour au déroulé</Link>}
       />
+      <Carte className="mb-6 border-l-8 border-lilas">
+        <h2 className="font-extrabold text-bleu">À quoi sert cette page ?</h2>
+        <p className="mt-1 text-sm">
+          C’est l’outil avancé de l’équipe de conception : l’IA construit le <strong>déroulé détaillé et les quiz</strong> en 16 étapes
+          successives (analyse du besoin, objectifs, modules, activités…), chacune relisible et corrigeable.
+          Vous n’en avez pas besoin pour le travail courant : pour modifier la fiche ou le déroulé, utilisez les onglets
+          « Fiche programme » et « Déroulé pédagogique ».
+        </p>
+      </Carte>
       {!programme.fiche ? (
         <Carte><p>Ce programme n’a pas encore de fiche : le pipeline part de la fiche rédigée.</p></Carte>
       ) : (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="space-y-3">
             {etapes.map((e, i) => (
-              <Etape key={e.code} e={e} ouverte={i === premiere} programmeId={id} equipe={equipe} ia={ia} objectifs={objectifs} />
+              <Etape key={e.code} e={e} numero={i + 1} ouverte={i === premiere} programmeId={id} equipe={equipe} ia={ia} objectifs={objectifs} />
             ))}
           </div>
           <aside className="space-y-6">
@@ -136,12 +145,12 @@ export default async function PagePipeline({ params }: PageProps<"/programmes/[i
                 {derouleOk ? (
                   <a href={`/api/programmes/${id}/deroule`} className="rounded-xl bg-bleu px-5 py-2 text-center font-bold text-white hover:bg-nuit">Déroulé (Excel)</a>
                 ) : (
-                  <span className="rounded-xl bg-gris px-5 py-2 text-center font-bold text-texte">Déroulé : PROMPT15 à terminer</span>
+                  <span className="rounded-xl bg-gris px-5 py-2 text-center font-bold text-texte">Déroulé : étape {etapes.findIndex((x) => x.code === ETAPE_DEROULE) + 1} à terminer</span>
                 )}
                 {quizOk ? (
                   <a href={`/api/programmes/${id}/quiz`} className="rounded-xl bg-framboise px-5 py-2 text-center font-bold text-nuit hover:bg-rose">Quiz (Excel)</a>
                 ) : (
-                  <span className="rounded-xl bg-gris px-5 py-2 text-center font-bold text-texte">Quiz : PROMPT16 et 17 à terminer</span>
+                  <span className="rounded-xl bg-gris px-5 py-2 text-center font-bold text-texte">Quiz : étapes {etapes.findIndex((x) => x.code === ETAPE_QUIZ_POSITIONNEMENT) + 1} et {etapes.findIndex((x) => x.code === ETAPE_QUIZ_ACQUIS) + 1} à terminer</span>
                 )}
               </div>
               <p className="mt-3 text-sm text-texte">Une étape qui présente des erreurs de contrôle n’est pas exportée.</p>
@@ -150,7 +159,7 @@ export default async function PagePipeline({ params }: PageProps<"/programmes/[i
               <Carte className="border-l-8 border-framboise">
                 <h2 className="font-extrabold text-bleu">Consignes provisoires</h2>
                 <p className="mt-1 text-sm">
-                  {brouillons} étape(s) sur {etapes.length} utilisent encore une consigne brouillon, en attendant les textes PROMPT4 à PROMPT19.
+                  {brouillons} étape(s) sur {etapes.length} utilisent encore une consigne provisoire, en attendant les textes définitifs de l’équipe.
                   {profil.role === "admin" && <> <Link href="/reglages/pipeline" className="font-semibold text-bleu underline">Remplacer les consignes</Link></>}
                 </p>
               </Carte>

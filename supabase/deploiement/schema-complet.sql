@@ -1,6 +1,6 @@
 -- ESME Forge : schéma complet de la base (fichier généré, ne pas modifier à la main).
 -- À exécuter UNE fois sur un projet Supabase neuf : SQL Editor → New query → coller → Run.
--- Source : supabase/migrations (17 migrations). Regénérer : npm run db:schema-complet
+-- Source : supabase/migrations (18 migrations). Regénérer : npm run db:schema-complet
 begin;
 
 -- ===== 20261214000001_socle.sql =====
@@ -1419,6 +1419,39 @@ drop trigger if exists programme_fichiers_journal on public.programme_fichiers;
 create trigger programme_fichiers_journal after insert or delete or update of final on public.programme_fichiers
   for each row execute function public.journaliser_trigger();
 
+-- ===== 20261227000001_deroule_modifie.sql =====
+-- Déroulé pédagogique modifié à la main (ou reformulé par l'IA puis accepté) dans l'onglet
+-- « Déroulé pédagogique ». Quand il existe, il prime sur le déroulé du pipeline et sur le
+-- déroulé de départ construit à partir de la fiche : exports, PDF et livrables le suivent.
+create table if not exists public.programme_deroules (
+  programme_id uuid primary key references public.programmes(id) on delete cascade,
+  deroule jsonb not null,
+  maj_par uuid references public.profils(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.programme_deroules enable row level security;
+drop policy if exists deroules_select on public.programme_deroules;
+create policy deroules_select on public.programme_deroules for select to authenticated
+  using (public.peut_lire_programme(programme_id));
+-- Mêmes droits que pour la fiche : l'équipe, ou le formateur tant que le programme est modifiable
+drop policy if exists deroules_insert on public.programme_deroules;
+create policy deroules_insert on public.programme_deroules for insert to authenticated
+  with check (public.peut_editer_programme(programme_id) or (public.est_equipe() and public.peut_lire_programme(programme_id)));
+drop policy if exists deroules_update on public.programme_deroules;
+create policy deroules_update on public.programme_deroules for update to authenticated
+  using (public.peut_editer_programme(programme_id) or (public.est_equipe() and public.peut_lire_programme(programme_id)));
+drop policy if exists deroules_delete on public.programme_deroules;
+create policy deroules_delete on public.programme_deroules for delete to authenticated
+  using (public.est_equipe() and public.peut_lire_programme(programme_id));
+
+drop trigger if exists programme_deroules_maj on public.programme_deroules;
+create trigger programme_deroules_maj before update on public.programme_deroules
+  for each row execute function public.maj_updated_at();
+drop trigger if exists programme_deroules_journal on public.programme_deroules;
+create trigger programme_deroules_journal after insert or update or delete on public.programme_deroules
+  for each row execute function public.journaliser_trigger();
+
 -- Migrations marquées comme appliquées : `npx supabase db push` n'appliquera que les suivantes.
 create schema if not exists supabase_migrations;
 create table if not exists supabase_migrations.schema_migrations (version text primary key, statements text[], name text);
@@ -1439,7 +1472,8 @@ insert into supabase_migrations.schema_migrations (version, name) values
   ('20261223000001', 'newsletter_mensuelle'),
   ('20261224000001', 'rubriques_fiche'),
   ('20261225000001', 'livrables'),
-  ('20261226000001', 'support_formateur')
+  ('20261226000001', 'support_formateur'),
+  ('20261227000001', 'deroule_modifie')
 on conflict (version) do nothing;
 
 commit;

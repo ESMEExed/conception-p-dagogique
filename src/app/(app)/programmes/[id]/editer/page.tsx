@@ -19,9 +19,10 @@ export const maxDuration = 120;
 const date = (iso: string) =>
   new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" }).format(new Date(iso));
 
-export default async function PageEditeur({ params }: PageProps<"/programmes/[id]/editer">) {
+export default async function PageEditeur({ params, searchParams }: PageProps<"/programmes/[id]/editer">) {
   const profil = await exigerRole();
   const { id } = await params;
+  const { rubrique, mode } = await searchParams;
   const supabase = await supabaseServeur();
   const p = await chargerFiche(supabase, id);
   if (!p?.fiche) notFound();
@@ -74,8 +75,8 @@ export default async function PageEditeur({ params }: PageProps<"/programmes/[id
   return (
     <>
       <EnTete
-        titre={`Modifier la fiche ${p.ref ?? ""}`.trim()}
-        sousTitre="Chaque section se modifie séparément ; chaque enregistrement crée une version. L’IA propose, vous décidez : rien n’est appliqué sans validation."
+        titre={`Modifier la fiche ${p.ref ?? ""} rubrique par rubrique`.replace("  ", " ")}
+        sousTitre="Pour chaque rubrique : tapez le texte vous-même, ou faites-le reformuler par l’IA. L’IA propose, vous décidez : rien n’est appliqué sans votre accord. Chaque enregistrement crée une version."
         actions={
           <div className="flex gap-3 text-sm font-semibold">
             <Link href={`/programmes/${id}`} className="text-bleu underline">Voir la fiche</Link>
@@ -132,6 +133,7 @@ export default async function PageEditeur({ params }: PageProps<"/programmes/[id
               actionsIA={ACTIONS_IA}
               propositionEnAttente={enAttente(meta.id, type)}
               commentaires={parSection(meta.id)}
+              ouvrirEn={rubrique === type ? (mode === "ia" ? "ia" : "edition") : undefined}
             />
           );
         })}

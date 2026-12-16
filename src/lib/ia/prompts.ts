@@ -5,7 +5,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { FICHE_IA_300, FICHE_SOFT_300 } from "@/lib/fiche/exemples";
 import { PREREQUIS_FINAL, THEMES_EXCLUS } from "@/lib/fiche/regles";
 
-type BlocSysteme = Anthropic.Beta.Messages.BetaTextBlockParam;
+export type BlocSysteme = Anthropic.Beta.Messages.BetaTextBlockParam;
 
 export type ContexteCatalogue = {
   thematiques: { code: string; libelle: string; famille: string }[];
@@ -13,7 +13,7 @@ export type ContexteCatalogue = {
 };
 
 let signature: string | null = null;
-async function signaturePedagogique(): Promise<string> {
+export async function signaturePedagogique(): Promise<string> {
   signature ??= await readFile(path.join(process.cwd(), "sources", "signature-pedagogique.md"), "utf8");
   return signature;
 }

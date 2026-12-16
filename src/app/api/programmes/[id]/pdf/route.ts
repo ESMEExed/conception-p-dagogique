@@ -24,7 +24,8 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/p
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": enTeteTelechargement(`${p.ref ?? "Fiche"} - ${p.fiche.titre}`, "pdf"),
+      "Content-Disposition": enTeteTelechargement(`${p.ref ?? "Fiche"} - ${p.fiche.titre}`, "pdf")
+        .replace(/^attachment/, request.nextUrl.searchParams.has("apercu") ? "inline" : "attachment"),
       "Cache-Control": "no-store",
     },
   });

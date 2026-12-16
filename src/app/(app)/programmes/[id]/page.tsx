@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { exigerRole } from "@/lib/auth";
 import { supabaseServeur } from "@/lib/supabase/server";
 import { chargerFiche } from "@/lib/programmes";
-import { Icone } from "@/components/icone";
 import { Carte, EnTete, LIBELLES_STATUTS, Pastille } from "@/components/ui";
 import { FicheProgramme } from "@/components/fiche-programme";
 import { controler } from "@/lib/fiche/regles";
@@ -12,6 +11,9 @@ import { peutEditer } from "@/lib/edition";
 import { ChoixStatut, Formateurs } from "./pilotage";
 import { DepotFichiers } from "@/components/formation/depot-fichiers";
 import { fichiersDeposes } from "@/lib/livrables/fichiers";
+import { SECTIONS } from "@/lib/fiche/schema";
+import { LIBELLES_SECTIONS } from "@/lib/fiche/texte";
+import { Visionneuse } from "@/components/visionneuse";
 
 const bouton = "rounded-xl px-4 py-2.5 text-sm font-bold";
 const exportBtn = "rounded-lg px-3 py-1.5 text-sm font-bold text-nuit hover:bg-bleu hover:text-white";
@@ -48,10 +50,7 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
         actions={
           p.fiche && (
             <div className="flex flex-wrap items-center gap-2">
-              <Link href={`/programmes/${p.id}/editer`} className={`${bouton} bg-bleu text-white hover:bg-nuit`}>{editable ? "Modifier la fiche" : "Sections et commentaires"}</Link>
-              <Link href={`/programmes/${p.id}/pipeline`} className={`${bouton} bouton-ia flex items-center gap-2 text-white`}>
-                <Icone nom="etincelle" className="h-4 w-4" />Pipeline de conception
-              </Link>
+              <Link href={`/programmes/${p.id}/editer`} className={`${bouton} bg-bleu text-white hover:bg-nuit`}>{editable ? "Modifier rubrique par rubrique" : "Rubriques et commentaires"}</Link>
               <div role="group" aria-label="Exporter la fiche" className="flex items-center rounded-xl border border-gris bg-white p-1 shadow-sm">
                 <span className="px-2 text-xs font-bold uppercase tracking-wider text-texte">Exporter</span>
                 <a href={`/api/programmes/${p.id}/pdf`} aria-label="Exporter en PDF" className={exportBtn}>PDF</a>
@@ -60,6 +59,7 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
               </div>
               <div role="group" aria-label="Aperçus" className="flex items-center rounded-xl border border-gris bg-white p-1 shadow-sm">
                 <span className="px-2 text-xs font-bold uppercase tracking-wider text-texte">Aperçu</span>
+                <Visionneuse libelle="👁 Voir le PDF" titre={`Fiche ${p.ref ?? ""} : ${titre}`} src={`/api/programmes/${p.id}/pdf?apercu=1`} telecharger={`/api/programmes/${p.id}/pdf`} className={exportBtn} />
                 <Link href={`/impression/programmes/${p.id}`} target="_blank" aria-label="Aperçu impression" className={exportBtn}>Impression</Link>
                 <Link href={`/impression/programmes/${p.id}?format=catalogue`} target="_blank" aria-label="Page catalogue" className={exportBtn}>Catalogue</Link>
               </div>
@@ -74,6 +74,24 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
         <Link href={`/programmes/${p.id}/versions`} className="text-sm font-semibold text-bleu underline">Version {p.versionCourante}</Link>
         {(commentairesOuverts ?? 0) > 0 && <Link href={`/programmes/${p.id}/editer`} className="text-sm font-semibold text-framboise-fonce underline">{commentairesOuverts} commentaire(s) ouvert(s)</Link>}
       </div>
+
+      {p.fiche && editable && (
+        <Carte className="mb-6">
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <h2 className="text-lg font-extrabold text-bleu">Modifier une rubrique</h2>
+            <p className="text-sm text-texte">Cliquez ✎ pour taper le texte vous-même, ou ✦ pour le faire reformuler par l’IA.</p>
+          </div>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {SECTIONS.filter((t) => p.sections[t]).map((t) => (
+              <li key={t} className="flex items-center gap-0.5 rounded-full border border-gris bg-white py-0.5 pl-3 pr-1 text-sm shadow-sm transition hover:border-bleu/40 hover:shadow-md">
+                <span className="mr-1 font-semibold">{LIBELLES_SECTIONS[t]}</span>
+                <Link href={`/programmes/${p.id}/editer?rubrique=${t}`} aria-label={`Taper moi-même : ${LIBELLES_SECTIONS[t]}`} title="Taper moi-même" className="grid h-7 w-7 place-items-center rounded-full text-bleu hover:bg-bleu hover:text-white">✎</Link>
+                <Link href={`/programmes/${p.id}/editer?rubrique=${t}&mode=ia`} aria-label={`Reformuler avec l’IA : ${LIBELLES_SECTIONS[t]}`} title="Reformuler avec l’IA" className="grid h-7 w-7 place-items-center rounded-full text-framboise-fonce hover:bg-framboise hover:text-white">✦</Link>
+              </li>
+            ))}
+          </ul>
+        </Carte>
+      )}
 
       {!p.fiche ? (
         <Carte><p>Ce programme n’a pas encore de fiche rédigée.</p></Carte>

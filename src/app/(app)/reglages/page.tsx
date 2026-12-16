@@ -23,8 +23,8 @@ export default async function PageReglages() {
         </Carte>
         <div className="space-y-6">
           <Carte>
-            <h2 className="mb-2 text-lg font-extrabold">Pipeline de conception</h2>
-            <p className="mb-3 text-sm text-texte">Consignes et modèle des 16 étapes PROMPT4 → PROMPT19.</p>
+            <h2 className="mb-2 text-lg font-extrabold">Consignes de l’IA (avancé)</h2>
+            <p className="mb-3 text-sm text-texte">Textes que l’IA suit dans la conception guidée en 16 étapes (déroulé détaillé et quiz). À ne modifier que si l’équipe a rédigé ses propres consignes.</p>
             <Link href="/reglages/pipeline" className="inline-block rounded-xl bg-bleu px-5 py-2 font-bold text-white hover:bg-nuit">Modifier les consignes</Link>
           </Carte>
           <Carte>
@@ -35,7 +35,7 @@ export default async function PageReglages() {
           <Carte>
             <h2 className="mb-2 text-lg font-extrabold">Modèles Claude</h2>
             <dl className="text-sm">
-              <dt className="font-semibold">Conception <span className="font-normal text-texte">(fiches, idées, déroulé, pipeline)</span></dt><dd className="mb-2 font-mono">{r.modeles?.conception}</dd>
+              <dt className="font-semibold">Conception <span className="font-normal text-texte">(fiches, idées, déroulé, conception guidée)</span></dt><dd className="mb-2 font-mono">{r.modeles?.conception}</dd>
               <dt className="font-semibold">Tâches courantes <span className="font-normal text-texte">(rédaction des supports, mémos, exercices, veille…)</span></dt><dd className="font-mono">{r.modeles?.courant}</dd>
             </dl>
           </Carte>

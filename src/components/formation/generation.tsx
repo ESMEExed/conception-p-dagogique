@@ -3,13 +3,14 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AttenteEsme } from "@/components/attente-esme";
 import { genererLivrable, reprendreLivrables } from "@/app/(app)/programmes/[id]/livrables-actions";
+import { LIBELLES_MODE, type ModeSource as Mode } from "@/lib/livrables/modes";
 
 type Source = { id: string; nom: string };
-type Mode = "reprise" | "etoffer";
 
 const DEPARTS: { mode: Mode; titre: string; detail: string }[] = [
-  { mode: "reprise", titre: "Remettre au graphisme ESME", detail: "Le contenu du formateur, tel quel, mis au format ESME. Diapositives découpées selon la durée." },
-  { mode: "etoffer", titre: "Remettre au graphisme ESME et étoffer", detail: "Le contenu du formateur, enrichi : explications, cas de terrain, activités, synthèses." },
+  { mode: "reprise", titre: LIBELLES_MODE.reprise, detail: "Le cours du formateur, tel quel, mis au format ESME. Diapositives découpées selon la durée." },
+  { mode: "etoffer", titre: LIBELLES_MODE.etoffer, detail: "Le cours du formateur, enrichi : explications, cas de terrain, activités, synthèses." },
+  { mode: "notes", titre: LIBELLES_MODE.notes, detail: "Des notes brutes ou un plan : l’IA rédige un vrai support complet, à la durée de la formation." },
 ];
 
 /**
@@ -33,6 +34,12 @@ export function BoutonGenerer({ id, rubrique, existe, desactive, libelle, source
       : existe ? `Régénérer ${libelle}` : `Générer ${libelle}`;
   return (
     <div>
+      {rubrique === "support" && sources.length === 0 && (
+        <p className="mb-4 rounded-xl border border-dashed border-bleu/40 bg-bleu/5 px-4 py-3 text-sm">
+          Vous avez déjà un cours ou des notes ? Déposez-les dans <strong>« Vos propres fichiers »</strong> : vous pourrez alors
+          le mettre au format ESME, l’étoffer, ou en faire un vrai support de cours.
+        </p>
+      )}
       {sources.length > 0 && (
         <fieldset className="mb-5 rounded-2xl border border-gris bg-creme/60 p-4">
           <legend className="px-2 font-extrabold text-nuit">Point de départ</legend>
@@ -44,12 +51,12 @@ export function BoutonGenerer({ id, rubrique, existe, desactive, libelle, source
             {sources.map((s) => (
               <label key={s.id} className="flex cursor-pointer items-start gap-3 rounded-xl border-2 border-transparent bg-white p-3 has-[:checked]:border-bleu">
                 <input type="radio" name={`depart-${rubrique}`} checked={depart === s.id} onChange={() => setDepart(s.id)} className="mt-1 accent-bleu" />
-                <span className="min-w-0"><span className="font-bold">Partir du support du formateur</span><span className="block break-words text-sm text-texte">{s.nom}</span></span>
+                <span className="min-w-0"><span className="font-bold">Partir de ce cours ou de ces notes</span><span className="block break-words text-sm text-texte">{s.nom}</span></span>
               </label>
             ))}
           </div>
           {fichier && (
-            <div className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Traitement du support du formateur">
+            <div className="mt-3 grid gap-2 lg:grid-cols-3" role="radiogroup" aria-label="Traitement du support du formateur">
               {DEPARTS.map((d) => (
                 <label key={d.mode} className="flex cursor-pointer items-start gap-3 rounded-xl border border-gris bg-white p-3 animate-apparition has-[:checked]:border-framboise has-[:checked]:bg-rose/10">
                   <input type="radio" name={`mode-${rubrique}`} checked={mode === d.mode} onChange={() => setMode(d.mode)} className="mt-1 accent-framboise" />

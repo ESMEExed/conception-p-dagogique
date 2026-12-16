@@ -4,8 +4,8 @@ export function EnTete({ titre, sousTitre, actions }: { titre: string; sousTitre
   return (
     <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-bleu">{titre}</h1>
-        <span aria-hidden="true" className="mt-2 block h-1 w-12 rounded-full bg-gradient-to-r from-framboise to-lilas" />
+        <h1 className="texte-degrade text-3xl font-extrabold tracking-tight">{titre}</h1>
+        <span aria-hidden="true" className="mt-2 block h-1 w-14 rounded-full bg-gradient-to-r from-bleu via-framboise to-lilas shadow-[0_0_12px_rgba(91,140,255,0.6)]" />
         {sousTitre && <p className="mt-3 max-w-3xl text-texte">{sousTitre}</p>}
       </div>
       {actions}
@@ -14,8 +14,8 @@ export function EnTete({ titre, sousTitre, actions }: { titre: string; sousTitre
 }
 
 export function Carte({ children, className = "" }: { children: ReactNode; className?: string }) {
-  const fond = /(^|\s)bg-/.test(className) ? "" : "bg-white";
-  return <section className={`rounded-2xl border border-white/70 p-6 shadow-[0_1px_2px_rgba(22,34,89,0.04),0_8px_24px_-12px_rgba(22,34,89,0.12)] ${fond} ${className}`}>{children}</section>;
+  const fond = /(^|\s)bg-/.test(className) ? "border border-white/70 shadow-[0_1px_2px_rgba(22,34,89,0.04),0_8px_24px_-12px_rgba(22,34,89,0.12)]" : "verre";
+  return <section className={`rounded-2xl p-6 ${fond} ${className}`}>{children}</section>;
 }
 
 export function Pastille({ children, ton = "bleu" }: { children: ReactNode; ton?: "bleu" | "framboise" | "gris" | "prune" }) {

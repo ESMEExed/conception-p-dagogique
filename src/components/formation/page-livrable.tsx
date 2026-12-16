@@ -14,6 +14,10 @@ import { extensionSource, LIBELLES_MODE } from "@/lib/livrables/source";
 import { Carte, EnTete, Pastille } from "@/components/ui";
 import { BoutonGenerer, SuiviGeneration } from "./generation";
 import { DepotFichiers } from "./depot-fichiers";
+import { Diaporama } from "./diaporama";
+import { Visionneuse } from "@/components/visionneuse";
+import { diaposDuSupport } from "@/lib/livrables/diapos-ecran";
+import type { PartieSupport } from "@/lib/livrables/schemas";
 
 export type Telechargement = { type: TypeLivrable; libelle: string; detail: string; format: "PowerPoint" | "Word" | "PDF" };
 
@@ -98,6 +102,25 @@ export async function PageLivrable({ id, rubrique, titre, presentation, types, l
                       </p>
                     )}
                     {bloque && <p role="alert" className="mb-4 rounded-xl bg-sable px-4 py-3 text-sm">La génération s’est interrompue. Relancez-la.</p>}
+                    {pret && (livrables.support || livrables.memo) && (
+                      <div className="mb-4 flex flex-wrap gap-2">
+                        {livrables.support && (
+                          <Visionneuse
+                            libelle="👁 Voir le diaporama" titre={`Support de cours : ${p.fiche.titre}`}
+                            telecharger={`/api/programmes/${id}/livrables/support`}
+                            className="bouton-ia inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white"
+                          >
+                            <Diaporama diapos={diaposDuSupport(p.fiche.titre, p.ref, livrables.support.parties as PartieSupport[])} />
+                          </Visionneuse>
+                        )}
+                        {livrables.memo && (
+                          <Visionneuse
+                            libelle="👁 Voir la fiche mémo" titre={`Fiche mémo : ${p.fiche.titre}`}
+                            src={`/api/programmes/${id}/livrables/memo?format=pdf&apercu=1`} telecharger={`/api/programmes/${id}/livrables/memo?format=pdf`}
+                          />
+                        )}
+                      </div>
+                    )}
                     {pret && (
                       <div className="mb-5 grid gap-3 lg:grid-cols-2">
                         {telechargements(livrables).map((t) => (
@@ -146,7 +169,7 @@ export async function PageLivrable({ id, rubrique, titre, presentation, types, l
             peutSupprimer={equipe}
             titre="Vos propres fichiers"
             aide={rubrique === "support"
-              ? "Déposez le support du formateur pour le remettre au graphisme ESME (et l’étoffer si besoin), ou un support déjà prêt : marquez-le alors « version finale »."
+              ? "Déposez un cours (PowerPoint, Word, PDF) ou de simples notes (.txt, .md). Vous choisirez ensuite : le mettre au format ESME, le mettre au format et l’étoffer, ou en faire un vrai support. Déjà prêt aux couleurs ESME ? Marquez-le « version finale »."
               : "Déposez vos exercices existants ; un livret déjà prêt peut être marqué « version finale »."}
             peutMarquerFinal={equipe}
           />

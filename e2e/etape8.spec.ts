@@ -54,11 +54,11 @@ const feuille = (zip: JSZip, n: number) => zip.file(`xl/worksheets/sheet${n}.xml
 test("pipeline complet : sorties visibles, déroulé et quiz exportés, correction puis étapes à relancer", async ({ page }) => {
   await seConnecter(page, "concepteur");
   await page.goto(`/programmes/${programmeId}`);
-  await page.getByRole("link", { name: "Pipeline de conception" }).click();
-  await expect(page.getByRole("heading", { name: "Pipeline de conception" })).toBeVisible();
+  await page.goto(page.url().replace(/\/?$/, "/pipeline"));
+  await expect(page.getByRole("heading", { name: "Conception guidée en 16 étapes" })).toBeVisible();
   await expect(page.getByTestId("avancement")).toHaveText("16 / 16");
   await expect(page.getByText("Exécution indisponible : la clé ANTHROPIC_API_KEY n’est pas configurée")).toBeVisible();
-  await expect(page.getByText("16 étape(s) sur 16 utilisent encore une consigne brouillon")).toBeVisible();
+  await expect(page.getByText("16 étape(s) sur 16 utilisent encore une consigne provisoire")).toBeVisible();
   await page.screenshot({ path: "docs/captures/etape8-pipeline.png" });
 
   // Déroulé détaillé rendu en tableau
@@ -90,7 +90,7 @@ test("pipeline complet : sorties visibles, déroulé et quiz exportés, correcti
   await expect(page.getByTestId("avancement")).toHaveText("8 / 16");
   await expect(p11.getByText("Corrigée à la main")).toBeVisible();
   await expect(page.locator("details#PROMPT12")).toHaveAttribute("data-statut", "obsolete");
-  await expect(page.getByText("Déroulé : PROMPT15 à terminer")).toBeVisible();
+  await expect(page.getByText("Déroulé : étape 12 à terminer")).toBeVisible();
 
   // Garder PROMPT12 telle quelle ; sans clé, aucune exécution n'est possible
   const p12 = page.locator("details#PROMPT12");

@@ -26,13 +26,13 @@
   --color-texte: #3a4468;
 
   /* Animations de l'interface (désactivées si l'utilisateur réduit les animations) */
-  --animate-apparition: apparition 0.35s ease-out both;
+  --animate-apparition: apparition 0.5s cubic-bezier(.2,.8,.2,1) both;
   --animate-respire: respire 2.4s ease-in-out infinite;
   --animate-reflet: reflet 1.6s linear infinite;
 }
 
 @keyframes apparition {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(8px); filter: blur(4px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes respire {
@@ -53,12 +53,16 @@
 
 /* Transitions douces sur les éléments interactifs */
 a, button, summary, input, select, textarea {
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  transition: background-color 0.25s cubic-bezier(.2,.8,.2,1), color 0.25s cubic-bezier(.2,.8,.2,1), border-color 0.25s cubic-bezier(.2,.8,.2,1), box-shadow 0.3s cubic-bezier(.2,.8,.2,1), transform 0.25s cubic-bezier(.2,.8,.2,1);
 }
 main a.rounded-xl[class*="font-bold"][class*="bg-"]:not([aria-current]):hover,
 main button.rounded-xl[class*="font-bold"][class*="bg-"]:not(:disabled):hover {
   transform: translateY(-1px);
   box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--color-nuit) 45%, transparent);
+}
+/* Boutons principaux bleus : lueur au survol */
+main a.bg-bleu:hover, main button.bg-bleu:not(:disabled):hover {
+  box-shadow: 0 10px 28px -8px color-mix(in srgb, var(--color-bleu) 70%, transparent), 0 0 0 4px color-mix(in srgb, var(--color-bleu) 10%, transparent) !important;
 }
 button:not(:disabled):active, a.rounded-full:active, main a.rounded-xl:active {
   transform: scale(0.97);
@@ -78,22 +82,87 @@ body {
   color: var(--color-nuit);
 }
 
-/* Fond de l'application : halos très doux aux couleurs ESME sur crème */
+/* Fond de l'application : aurore bleutée aux couleurs ESME, trame fine façon « tableau de bord » */
 .fond-app {
   background:
-    radial-gradient(60rem 30rem at 100% -10%, color-mix(in srgb, var(--color-rose) 28%, transparent), transparent 70%),
-    radial-gradient(50rem 28rem at 0% 0%, color-mix(in srgb, var(--color-gris) 55%, transparent), transparent 70%),
-    var(--color-creme);
+    radial-gradient(55rem 32rem at 105% -8%, color-mix(in srgb, var(--color-framboise) 16%, transparent), transparent 65%),
+    radial-gradient(48rem 30rem at -5% 5%, color-mix(in srgb, var(--color-bleu) 20%, transparent), transparent 65%),
+    radial-gradient(40rem 26rem at 60% 110%, color-mix(in srgb, var(--color-lilas) 18%, transparent), transparent 65%),
+    linear-gradient(180deg, #f3f5fc 0%, #f7f3f6 60%, var(--color-creme) 100%);
   background-attachment: fixed;
+  position: relative;
+}
+.fond-app::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--color-bleu) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--color-bleu) 5%, transparent) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at 50% 0%, black 10%, transparent 70%);
+}
+
+@layer components {
+/* Verre dépoli : surfaces translucides, reflet en haut, ombre douce */
+.verre {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.58));
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 2px rgba(22, 34, 89, 0.04),
+    0 12px 32px -14px rgba(23, 66, 144, 0.22);
+}
+/* Verre sombre (bandeaux, barre latérale) */
+.verre-sombre {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--color-nuit) 92%, transparent), color-mix(in srgb, var(--color-bleu) 82%, transparent));
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 20px 50px -20px rgba(22, 34, 89, 0.55);
+}
+
+}
+
+/* Lueur bleue : accent lumineux des éléments actifs */
+.lueur {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-bleu) 30%, transparent), 0 0 24px -4px color-mix(in srgb, var(--color-bleu) 55%, transparent);
+}
+.texte-lueur {
+  text-shadow: 0 0 18px color-mix(in srgb, #5b8cff 55%, transparent);
+}
+/* Bordure dégradée animée (cartes « premium ») */
+.bord-lumineux {
+  position: relative;
+}
+.bord-lumineux::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--color-bleu) 70%, transparent), transparent 35%, transparent 65%, color-mix(in srgb, var(--color-framboise) 60%, transparent));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.7;
+  transition: opacity 0.3s ease;
+}
+.bord-lumineux:hover::after {
+  opacity: 1;
 }
 
 /* Cartes et liens-cartes : élévation au survol */
 .carte-survol {
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.35s cubic-bezier(.2,.8,.2,1), box-shadow 0.35s cubic-bezier(.2,.8,.2,1), border-color 0.35s ease;
 }
 .carte-survol:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 14px 30px -12px color-mix(in srgb, var(--color-nuit) 25%, transparent);
+  transform: translateY(-3px);
+  box-shadow: 0 18px 40px -16px color-mix(in srgb, var(--color-bleu) 40%, transparent), 0 0 0 1px color-mix(in srgb, var(--color-bleu) 14%, transparent);
 }
 
 /* Champs de saisie : trait fin, halo doux au focus, flèche de liste dessinée */
@@ -113,7 +182,7 @@ main select:focus,
 main textarea:focus {
   outline: none;
   border-color: var(--color-bleu);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-bleu) 14%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-bleu) 14%, transparent), 0 0 22px -6px color-mix(in srgb, var(--color-bleu) 55%, transparent);
 }
 main select:not([multiple]) {
   appearance: none;
@@ -137,7 +206,7 @@ main select:not([multiple]) {
   border-radius: inherit;
   opacity: 0;
   transition: opacity 0.25s ease;
-  background: radial-gradient(22rem circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--color-framboise) 14%, transparent), transparent 60%);
+  background: radial-gradient(22rem circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, #5b8cff 16%, transparent), transparent 60%);
 }
 .carte-survol:hover::before {
   opacity: 1;
@@ -188,7 +257,7 @@ main select:not([multiple]) {
 
 /* En-têtes de tableaux : sobres, en petites capitales */
 .entete-tableau {
-  background: color-mix(in srgb, var(--color-creme) 85%, white);
+  background: color-mix(in srgb, var(--color-bleu) 4%, white);
   border-bottom: 1px solid var(--color-gris);
 }
 .entete-tableau th {
@@ -205,7 +274,7 @@ table:has(> .entete-tableau) > tbody > tr {
   transition: background-color 0.15s ease;
 }
 table:has(> .entete-tableau) > tbody > tr:hover {
-  background: color-mix(in srgb, var(--color-creme) 70%, white);
+  background: color-mix(in srgb, var(--color-bleu) 5%, white);
 }
 
 /* Texte en dégradé ESME (titres d'accueil) */
@@ -252,4 +321,27 @@ table:has(> .entete-tableau) > tbody > tr:hover {
   .fiche-page:last-child {
     break-after: auto;
   }
+}
+
+/* Graphiques du tableau de bord : tracés qui se dessinent, barres qui se remplissent */
+.trace-anime {
+  stroke-dasharray: 2000;
+  stroke-dashoffset: 2000;
+  animation: dessine 1.6s cubic-bezier(.2,.8,.2,1) 0.2s forwards;
+}
+@keyframes dessine { to { stroke-dashoffset: 0; } }
+.barre-anime {
+  transform-origin: left;
+  animation: remplit 0.9s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes remplit { from { transform: scaleX(0); } }
+.arc-anime {
+  animation: apparition-arc 0.9s ease-out both;
+}
+@keyframes apparition-arc { from { opacity: 0; } }
+.point-courbe {
+  transition: r 0.2s ease;
+}
+.point-courbe:hover {
+  r: 6;
 }

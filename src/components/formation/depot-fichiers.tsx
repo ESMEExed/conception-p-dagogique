@@ -2,6 +2,8 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { enregistrerDepot, marquerFinal, preparerDepot, supprimerFichier } from "@/app/(app)/programmes/[id]/livrables-actions";
+import { Visionneuse } from "@/components/visionneuse";
+import { DiaporamaFichier } from "./diaporama";
 
 type Fichier = { id: string; nom: string; taille: number; created_at: string; final?: boolean };
 type Rubrique = "fiche" | "deroule" | "support" | "exercices";
@@ -83,7 +85,7 @@ export function DepotFichiers({ id, rubrique, fichiers, peutDeposer, peutSupprim
         >
           <svg viewBox="0 0 24 24" aria-hidden="true" className={`h-8 w-8 fill-none stroke-2 ${survol ? "stroke-framboise" : "stroke-bleu"}`}><path d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" /></svg>
           <p className="font-semibold">Glissez vos fichiers ici</p>
-          <p className="text-sm text-texte">PowerPoint, Word, Excel, PDF, images… 50 Mo au plus</p>
+          <p className="text-sm text-texte">PowerPoint, Word, PDF, notes (.txt, .md), images… 50 Mo au plus</p>
           <button type="button" onClick={() => champ.current?.click()} className="mt-1 rounded-xl bg-bleu px-5 py-2 text-sm font-bold text-white hover:bg-nuit">
             Choisir un fichier
           </button>
@@ -111,6 +113,7 @@ export function DepotFichiers({ id, rubrique, fichiers, peutDeposer, peutSupprim
                 </div>
               </div>
               <div className="mt-2 flex items-center justify-end gap-1">
+                <ApercuFichier id={id} f={f} />
                 <a href={`/api/programmes/${id}/fichiers/${f.id}`} className="shrink-0 rounded-lg border-2 border-bleu px-3 py-1 text-sm font-bold text-bleu hover:bg-bleu hover:text-white">Télécharger</a>
                 {peutMarquerFinal && (
                   <button
@@ -142,4 +145,18 @@ export function DepotFichiers({ id, rubrique, fichiers, peutDeposer, peutSupprim
       </ul>
     </section>
   );
+}
+
+/** Bouton « Voir » : PDF et images affichés tels quels, PowerPoint / Word / texte en diapositives. */
+function ApercuFichier({ id, f }: { id: string; f: Fichier }) {
+  const ext = f.nom.split(".").pop()?.toLowerCase() ?? "";
+  const url = `/api/programmes/${id}/fichiers/${f.id}`;
+  const classe = "shrink-0 rounded-lg px-3 py-1 text-sm font-bold text-bleu hover:bg-bleu/10";
+  if (["pdf", "png", "jpg", "jpeg", "webp", "gif"].includes(ext)) {
+    return <Visionneuse libelle="Voir" titre={f.nom} src={`${url}?apercu=1`} telecharger={url} className={classe} />;
+  }
+  if (["pptx", "docx", "txt", "md"].includes(ext)) {
+    return <Visionneuse libelle="Voir" titre={f.nom} telecharger={url} className={classe}><DiaporamaFichier url={`${url}?apercu=texte`} /></Visionneuse>;
+  }
+  return null;
 }

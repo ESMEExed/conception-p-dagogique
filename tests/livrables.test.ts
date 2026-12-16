@@ -100,7 +100,7 @@ describe("support du formateur", () => {
     const { diapos } = await lireSupport("support.pdf", new Uint8Array(pdf));
     expect(diapos.length).toBeGreaterThan(0);
     expect(diapos.map((d) => d.texte).join(" ")).toMatch(/Maîtrise|Terrain/);
-    await expect(lireSupport("support.ppt", new Uint8Array([1, 2]))).rejects.toThrow(/PowerPoint \(\.pptx\), PDF ou Word/);
+    await expect(lireSupport("support.ppt", new Uint8Array([1, 2]))).rejects.toThrow(/PowerPoint \(\.pptx\), PDF, Word \(\.docx\) ou texte/);
     await expect(lireSupport("vide.pptx", new Uint8Array([1, 2, 3]))).rejects.toThrow(/Lecture du support impossible/);
   });
 
