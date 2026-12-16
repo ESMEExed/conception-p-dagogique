@@ -125,6 +125,28 @@ describe("génération des livrables", () => {
   });
 });
 
+describe("support du formateur", () => {
+  it("rédige à partir du support déposé, gardé avec le livrable, en suivant la durée", async () => {
+    const source = { fichier_id: crypto.randomUUID(), nom: "Support formateur.pptx", mode: "etoffer" as const, diapos: [{ numero: 1, texte: "La méthode RCTF\nRôle\nContexte", notes: "Exemple du mail client" }] };
+    await ouvrirLivrables(concepteur, programmeId, ["support"], idConcepteur, source);
+    const avant = appels.length;
+    await poursuivreLivrables(concepteur, programmeId, options);
+    const nouveaux = appels.slice(avant);
+    expect(nouveaux).toHaveLength(2);
+    expect(nouveaux[0].contenu[0].text).toContain("<support_formateur");
+    expect(nouveaux[0].contenu[0].text).toContain("[Notes du formateur] Exemple du mail client");
+    expect(nouveaux[0].contenu[1].text).toContain("32 diapositives");
+    expect(nouveaux[0].contenu[1].text).toContain("étoffe-le");
+    const l = (await chargerLivrables(concepteur, programmeId)).support!;
+    expect(l.statut).toBe("pret");
+    expect(l.source?.mode).toBe("etoffer");
+    // Régénéré de zéro : plus de support du formateur
+    await ouvrirLivrables(concepteur, programmeId, ["support"], idConcepteur);
+    expect((await chargerLivrables(concepteur, programmeId)).support!.source).toBeNull();
+    await poursuivreLivrables(concepteur, programmeId, options);
+  });
+});
+
 describe("fichiers déposés", () => {
   it("stocke un fichier dans le dossier de la formation, lisible selon les droits du programme", async () => {
     const chemin = cheminFichier(programmeId, "Support retravaillé v2.pptx");
@@ -140,6 +162,20 @@ describe("fichiers déposés", () => {
     expect(refus).not.toBeNull();
     const { data: rien } = await formateur.from("programme_fichiers").select("id").eq("programme_id", programmeId);
     expect(rien).toEqual([]);
+  });
+
+  it("une seule version finale par rubrique, désignée par l'équipe", async () => {
+    const ajouter = async (nom: string) =>
+      (await concepteur.from("programme_fichiers").insert({ programme_id: programmeId, rubrique: "support", nom, chemin: cheminFichier(programmeId, nom), taille: 1 }).select("id").single()).data!.id as string;
+    const [a, b] = [await ajouter("Final A.pptx"), await ajouter("Final B.pptx")];
+    expect((await concepteur.from("programme_fichiers").update({ final: true }).eq("id", a)).error).toBeNull();
+    // Deuxième fichier final dans la même rubrique : refusé par la base
+    expect((await concepteur.from("programme_fichiers").update({ final: true }).eq("id", b)).error).not.toBeNull();
+    // Le lecteur ne peut rien changer
+    const { count } = await lecteur.from("programme_fichiers").update({ final: false }, { count: "exact" }).eq("id", a);
+    expect(count ?? 0).toBe(0);
+    const { data } = await lecteur.from("programme_fichiers").select("nom, final").eq("programme_id", programmeId).eq("final", true);
+    expect(data).toEqual([{ nom: "Final A.pptx", final: true }]);
   });
 });
 

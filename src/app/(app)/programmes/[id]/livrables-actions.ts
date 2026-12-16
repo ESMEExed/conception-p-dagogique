@@ -8,6 +8,7 @@ import { aReprendre, chargerLivrables, ouvrirLivrables } from "@/lib/livrables/l
 import { poursuivreEnArrierePlan } from "@/lib/livrables/arriere-plan";
 import { RUBRIQUES_FICHIERS, cheminFichier, nomFichierValide, type RubriqueFichier } from "@/lib/livrables/fichiers";
 import type { TypeLivrable } from "@/lib/livrables/schemas";
+import { ErreurSource, lireSupport, MODES_SOURCE, type ModeSource, type SourceSupport } from "@/lib/livrables/source";
 
 const uuid = z.uuid();
 
@@ -15,22 +16,45 @@ function chemins(id: string) {
   for (const s of ["", "/support", "/exercices", "/deroule"]) revalidatePath(`/programmes/${id}${s}`);
 }
 
+/** Lit le support déposé par le formateur, base de la génération. */
+async function supportDuFormateur(supabase: Awaited<ReturnType<typeof supabaseServeur>>, id: string, base: { fichierId: string; mode: ModeSource }): Promise<SourceSupport | { erreur: string }> {
+  if (!uuid.safeParse(base.fichierId).success || !MODES_SOURCE.includes(base.mode)) return { erreur: "Support du formateur introuvable." };
+  const { data: f } = await supabase.from("programme_fichiers").select("id, nom, chemin").eq("id", base.fichierId).eq("programme_id", id).maybeSingle();
+  if (!f) return { erreur: "Support du formateur introuvable." };
+  const { data: blob, error } = await supabase.storage.from("livrables").download(f.chemin);
+  if (error || !blob) return { erreur: "Le support du formateur n’a pas pu être lu dans le stockage." };
+  try {
+    const { diapos } = await lireSupport(f.nom, new Uint8Array(await blob.arrayBuffer()));
+    return { fichier_id: f.id, nom: f.nom, mode: base.mode, diapos };
+  } catch (e) {
+    return { erreur: e instanceof ErreurSource ? e.message : "Lecture du support impossible." };
+  }
+}
+
 /**
  * Lance la génération : « support » produit la présentation PowerPoint et la fiche mémo,
  * « exercices » le livret d'exercices et ses corrigés. La longueur suit la durée des modules.
+ * Avec `base`, le support part du fichier déposé par le formateur : remis au graphisme ESME
+ * (« reprise ») ou remis au graphisme et étoffé (« etoffer »).
  */
-export async function genererLivrable(id: string, rubrique: "support" | "exercices"): Promise<{ erreur?: string }> {
+export async function genererLivrable(id: string, rubrique: "support" | "exercices", base?: { fichierId: string; mode: ModeSource }): Promise<{ erreur?: string }> {
   const profil = await exigerRole("admin", "concepteur");
   if (!uuid.safeParse(id).success) return { erreur: "Formation introuvable." };
   if (!iaConfiguree()) return { erreur: "La clé ANTHROPIC_API_KEY n’est pas configurée sur ce serveur." };
   const supabase = await supabaseServeur();
+  let source: SourceSupport | null = null;
+  if (base) {
+    const s = await supportDuFormateur(supabase, id, base);
+    if ("erreur" in s) return s;
+    source = s;
+  }
   const types: TypeLivrable[] = rubrique === "support" ? ["support", "memo"] : ["exercices"];
   const existants = await chargerLivrables(supabase, id);
   if (types.some((t) => existants[t]?.statut === "en_redaction" && !aReprendre(existants[t]!))) {
     return { erreur: "Une génération est déjà en cours pour cette rubrique." };
   }
   try {
-    await ouvrirLivrables(supabase, id, types, profil.id);
+    await ouvrirLivrables(supabase, id, types, profil.id, source);
     await poursuivreEnArrierePlan(id);
   } catch (e) {
     return { erreur: messageErreurIA(e) };
@@ -94,6 +118,23 @@ export async function supprimerFichier(id: string, fichierId: string): Promise<{
   const { error } = await supabase.from("programme_fichiers").delete().eq("id", fichierId);
   if (error) return { erreur: error.message };
   await supabase.storage.from("livrables").remove([f.chemin]);
+  chemins(id);
+  return {};
+}
+
+/** Désigne (ou retire) le fichier comme version finale de la rubrique, déposée telle quelle. */
+export async function marquerFinal(id: string, fichierId: string, final: boolean): Promise<{ erreur?: string }> {
+  await exigerRole("admin", "concepteur");
+  if (!uuid.safeParse(id).success || !uuid.safeParse(fichierId).success) return { erreur: "Fichier introuvable." };
+  const supabase = await supabaseServeur();
+  const { data: f } = await supabase.from("programme_fichiers").select("rubrique").eq("id", fichierId).eq("programme_id", id).maybeSingle();
+  if (!f) return { erreur: "Fichier introuvable." };
+  if (final) {
+    // Un seul fichier final par rubrique
+    await supabase.from("programme_fichiers").update({ final: false }).eq("programme_id", id).eq("rubrique", f.rubrique).eq("final", true);
+  }
+  const { error } = await supabase.from("programme_fichiers").update({ final }).eq("id", fichierId);
+  if (error) return { erreur: "Modification impossible." };
   chemins(id);
   return {};
 }

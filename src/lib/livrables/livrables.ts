@@ -8,6 +8,7 @@ import { planLivrable } from "./plan";
 import type { Partie, PartiePlan, TypeLivrable } from "./schemas";
 import type { AppelPartie } from "@/lib/ia/generer-livrable";
 import { messagePartie, SYSTEME_LIVRABLES } from "./prompts";
+import type { SourceSupport } from "./source";
 
 export type StatutLivrable = "en_redaction" | "pret" | "echec";
 
@@ -22,11 +23,13 @@ export type Livrable = {
   usage: Record<string, number>;
   verrou_jusqua: string | null;
   updated_at: string;
+  /** Support du formateur servant de base, ou null (rédigé de zéro). */
+  source: SourceSupport | null;
 };
 
 /** Durée du verrou d'une rédaction : au-delà, une rédaction interrompue peut être reprise. */
 export const VERROU_MS = 5 * 60 * 1000;
-const COLONNES = "id, type, statut, plan, parties, erreur, modele, usage, verrou_jusqua, updated_at";
+const COLONNES = "id, type, statut, plan, parties, erreur, modele, usage, verrou_jusqua, updated_at, source";
 
 export async function chargerLivrables(supabase: SupabaseClient, programmeId: string): Promise<Partial<Record<TypeLivrable, Livrable>>> {
   const { data, error } = await supabase.from("programme_livrables").select(COLONNES).eq("programme_id", programmeId);
@@ -56,15 +59,18 @@ export async function derouleDeReference(supabase: SupabaseClient, programmeId: 
   };
 }
 
-/** Ouvre (ou rouvre) la rédaction des livrables demandés : plan établi, parties vidées. */
-export async function ouvrirLivrables(supabase: SupabaseClient, programmeId: string, types: TypeLivrable[], profilId: string | null): Promise<void> {
+/**
+ * Ouvre (ou rouvre) la rédaction des livrables demandés : plan établi (la longueur suit la
+ * durée des modules), parties vidées ; avec `source`, à partir du support du formateur.
+ */
+export async function ouvrirLivrables(supabase: SupabaseClient, programmeId: string, types: TypeLivrable[], profilId: string | null, source: SourceSupport | null = null): Promise<void> {
   const ref = await derouleDeReference(supabase, programmeId);
   if (!ref) throw new Error("Cette formation n’a pas encore de fiche programme.");
   for (const type of types) {
     const plan = planLivrable(ref.deroule, type);
     if (!plan.length) throw new Error("Le déroulé ne contient aucun module : complétez-le d’abord.");
     const { error } = await supabase.from("programme_livrables").upsert(
-      { programme_id: programmeId, type, statut: "en_redaction", plan, parties: [], erreur: null, usage: {}, verrou_jusqua: null, cree_par: profilId },
+      { programme_id: programmeId, type, statut: "en_redaction", plan, parties: [], erreur: null, usage: {}, verrou_jusqua: null, cree_par: profilId, source },
       { onConflict: "programme_id,type" },
     );
     if (error) throw new Error(`Ouverture de la rédaction impossible : ${error.message}`);
@@ -115,7 +121,7 @@ export async function poursuivreLivrables(
         modele: o.modele,
         type: l.type,
         system: SYSTEME_LIVRABLES,
-        contenu: messagePartie({ fiche: ref.fiche, reference: ref.reference, plan: l.plan, index, type: l.type }),
+        contenu: messagePartie({ fiche: ref.fiche, reference: ref.reference, plan: l.plan, index, type: l.type, source: l.source }),
       });
       const parties = [...l.parties, r.partie as Partie];
       const fini = parties.length >= l.plan.length;

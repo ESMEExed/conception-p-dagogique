@@ -9,7 +9,8 @@ export type RubriqueFichier = (typeof RUBRIQUES_FICHIERS)[number];
 export const TAILLE_MAX = 50 * 1024 * 1024;
 export const EXTENSIONS = ["pptx", "ppt", "pdf", "docx", "doc", "xlsx", "xls", "odp", "odt", "ods", "png", "jpg", "jpeg", "zip", "mp4"] as const;
 
-export type FichierDepose = { id: string; rubrique: RubriqueFichier; nom: string; taille: number; created_at: string };
+/** `final` : version finale de la rubrique, déposée telle quelle (déjà au format ESME et complète). */
+export type FichierDepose = { id: string; rubrique: RubriqueFichier; nom: string; taille: number; created_at: string; final: boolean };
 
 export function nomFichierValide(nom: string): boolean {
   const ext = nom.split(".").pop()?.toLowerCase() ?? "";
@@ -31,9 +32,10 @@ export function tailleLisible(octets: number): string {
 export async function fichiersDeposes(supabase: SupabaseClient, programmeId: string, rubrique: RubriqueFichier): Promise<FichierDepose[]> {
   const { data } = await supabase
     .from("programme_fichiers")
-    .select("id, rubrique, nom, taille, created_at")
+    .select("id, rubrique, nom, taille, created_at, final")
     .eq("programme_id", programmeId)
     .eq("rubrique", rubrique)
+    .order("final", { ascending: false })
     .order("created_at", { ascending: false });
   return (data ?? []) as FichierDepose[];
 }

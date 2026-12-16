@@ -1,6 +1,6 @@
 -- ESME Forge : schéma complet de la base (fichier généré, ne pas modifier à la main).
 -- À exécuter UNE fois sur un projet Supabase neuf : SQL Editor → New query → coller → Run.
--- Source : supabase/migrations (16 migrations). Regénérer : npm run db:schema-complet
+-- Source : supabase/migrations (17 migrations). Regénérer : npm run db:schema-complet
 begin;
 
 -- ===== 20261214000001_socle.sql =====
@@ -1399,6 +1399,26 @@ drop policy if exists livrables_suppression on storage.objects;
 create policy livrables_suppression on storage.objects for delete to authenticated
   using (bucket_id = 'livrables' and public.est_equipe() and public.peut_lire_programme(((storage.foldername(name))[1])::uuid));
 
+-- ===== 20261226000001_support_formateur.sql =====
+-- Support de cours à partir du support du formateur (remise au format ESME, ou remise au
+-- format et enrichissement) et support final déposé tel quel.
+
+-- Texte extrait du support du formateur et mode choisi ; null : support rédigé de zéro
+alter table public.programme_livrables add column if not exists source jsonb;
+
+-- Fichier déposé désigné comme version finale de la rubrique (déjà au format ESME et complet)
+alter table public.programme_fichiers add column if not exists final boolean not null default false;
+create unique index if not exists programme_fichiers_un_final on public.programme_fichiers (programme_id, rubrique) where final;
+
+drop policy if exists fichiers_update on public.programme_fichiers;
+create policy fichiers_update on public.programme_fichiers for update to authenticated
+  using (public.est_equipe() and public.peut_lire_programme(programme_id))
+  with check (public.est_equipe() and public.peut_lire_programme(programme_id));
+
+drop trigger if exists programme_fichiers_journal on public.programme_fichiers;
+create trigger programme_fichiers_journal after insert or delete or update of final on public.programme_fichiers
+  for each row execute function public.journaliser_trigger();
+
 -- Migrations marquées comme appliquées : `npx supabase db push` n'appliquera que les suivantes.
 create schema if not exists supabase_migrations;
 create table if not exists supabase_migrations.schema_migrations (version text primary key, statements text[], name text);
@@ -1418,7 +1438,8 @@ insert into supabase_migrations.schema_migrations (version, name) values
   ('20261222000003', 'newsletters'),
   ('20261223000001', 'newsletter_mensuelle'),
   ('20261224000001', 'rubriques_fiche'),
-  ('20261225000001', 'livrables')
+  ('20261225000001', 'livrables'),
+  ('20261226000001', 'support_formateur')
 on conflict (version) do nothing;
 
 commit;

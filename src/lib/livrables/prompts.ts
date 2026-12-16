@@ -1,6 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type { Fiche } from "@/lib/fiche/schema";
 import type { PartiePlan, TypeLivrable } from "./schemas";
+import { texteSource, type ModeSource, type SourceSupport } from "./source";
 
 export const REGLES_LIVRABLES = `Tu rédiges les supports pédagogiques d’ESME Executive Education, la formation continue de l’ESME, grande école d’ingénieurs : présentation PowerPoint du formateur, fiche mémo remise aux participants, exercices avec corrigés. Les participants sont des professionnels en poste ; les formateurs sont des experts du domaine.
 
@@ -28,6 +29,12 @@ PRÉSENTATION POWERPOINT (support)
 FICHE MÉMO
 - Une à deux pages, à garder près de soi au poste : l’essentiel, la méthode, les pièges, le vocabulaire, les actions dès demain.
 
+SUPPORT DU FORMATEUR (quand il est fourni)
+- Le support du formateur couvre toute la formation : pour chaque module, prends-en la partie qui correspond à ses objectifs et contenus.
+- Remets-le au format ESME : titres explicites, une idée par diapositive, texte bref, types de diapositives adaptés au contenu (étapes, comparaison, exemple, chiffres, activité, synthèse).
+- Garde ses chiffres, exemples, références et vocabulaire tels quels ; ne corrige un contenu que s'il est manifestement faux, et signale-le dans les notes (« À vérifier par le formateur : … »).
+- Ignore les mentions d'un autre organisme (logo, nom, coordonnées) : le support devient un support ESME.
+
 EXERCICES
 - Situations professionnelles réalistes avec toutes les données nécessaires pour travailler.
 - Consignes claires et numérotées, production attendue, corrigé détaillé pour le formateur, critères de réussite observables.`;
@@ -40,17 +47,32 @@ const CONSIGNES: Record<TypeLivrable, (p: PartiePlan, n: number, total: number) 
     `Rédige les exercices du module ${n} sur ${total} : « ${p.titre} » (${p.duree_heures} h). Produis ${p.cible} exercices, dont la durée totale tient dans le temps d’activité du module.`,
 };
 
+const CONSIGNES_SOURCE: Record<ModeSource, Record<TypeLivrable, string>> = {
+  reprise: {
+    support:
+      "Mode « remise au graphisme ESME » : reprends fidèlement le contenu du support du formateur pour ce module (notions, exemples, chiffres, activités, dans son ordre), sans ajouter de notion nouvelle. Pour atteindre le nombre de diapositives demandé, découpe les diapositives denses (une idée par diapositive) et ajoute seulement des diapositives de structure tirées du déroulé : ouverture, consigne d’activité, synthèse. Les notes reprennent les notes du formateur ; à défaut, elles expliquent la diapositive à partir de son contenu. Si une notion du module manque dans le support, traite-la en une diapositive et écris dans ses notes « À compléter par le formateur ».",
+    memo: "Rédige la fiche mémo à partir du support du formateur uniquement (aucune notion qui n’y figure pas).",
+    exercices: "Appuie les exercices sur le contenu du support du formateur.",
+  },
+  etoffer: {
+    support:
+      "Mode « remise au graphisme ESME et enrichissement » : pars du support du formateur pour ce module et garde toutes ses notions, exemples et chiffres ; puis étoffe-le jusqu’au nombre de diapositives demandé : explications plus complètes, cas de terrain, schémas d’étapes, comparaisons, repères, activités et synthèses, en cohérence avec les objectifs et contenus du déroulé. Les notes reprennent et complètent celles du formateur.",
+    memo: "Rédige la fiche mémo à partir du support du formateur, complété par les contenus du déroulé.",
+    exercices: "Appuie les exercices sur le contenu du support du formateur, complété par les contenus du déroulé.",
+  },
+};
+
 /** Message d'une partie : formation et plan complets (mis en cache), puis la partie demandée. */
-export function messagePartie(d: { fiche: Fiche; reference: string | null; plan: PartiePlan[]; index: number; type: TypeLivrable }) {
+export function messagePartie(d: { fiche: Fiche; reference: string | null; plan: PartiePlan[]; index: number; type: TypeLivrable; source?: SourceSupport | null }) {
   const p = d.plan[d.index];
   const plan = d.plan.map((x, i) => `${i + 1}. ${x.titre} (${x.duree_heures} h)`).join("\n");
   const contexte: Anthropic.Beta.Messages.BetaTextBlockParam = {
     type: "text",
-    text: `<formation reference="${d.reference ?? ""}">\n${JSON.stringify(d.fiche, null, 2)}\n</formation>\n\n<plan>\n${plan}\n</plan>`,
+    text: `<formation reference="${d.reference ?? ""}">\n${JSON.stringify(d.fiche, null, 2)}\n</formation>\n\n<plan>\n${plan}\n</plan>${d.source ? `\n\n${texteSource(d.source)}` : ""}`,
     cache_control: { type: "ephemeral" },
   };
   const partie = `<module>\nTitre : ${p.titre}\nDurée : ${p.duree_heures} h\nObjectifs :\n${p.objectifs.map((o) => `- ${o}`).join("\n")}\nContenus :\n${p.contenus.map((o) => `- ${o}`).join("\n")}${p.methodes.length ? `\nMéthodes et activités prévues :\n${p.methodes.map((o) => `- ${o}`).join("\n")}` : ""}\n</module>`;
-  return [contexte, { type: "text" as const, text: `${partie}\n\n${CONSIGNES[d.type](p, d.index + 1, d.plan.length)}` }];
+  return [contexte, { type: "text" as const, text: `${partie}\n\n${CONSIGNES[d.type](p, d.index + 1, d.plan.length)}${d.source ? `\n\n${CONSIGNES_SOURCE[d.source.mode][d.type]}` : ""}` }];
 }
 
 export const SYSTEME_LIVRABLES: Anthropic.Beta.Messages.BetaTextBlockParam[] = [{ type: "text", text: REGLES_LIVRABLES, cache_control: { type: "ephemeral" } }];

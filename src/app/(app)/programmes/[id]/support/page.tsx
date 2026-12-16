@@ -24,7 +24,8 @@ export default async function PageSupport({ params }: PageProps<"/programmes/[id
         const n = parties.reduce((s, x) => s + x.diapositives.length, 0) + parties.length + 3;
         return [
           { type: "support", libelle: "Présentation PowerPoint", detail: `${n} diapositives avec notes du formateur`, format: "PowerPoint" },
-          { type: "memo", libelle: "Fiche mémo", detail: `${(l.memo?.parties[0] as Memo | undefined)?.rubriques.length ?? 0} rubriques, méthode, pièges, glossaire`, format: "Word" },
+          { type: "memo", libelle: "Fiche mémo", detail: "PDF au graphisme ESME, à remettre aux participants", format: "PDF" },
+          { type: "memo", libelle: "Fiche mémo (modifiable)", detail: `Word : ${(l.memo?.parties[0] as Memo | undefined)?.rubriques.length ?? 0} rubriques, méthode, pièges, glossaire`, format: "Word" },
         ];
       }}
       apercu={(l) => (

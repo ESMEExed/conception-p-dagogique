@@ -1,9 +1,9 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { enregistrerDepot, preparerDepot, supprimerFichier } from "@/app/(app)/programmes/[id]/livrables-actions";
+import { enregistrerDepot, marquerFinal, preparerDepot, supprimerFichier } from "@/app/(app)/programmes/[id]/livrables-actions";
 
-type Fichier = { id: string; nom: string; taille: number; created_at: string };
+type Fichier = { id: string; nom: string; taille: number; created_at: string; final?: boolean };
 type Rubrique = "fiche" | "deroule" | "support" | "exercices";
 
 const TAILLE_MAX = 50 * 1024 * 1024;
@@ -35,8 +35,10 @@ function envoyer(url: string, f: File, progression: (p: number) => void): Promis
  * Fichiers déposés dans une rubrique (votre propre support, un déroulé retravaillé…) :
  * glisser-déposer ou choix du fichier, barre de progression, téléchargement et suppression.
  */
-export function DepotFichiers({ id, rubrique, fichiers, peutDeposer, peutSupprimer, titre = "Vos fichiers", aide }: {
+export function DepotFichiers({ id, rubrique, fichiers, peutDeposer, peutSupprimer, titre = "Vos fichiers", aide, peutMarquerFinal = false }: {
   id: string; rubrique: Rubrique; fichiers: Fichier[]; peutDeposer: boolean; peutSupprimer: boolean; titre?: string; aide?: string;
+  /** Permet de désigner un fichier comme version finale de la rubrique (déposée telle quelle). */
+  peutMarquerFinal?: boolean;
 }) {
   const router = useRouter();
   const champ = useRef<HTMLInputElement>(null);
@@ -99,23 +101,40 @@ export function DepotFichiers({ id, rubrique, fichiers, peutDeposer, peutSupprim
         {fichiers.map((f) => {
           const [lettre, fond] = icone(f.nom);
           return (
-            <li key={f.id} className="group flex items-center gap-3 rounded-xl bg-white p-3 shadow-sm hover:shadow-md">
-              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg text-xs font-extrabold text-white ${fond}`} aria-hidden="true">{lettre}</span>
-              <div className="min-w-0 flex-1">
-                <a href={`/api/programmes/${id}/fichiers/${f.id}`} className="block break-words font-semibold leading-snug text-nuit hover:text-bleu hover:underline">{f.nom}</a>
-                <p className="text-xs text-texte">{taille(f.taille)} · déposé le {new Date(f.created_at).toLocaleDateString("fr-FR")}</p>
+            <li key={f.id} className={`group rounded-xl bg-white p-3 shadow-sm hover:shadow-md ${f.final ? "ring-2 ring-framboise" : ""}`}>
+              <div className="flex items-start gap-3">
+                <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg text-xs font-extrabold text-white ${fond}`} aria-hidden="true">{lettre}</span>
+                <div className="min-w-0 flex-1">
+                  <a href={`/api/programmes/${id}/fichiers/${f.id}`} className="block break-words font-semibold leading-snug text-nuit hover:text-bleu hover:underline">{f.nom}</a>
+                  <p className="text-xs text-texte">{taille(f.taille)} · déposé le {new Date(f.created_at).toLocaleDateString("fr-FR")}</p>
+                  {f.final && <p className="mt-0.5 text-xs font-bold text-framboise-fonce">★ Version finale</p>}
+                </div>
               </div>
-              <a href={`/api/programmes/${id}/fichiers/${f.id}`} className="shrink-0 rounded-full border-2 border-bleu px-3 py-1 text-sm font-bold text-bleu hover:bg-bleu hover:text-white">Télécharger</a>
-              {peutSupprimer && (
-                <button
-                  type="button"
-                  aria-label={`Supprimer ${f.nom}`}
-                  onClick={() => confirm(`Supprimer « ${f.nom} » ?`) && demarrer(async () => { const r = await supprimerFichier(id, f.id); if (r.erreur) setMessage({ ton: "erreur", texte: r.erreur }); router.refresh(); })}
-                  className="rounded-full px-2 py-1 text-sm font-bold text-framboise-fonce opacity-70 hover:bg-rose/40 hover:opacity-100"
-                >
-                  ✕
-                </button>
-              )}
+              <div className="mt-2 flex items-center justify-end gap-1">
+                <a href={`/api/programmes/${id}/fichiers/${f.id}`} className="shrink-0 rounded-full border-2 border-bleu px-3 py-1 text-sm font-bold text-bleu hover:bg-bleu hover:text-white">Télécharger</a>
+                {peutMarquerFinal && (
+                  <button
+                    type="button"
+                    aria-pressed={Boolean(f.final)}
+                    title={f.final ? "Retirer « version finale »" : "Marquer comme version finale (déjà au format ESME et complète)"}
+                    aria-label={f.final ? `Retirer « version finale » pour ${f.nom}` : `Marquer ${f.nom} comme version finale`}
+                    onClick={() => demarrer(async () => { const r = await marquerFinal(id, f.id, !f.final); if (r.erreur) setMessage({ ton: "erreur", texte: r.erreur }); router.refresh(); })}
+                    className={`rounded-full px-2 py-1 text-lg leading-none transition-transform hover:scale-110 ${f.final ? "text-framboise" : "text-gris hover:text-framboise"}`}
+                  >
+                    ★
+                  </button>
+                )}
+                {peutSupprimer && (
+                  <button
+                    type="button"
+                    aria-label={`Supprimer ${f.nom}`}
+                    onClick={() => confirm(`Supprimer « ${f.nom} » ?`) && demarrer(async () => { const r = await supprimerFichier(id, f.id); if (r.erreur) setMessage({ ton: "erreur", texte: r.erreur }); router.refresh(); })}
+                    className="rounded-full px-2 py-1 text-sm font-bold text-framboise-fonce opacity-70 hover:bg-rose/40 hover:opacity-100"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
             </li>
           );
         })}

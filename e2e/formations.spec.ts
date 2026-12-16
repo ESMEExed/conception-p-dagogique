@@ -3,7 +3,9 @@
 // téléchargeable ; dépôt de ses propres fichiers.
 import { test, expect } from "@playwright/test";
 import { creerProgrammeTest, seConnecter, service, supprimerProgrammesTest } from "./outils";
+import { readFileSync } from "node:fs";
 import { MEMO, PARTIE_SUPPORT } from "../tests/fixtures/livrables";
+import { supportFormateurPptx } from "../tests/fixtures/support-formateur";
 
 let id: string, idIntra: string;
 test.beforeAll(async () => {
@@ -71,4 +73,57 @@ test("la formation s'organise en rubriques ; le support prêt se télécharge ; 
 
   await onglets.getByRole("link", { name: "Exercices" }).click();
   await expect(page.getByRole("button", { name: /Générer les exercices/ })).toBeVisible();
+});
+
+test("support du formateur : point de départ au choix, version finale, mémo et déroulé en PDF ESME", async ({ page }) => {
+  await seConnecter(page, "concepteur");
+  await page.goto(`/programmes/${id}/support`);
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Déposer un fichier – Vos propres fichiers").setInputFiles({
+    name: "Support formateur.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: await supportFormateurPptx(),
+  });
+  await expect(page.getByRole("listitem").filter({ hasText: "Support formateur.pptx" }).getByRole("link", { name: "Télécharger" })).toBeVisible();
+
+  // Point de départ : le support du formateur, remis au graphisme ESME puis étoffé
+  const depart = page.getByRole("group", { name: "Point de départ" });
+  await depart.getByRole("radio", { name: /Partir du support du formateur.*Support formateur\.pptx/ }).check();
+  await page.getByRole("radio", { name: /Remettre au graphisme ESME et étoffer/ }).check();
+  await expect(page.getByRole("button", { name: "Remettre au graphisme ESME et étoffer" })).toBeVisible();
+  await page.getByRole("radio", { name: /^Remettre au graphisme ESME Le contenu/ }).check();
+  await expect(page.getByRole("button", { name: "Remettre au graphisme ESME", exact: true })).toBeVisible();
+  await page.screenshot({ path: "docs/captures/formation-support-formateur.png", fullPage: true });
+
+  // Support déjà prêt : marqué « version finale »
+  await page.getByRole("button", { name: "Marquer Support formateur.pptx comme version finale" }).click();
+  await expect(page.getByText("Version finale déposée")).toBeVisible();
+  const final = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Télécharger la version finale" }).click();
+  expect((await final).suggestedFilename()).toBe("Support formateur.pptx");
+
+  // Fiche mémo en PDF au graphisme ESME
+  const memo = page.waitForEvent("download");
+  await page.getByRole("link", { name: /^Fiche mémo PDF au graphisme ESME/ }).click();
+  const fichierMemo = await memo;
+  await fichierMemo.saveAs("test-results/fiche-memo-esme.pdf");
+  expect(fichierMemo.suggestedFilename()).toMatch(/Fiche mémo\.pdf$/);
+  expect(readFileSync((await fichierMemo.path())!).subarray(0, 5).toString()).toBe("%PDF-");
+  await page.goto(`/impression/programmes/${id}/memo`);
+  await expect(page.getByRole("heading", { name: MEMO.titre })).toBeVisible();
+  await page.screenshot({ path: "docs/captures/fiche-memo-esme.png", fullPage: true });
+
+  // Déroulé en PDF au graphisme ESME (A4 paysage)
+  await page.goto(`/programmes/${id}/deroule`);
+  const deroule = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Télécharger (PDF ESME)" }).click();
+  const fichierDeroule = await deroule;
+  await fichierDeroule.saveAs("test-results/deroule-esme.pdf");
+  expect(fichierDeroule.suggestedFilename()).toMatch(/^Déroulé.*\.pdf$/);
+  const pdf = readFileSync((await fichierDeroule.path())!).toString("latin1");
+  expect(pdf.startsWith("%PDF-")).toBe(true);
+  // A4 paysage : 842 × 595 points
+  const [, , largeur, hauteur] = pdf.match(/\/MediaBox\s*\[\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/)!.slice(1).map(Number);
+  expect([Math.round(largeur), Math.round(hauteur)]).toEqual([842, 595]);
+  await page.goto(`/impression/programmes/${id}/deroule`);
+  await expect(page.getByRole("heading", { name: "Jour 1 - Module 1 (1ère demi-journée)" })).toBeVisible();
+  await page.screenshot({ path: "docs/captures/deroule-esme.png", fullPage: true });
 });
