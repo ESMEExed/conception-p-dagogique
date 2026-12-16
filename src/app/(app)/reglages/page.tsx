@@ -35,8 +35,8 @@ export default async function PageReglages() {
           <Carte>
             <h2 className="mb-2 text-lg font-extrabold">Modèles Claude</h2>
             <dl className="text-sm">
-              <dt className="font-semibold">Conception</dt><dd className="mb-2 font-mono">{r.modeles?.conception}</dd>
-              <dt className="font-semibold">Tâches courantes</dt><dd className="font-mono">{r.modeles?.courant}</dd>
+              <dt className="font-semibold">Conception <span className="font-normal text-texte">(fiches, idées, déroulé, pipeline)</span></dt><dd className="mb-2 font-mono">{r.modeles?.conception}</dd>
+              <dt className="font-semibold">Tâches courantes <span className="font-normal text-texte">(rédaction des supports, mémos, exercices, veille…)</span></dt><dd className="font-mono">{r.modeles?.courant}</dd>
             </dl>
           </Carte>
           <Carte>
