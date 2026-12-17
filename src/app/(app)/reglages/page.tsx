@@ -30,6 +30,11 @@ export default async function PageReglages() {
             <ChoixVisibilite valeur={lireReglages(r.elearning).visibilite} />
           </Carte>
           <Carte>
+            <h2 className="mb-2 text-lg font-extrabold">Codification ESME</h2>
+            <p className="mb-3 text-sm text-texte">Codes des formations spécifiques (IA 100X2) : formations en conception à coder, codes déjà pris dans le Tableau de suivi, registre.</p>
+            <Link href="/reglages/codes" className="inline-block rounded-xl bg-bleu px-5 py-2 font-bold text-white hover:bg-nuit">Ouvrir la codification</Link>
+          </Carte>
+          <Carte>
             <h2 className="mb-2 text-lg font-extrabold">Consignes de l’IA (avancé)</h2>
             <p className="mb-3 text-sm text-texte">Textes que l’IA suit dans la conception guidée en 16 étapes (déroulé détaillé et quiz). À ne modifier que si l’équipe a rédigé ses propres consignes.</p>
             <Link href="/reglages/pipeline" className="inline-block rounded-xl bg-bleu px-5 py-2 font-bold text-white hover:bg-nuit">Modifier les consignes</Link>

@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { profilCourant } from "@/lib/auth";
 import { supabaseServeur } from "@/lib/supabase/server";
-import { chargerFiche } from "@/lib/programmes";
+import { chargerFiche, nomExportFiche } from "@/lib/programmes";
 import { enTeteTelechargement } from "@/lib/export/nom-fichier";
 import { pdfDePage } from "@/lib/export/pdf-page";
 
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/api/p
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": enTeteTelechargement(`${p.ref ?? "Fiche"} - ${p.fiche.titre}`, "pdf")
+      "Content-Disposition": enTeteTelechargement(nomExportFiche({ ...p, fiche: p.fiche }), "pdf")
         .replace(/^attachment/, request.nextUrl.searchParams.has("apercu") ? "inline" : "attachment"),
       "Cache-Control": "no-store",
     },

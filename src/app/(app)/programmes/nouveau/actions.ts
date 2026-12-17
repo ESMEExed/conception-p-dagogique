@@ -7,6 +7,7 @@ import { supabaseServeur } from "@/lib/supabase/server";
 import { genererFiche } from "@/lib/ia/generer-fiche";
 import { messageErreurIA } from "@/lib/ia/client";
 import { contexteCatalogue, enregistrerNouvelleFiche, modeles } from "@/lib/programmes";
+import { normaliserCodeBase } from "@/lib/fiche/codes-esme";
 
 export type Etat = { erreur?: string; idee?: string };
 
@@ -19,6 +20,19 @@ const Demande = z.object({
   public: z.string().max(300).optional(),
   type: z.enum(["inter", "intra"]).default("inter"),
   titre: z.string().trim().max(160).optional(),
+  client: z.string().trim().max(120).optional(),
+  code_base: z
+    .string()
+    .optional()
+    .transform((v, c) => {
+      if (!v) return undefined;
+      const base = normaliserCodeBase(v);
+      if (!base) {
+        c.addIssue({ code: "custom", message: `Code de base « ${v} » invalide : format attendu « IA 100 » (le numéro après le X est attribué par Forge).` });
+        return z.NEVER;
+      }
+      return base;
+    }),
 });
 
 const vide = (v: FormDataEntryValue | null) => (v === null || v === "" ? undefined : String(v));
@@ -34,6 +48,8 @@ export async function genererProgramme(_: Etat, form: FormData): Promise<Etat> {
     public: vide(form.get("public")),
     type: vide(form.get("type")),
     titre: vide(form.get("titre")),
+    client: vide(form.get("client")),
+    code_base: vide(form.get("code_base")),
   };
   const lu = Demande.safeParse(brut);
   if (!lu.success) return { erreur: lu.error.issues[0].message, idee: brut.idee };
@@ -43,16 +59,18 @@ export async function genererProgramme(_: Etat, form: FormData): Promise<Etat> {
   let id: string;
   try {
     const [ctx, m] = await Promise.all([contexteCatalogue(supabase), modeles(supabase)]);
-    const { type, titre, ...demandeIA } = demande;
+    const { type, titre, client, code_base, ...demandeIA } = demande;
     const resultat = await genererFiche({ ...demandeIA, idee: titre ? `Intitulé imposé : « ${titre} ».\n${demande.idee}` : demande.idee }, ctx, m.conception);
     // Choix de l'utilisatrice : intitulé, inter ou intra, thématique
     const fiche = {
       ...resultat.fiche,
       ...(titre && { titre }),
-      ...(demande.thematique && { thematique: demande.thematique }),
+      // Le code de base fixe la thématique (« IA 100 » → IA)
+      ...((code_base?.split(" ")[0] ?? demande.thematique) && { thematique: code_base?.split(" ")[0] ?? demande.thematique }),
       dispositifs: [type, ...resultat.fiche.dispositifs.filter((d) => d !== "inter" && d !== "intra")],
     };
     if (!ctx.thematiques.some((t) => t.code === fiche.thematique)) {
+      if (code_base) return { erreur: `Le code de base ${code_base} ne commence pas par une thématique connue (${ctx.thematiques.map((t) => t.code).join(", ")}).`, idee: brut.idee };
       return { erreur: `Thématique inconnue proposée par le modèle : ${fiche.thematique}.`, idee: brut.idee };
     }
     const { idee, ...contraintes } = demande;
@@ -61,6 +79,7 @@ export async function genererProgramme(_: Etat, form: FormData): Promise<Etat> {
       fiche,
       { idee, contraintes, modele: resultat.modele, alertes: resultat.alertes, usage: resultat.usage },
       profil.id,
+      { codeBase: code_base, client },
     );
     // Développée depuis une idée : lien programme ↔ idée et statut de l'idée
     const ideeId = vide(form.get("idee_id"));

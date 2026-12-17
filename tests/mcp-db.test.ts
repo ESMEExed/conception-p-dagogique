@@ -149,7 +149,7 @@ describe("outils MCP (client MCP réel)", () => {
     const r = await appeler(client, "create_programme_from_table", { ...tableau, creer: true });
     expect(r.donnees.bilan).toMatchObject({ crees: 1, ignorees: 2 });
     const cree = r.donnees.lignes.find((l: { statut: string }) => l.statut === "cree");
-    expect(cree.ref).toMatch(/^IA \d+$/);
+    expect(cree.ref).toMatch(/^IA \d{3}X\d+$/);
     const { data: p } = await service.from("programmes").select("statut, origine, duree_jours").eq("id", cree.id).single();
     expect(p).toMatchObject({ statut: "brouillon", origine: "mcp", duree_jours: 2 });
 
