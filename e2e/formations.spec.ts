@@ -64,6 +64,7 @@ test("la liste des formations se filtre par type et par nom, et mène à une for
   await expect(ligne.getByText("Support : oui")).toBeAttached();
   await expect(ligne.getByText("Mémo : oui")).toBeAttached();
   await expect(ligne.getByText("Exercices : non")).toBeAttached();
+  await expect(ligne.getByTitle("Déroulé : oui (de départ)")).toBeAttached();
   await page.getByLabel("Support de cours").selectOption("sans");
   await page.getByLabel("Fiche programme").selectOption("avec");
   await page.getByRole("button", { name: "Filtrer" }).click();
@@ -81,6 +82,7 @@ test("la liste des formations se filtre par type et par nom, et mène à une for
   await page.getByText("Voir le détail formation par formation").click();
   await expect(page.getByRole("row").filter({ hasText: "E2E Formation prompt engineering" }).getByText("Support : oui")).toBeAttached();
   await page.getByRole("heading", { name: "Livrables par formation" }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole("link", { name: /de départ/ }).first()).toBeVisible();
   await page.screenshot({ path: "docs/captures/tableau-de-bord-livrables.png", animations: "disabled" });
   await page.getByRole("link", { name: /^Sans \(/ }).nth(2).click();
   await expect(page).toHaveURL(/support=sans/);

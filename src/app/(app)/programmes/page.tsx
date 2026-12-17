@@ -54,7 +54,7 @@ export default async function PageFormations({ searchParams }: PageProps<"/progr
       (!type || f.dispositifs.includes(type)) &&
       (!domaine || f.thematiques?.famille === domaine) &&
       (!q || sansAccent(`${f.ref ?? ""} ${f.titre}`).includes(sansAccent(q))) &&
-      correspondCouverture(couverture.get(f.id), parLivrable),
+      correspondCouverture(couverture, f.id, parLivrable),
   );
   const equipe = estEquipe(profil.role);
   const filtre = Boolean(etat || type || domaine || q || Object.keys(parLivrable).length);
@@ -127,6 +127,8 @@ export default async function PageFormations({ searchParams }: PageProps<"/progr
                     <option value="">Peu importe</option>
                     <option value="avec">Avec</option>
                     <option value="sans">Sans</option>
+                    {l === "deroule" && <option value="retravaille">Retravaillé</option>}
+                    {l === "deroule" && <option value="depart">De départ seulement</option>}
                   </select>
                 </label>
               ))}
@@ -167,7 +169,7 @@ export default async function PageFormations({ searchParams }: PageProps<"/progr
                   </td>
                   <td>{f.duree_jours ? `${f.duree_jours} j` : "—"}</td>
                   <td><Pastille ton={f.statut === "publie" ? "bleu" : "gris"}>{LIBELLES_STATUTS[f.statut as keyof typeof LIBELLES_STATUTS]}</Pastille></td>
-                  <td><PastillesLivrables presents={couverture.get(f.id)} /></td>
+                  <td><PastillesLivrables presents={couverture.presents.get(f.id)} retravaille={couverture.retravailles.has(f.id)} /></td>
                   {equipe && <td className="pr-5 text-right">{supprimable && <SupprimerFormation id={f.id} titre={f.titre} />}</td>}
                 </tr>
               );

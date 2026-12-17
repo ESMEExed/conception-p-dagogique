@@ -146,6 +146,12 @@ export default async function TableauDeBord({ searchParams }: PageProps<"/">) {
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-gris/60" role="img" aria-label={`${pct} % des formations`}>
                   <div className="h-full rounded-full bg-gradient-to-r from-bleu to-framboise" style={{ width: `${pct}%` }} />
                 </div>
+                {l === "deroule" && (
+                  <p className="mt-2 text-xs text-texte">
+                    dont <Link href="/programmes?deroule=retravaille" className="font-bold text-bleu hover:underline">{nbLivrables.deroules_retravailles} retravaillé{nbLivrables.deroules_retravailles > 1 ? "s" : ""}</Link>
+                    {" "}et <Link href="/programmes?deroule=depart" className="font-bold text-bleu hover:underline">{n - nbLivrables.deroules_retravailles} de départ</Link> (construits à partir de la fiche)
+                  </p>
+                )}
                 <p className="mt-2 flex gap-3 text-xs font-bold">
                   <Link href={`/programmes?${l}=avec`} className="text-bleu hover:underline">Avec ({n})</Link>
                   <Link href={`/programmes?${l}=sans`} className="text-framboise-fonce hover:underline">Sans ({total - n})</Link>
@@ -168,7 +174,7 @@ export default async function TableauDeBord({ searchParams }: PageProps<"/">) {
                       <td className="px-3 py-2 font-bold text-bleu">{p.ref ?? "—"}</td>
                       <td><Link href={`/programmes/${p.id}`} className="font-semibold text-nuit hover:text-bleu hover:underline">{p.titre}</Link></td>
                       <td><Pastille ton={p.statut === "publie" ? "bleu" : "gris"}>{LIBELLES_STATUTS[p.statut]}</Pastille></td>
-                      <td className="py-2 pr-3"><PastillesLivrables presents={couverture.get(p.id)} /></td>
+                      <td className="py-2 pr-3"><PastillesLivrables presents={couverture.presents.get(p.id)} retravaille={couverture.retravailles.has(p.id)} /></td>
                     </tr>
                   ))}
                 </tbody>
