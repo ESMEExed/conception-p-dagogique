@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Icone, ICONES_NAV } from "@/components/icone";
 import { chercherFormations, type ResultatFormation } from "@/app/(app)/recherche-actions";
 import { LIBELLES_STATUTS } from "@/components/ui";
+import { CentreNotifications } from "@/components/centre-notifications";
 
 type Page = { href: string; libelle: string };
 type Element = { cle: string; href: string; libelle: string; detail?: string; icone: Parameters<typeof Icone>[0]["nom"] };
@@ -46,6 +47,7 @@ export function BarreHaut({ pages, equipe, iaPrete }: { pages: Page[]; equipe: b
           <span className={`point-pulse h-2 w-2 rounded-full ${iaPrete ? "bg-emerald-500 text-emerald-500" : "bg-framboise-fonce text-framboise-fonce"}`} aria-hidden="true" />
           {iaPrete ? "IA connectée" : "IA non connectée"}
         </span>
+        <CentreNotifications />
         {equipe && (
           <div className="flex items-center gap-2">
             <Link href="/idees/generer" className="bouton-ia flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-bold text-white hover:-translate-y-0.5">

@@ -345,3 +345,13 @@ table:has(> .entete-tableau) > tbody > tr:hover {
 .point-courbe:hover {
   r: 6;
 }
+
+/* Cloche du centre de notifications : un léger balancement quand il y a du nouveau. */
+@keyframes balance {
+  0%, 82%, 100% { transform: rotate(0); }
+  86% { transform: rotate(12deg); }
+  90% { transform: rotate(-10deg); }
+  94% { transform: rotate(6deg); }
+}
+.cloche-active svg { animation: balance 4s ease-in-out infinite; transform-origin: 50% 15%; }
+@media (prefers-reduced-motion: reduce) { .cloche-active svg { animation: none; } }
