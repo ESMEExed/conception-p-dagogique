@@ -337,3 +337,21 @@ Réponses et feedbacks prévus : ${e.reponses || "—"}${e.branchements ? `\nBra
 Produis l’activité jouable de chacun de ces écrans (${ecrans.map((e) => `E${e.ordre}`).join(", ")}), et d’eux seuls, avec son numéro d’ordre.
 </demande>`;
 }
+
+/** Réécriture d'une activité par l'IA, à la demande de l'équipe (avant / après). */
+export function messageReecriture(e: EcranAProduire, activite: unknown, consigne: string): string {
+  return `<ecran ordre="${e.ordre}" titre="${e.titre.replace(/"/g, "'")}">
+Type prévu : ${LIBELLES_ACTIVITE[e.type_activite as keyof typeof LIBELLES_ACTIVITE] ?? e.type_activite} · mouvement : ${e.mouvement} · évaluation : ${e.evaluation}
+Intention : ${e.intention}
+Contenu affiché : ${e.contenu}
+</ecran>
+
+<activite_actuelle>
+${JSON.stringify(activite, null, 1)}
+</activite_actuelle>
+
+<demande>
+Réécris l’activité de cet écran${consigne ? ` en suivant cette consigne de l’équipe : « ${consigne} »` : " pour la rendre plus claire et plus juste"}.
+Garde sa forme (« ${(activite as { genre?: string })?.genre ?? "?"} ») sauf si la consigne demande d’en changer. Ne change que ce qui sert la demande ; chaque réponse garde un feedback qui explique le raisonnement et la conséquence.
+</demande>`;
+}

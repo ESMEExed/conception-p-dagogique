@@ -200,9 +200,11 @@ test("production : activités jouables dans le vrai lecteur, au clavier, sur ord
   await page.reload();
   await expect(page.getByText(`${ecr!.length} écran(s) sur ${ecr!.length} produits.`)).toBeVisible();
   await expect(page.locator("#M1-E1").getByText("Scénario à embranchements")).toBeVisible();
-  await expect(page.locator("#M1-E3").getByText("forme différente de celle prévue")).toBeVisible();
+  await expect(page.locator("#M1-E3")).toContainText("Recherche d’erreurs");
+  await page.locator("#M1-E3").getByRole("link").click();
+  await expect(page.getByRole("region", { name: "Écran M1-E3" }).getByText(/forme différente de celle prévue/)).toBeVisible();
   const apercu = page.frameLocator("iframe[title^='Aperçu du module']");
-  await expect(apercu.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(apercu.locator("#pos")).toHaveText(/^Écran 3 sur/); // le lecteur s'ouvre sur l'écran choisi
   await page.screenshot({ path: "docs/captures/elearning-production.png", animations: "disabled" });
   await page.getByRole("button", { name: "Mobile" }).click();
   await expect(page.locator("iframe[title^='Aperçu du module']")).toHaveAttribute("style", /width: 390px/);
@@ -214,6 +216,8 @@ test("production : activités jouables dans le vrai lecteur, au clavier, sur ord
   const entree = async (nom: string) => { const b = page.getByRole("button", { name: nom, exact: true }); await b.focus(); await page.keyboard.press("Enter"); };
 
   // Accueil : objectifs, assistance à compléter, mentions obligatoires
+  await page.goto(lecteur);
+  await page.evaluate(() => sessionStorage.clear()); // l'aperçu de l'éditeur a laissé une progression dans l'onglet
   await page.goto(lecteur);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("E2E E-learning");
   await expect(page.getByText("Contacts et délais d’assistance à compléter avant la mise en ligne.")).toBeVisible();
@@ -465,4 +469,127 @@ test("export SCORM 1.2 : paquet joué dans une fausse plateforme (lancement, ré
 
   // Rien ne sort du paquet : aucune requête réseau hors de la plateforme
   expect(externes).toEqual([]);
+});
+
+test("éditeur : plan, activité modifiée, graphe, forme, IA avant / après, commentaires, versions, aperçu protégé", async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  await reglage("tous");
+  await seConnecter(page, "concepteur");
+  page.on("dialog", (d) => d.accept());
+  const { data: ecr } = await service.from("elearning_ecrans").select("id, module, ordre").eq("elearning_id", elearningId);
+  const nb = ecr!.length;
+  const m1e1 = ecr!.find((x) => x.module === 1 && x.ordre === 1)!.id;
+  const ecranSel = page.getByRole("region", { name: /^Écran M/ });
+  const plan = page.getByRole("navigation", { name: "Plan du module" });
+  const apercu = page.frameLocator("iframe[title^='Aperçu du module']");
+
+  // Trois colonnes : plan, vrai lecteur sur l'écran choisi, réglages et activité
+  await page.goto(`/elearning/${elearningId}/production?ecran=${m1e1}`);
+  await expect(plan.locator("a[aria-current=page]")).toContainText("M1-E1");
+  await expect(page.locator("iframe[title^='Aperçu du module']")).toHaveAttribute("src", new RegExp(`ecran=${m1e1}`));
+  await expect(apercu.getByText("Votre directeur passe la tête : « Alors, on y va ? »")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Graphe du scénario · M1-E1" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Graphe du scénario : 4 étapes, 4 choix/ })).toBeVisible();
+
+  // Version enregistrée à la main avant les essais
+  await page.getByPlaceholder("Ex. : relu par l’expert métier").fill("Avant les essais e2e");
+  await page.getByRole("button", { name: "Enregistrer une version" }).click();
+  await expect(page.getByText(/^Version \d+ enregistrée\.$/)).toBeVisible();
+
+  // Activité modifiée à la main : le lecteur affiche aussitôt le nouveau texte
+  await ecranSel.getByLabel("Situation 1 · Situation", { exact: true }).fill("Le directeur vous demande votre avis avant midi.");
+  await ecranSel.getByRole("button", { name: "Enregistrer l’activité" }).click();
+  await expect(ecranSel.getByText("Activité enregistrée.")).toBeVisible();
+  await expect(ecranSel.getByText("Corrigée à la main")).toBeVisible();
+  await expect(apercu.getByText("Le directeur vous demande votre avis avant midi.")).toBeVisible();
+
+  // Une impasse créée à la main apparaît dans le graphe et dans les problèmes
+  await ecranSel.getByLabel("Situation 2 · Choix 1 · Mène à").selectOption("n2");
+  await ecranSel.getByLabel("Situation 2 · Choix 2 · Mène à").selectOption("n2");
+  await ecranSel.getByRole("button", { name: "Enregistrer l’activité" }).click();
+  await expect(page.getByText("n2 : impasse, aucune fin n’est atteignable depuis cette situation.")).toBeVisible();
+  await expect(ecranSel.getByText("Impasses (aucune fin atteignable) : n2.")).toBeVisible();
+  await page.setViewportSize({ width: 1600, height: 1100 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: "docs/captures/elearning-editeur.png", animations: "disabled" });
+  await page.getByRole("heading", { name: "Graphe du scénario · M1-E1" }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "docs/captures/elearning-graphe.png", animations: "disabled" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // Changer de forme sans perdre le contenu
+  await ecranSel.getByLabel("Forme de l’activité").selectOption("qcm");
+  await ecranSel.getByRole("button", { name: "Changer de forme" }).click();
+  await expect(ecranSel.getByText(/Forme changée : QCM\./)).toBeVisible();
+  await expect(ecranSel.getByLabel("Question 1 · Énoncé")).toHaveValue("Le directeur vous demande votre avis avant midi.");
+  await expect(ecranSel.getByLabel("Question 1 · Choix 1 · Texte")).toHaveValue("Je propose une réponse argumentée demain matin");
+  await expect(page.getByRole("heading", { name: /Graphe du scénario/ })).toHaveCount(0);
+
+  // Réécriture par l'IA : proposition avant / après (simulée), acceptée
+  const { data: actuel } = await service.from("elearning_ecrans").select("activite").eq("id", m1e1).single();
+  const apres = structuredClone(actuel!.activite);
+  apres.questions[0].indice = "Pensez à ce que coûte une décision prise sans analyse.";
+  await service.from("elearning_propositions").insert({ ecran_id: m1e1, action: "reecrire", consigne: "un indice plus utile", avant: actuel!.activite, apres });
+  await page.reload();
+  await expect(ecranSel.getByRole("table", { name: "Avant et après la réécriture" })).toContainText("Pensez à ce que coûte une décision prise sans analyse.");
+  await expect(ecranSel.getByRole("rowheader", { name: "Question 1 · Indice" })).toBeVisible();
+  await ecranSel.getByRole("button", { name: "Accepter" }).click();
+  await expect(ecranSel.getByLabel("Question 1 · Indice")).toHaveValue("Pensez à ce que coûte une décision prise sans analyse.");
+
+  // Commentaire sur l'écran, compté dans le plan, puis résolu
+  await ecranSel.getByLabel("Votre commentaire sur M1-E1").fill("Le choix 2 manque de nuance.");
+  await ecranSel.getByRole("button", { name: "Commenter" }).click();
+  await expect(ecranSel.getByText("Le choix 2 manque de nuance.")).toBeVisible();
+  await expect(plan.locator("a[aria-current=page]")).toContainText("1 commentaire(s)");
+  await ecranSel.getByRole("button", { name: "Marquer comme résolu" }).click();
+  await expect(ecranSel.getByText(/· résolu/)).toBeVisible();
+
+  // Plan : dupliquer (la copie s'ouvre), monter, supprimer ; ajouter un écran
+  await plan.getByRole("button", { name: "Dupliquer" }).click();
+  await expect(plan.locator("a[aria-current=page]")).toContainText("M1-E2");
+  await expect(plan.locator("a[aria-current=page]")).toContainText("(copie)");
+  await plan.getByRole("button", { name: "Monter M1-E2" }).click();
+  await expect(plan.locator("a[aria-current=page]")).toContainText("M1-E1");
+  await plan.getByRole("button", { name: "Supprimer" }).click();
+  await expect(plan.getByRole("link", { name: /\(copie\)/ })).toHaveCount(0);
+  await plan.getByRole("button", { name: /\+ Ajouter un écran/ }).first().click();
+  await expect(plan.locator("a[aria-current=page]")).toContainText("Nouvel écran");
+  expect((await service.from("elearning_ecrans").select("id").eq("elearning_id", elearningId)).data).toHaveLength(nb + 1);
+
+  // Retour à la version d'avant les essais : tout revient, l'état d'avant est gardé en version
+  await page.getByRole("listitem").filter({ hasText: "Avant les essais e2e" }).getByRole("button", { name: "Revenir à cette version" }).click();
+  await expect(page.getByText(/Retour à la version \d+ effectué/)).toBeVisible();
+  await page.goto(`/elearning/${elearningId}/production?ecran=${m1e1}`);
+  await expect(ecranSel.getByLabel("Forme de l’activité")).toHaveValue("branches");
+  await expect(page.getByRole("heading", { name: "Graphe du scénario · M1-E1" })).toBeVisible();
+  expect((await service.from("elearning_ecrans").select("id").eq("elearning_id", elearningId)).data).toHaveLength(nb);
+  await expect(page.getByText(/Avant le retour à la version/)).toBeVisible();
+
+  // Aperçu protégé : lien sans compte, lecture seule, sans identifiant interne ; puis révoqué
+  await page.getByRole("button", { name: "Créer un lien d’aperçu" }).click();
+  const lienApercu = await page.getByLabel("Lien d’aperçu à transmettre").inputValue();
+  expect(lienApercu).toMatch(/\/apercu-elearning\/[A-Za-z0-9_-]{43}$/);
+  const invite = await browser.newContext();
+  const visiteur = await invite.newPage();
+  const externes: string[] = [];
+  visiteur.on("request", (r) => { if (!r.url().startsWith("http://localhost:3000/")) externes.push(r.url()); });
+  const rep = await visiteur.goto(lienApercu);
+  expect(rep!.status()).toBe(200);
+  await expect(visiteur.getByRole("heading", { level: 1 })).toContainText("E2E E-learning");
+  expect(await rep!.text()).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/);
+  await page.getByRole("button", { name: "Révoquer" }).first().click();
+  await expect(page.getByText("Lien révoqué : il ne s’ouvre plus.")).toBeVisible();
+  const refus = await visiteur.goto(lienApercu);
+  expect(refus!.status()).toBe(404);
+  await expect(visiteur.getByRole("heading", { name: "Lien d’aperçu invalide" })).toBeVisible();
+  expect((await visiteur.goto("/apercu-elearning/pas-un-jeton"))!.status()).toBe(404);
+  expect(externes).toEqual([]);
+  await invite.close();
+
+  // Lecteur : voit et commente, ne modifie rien
+  await seConnecter(page, "lecteur");
+  await page.goto(`/elearning/${elearningId}/production?ecran=${m1e1}`);
+  await expect(ecranSel.getByRole("button", { name: "Commenter" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Enregistrer l’activité" })).toHaveCount(0);
+  await expect(plan.getByRole("button", { name: "Dupliquer" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Aperçu protégé" })).toHaveCount(0);
 });

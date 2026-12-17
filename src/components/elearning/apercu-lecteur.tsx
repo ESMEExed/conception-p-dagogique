@@ -5,10 +5,10 @@ import { useState } from "react";
  * Aperçu du vrai lecteur (le même que dans le paquet SCORM), en largeur ordinateur ou mobile.
  * `ecran` : identifiant d'un écran à ouvrir directement.
  */
-export function ApercuLecteur({ id, titre }: { id: string; titre: string }) {
+export function ApercuLecteur({ id, titre, ecran }: { id: string; titre: string; ecran?: string }) {
   const [mobile, setMobile] = useState(false);
   const [cle, setCle] = useState(0);
-  const src = `/api/elearning/${id}/lecteur`;
+  const src = `/api/elearning/${id}/lecteur${ecran ? `?ecran=${ecran}` : ""}`;
   const bouton = (actif: boolean) =>
     `rounded-lg px-3 py-1.5 text-sm font-bold ${actif ? "bg-bleu text-white" : "border border-gris bg-white text-bleu hover:border-bleu"}`;
   return (

@@ -14,11 +14,11 @@ import {
 import { EcransModuleIA, ScenarioIA, verifierEcrans, verifierScenario, type EcranIA, type Storyboard } from "./storyboard";
 import {
   blocScenario, contexteStoryboard, messageEcransModule, messageScenario, type LigneValidee,
-  METHODE_PRODUCTION, messageActivitesModule, type EcranAProduire,
+  METHODE_PRODUCTION, messageActivitesModule, messageReecriture, type EcranAProduire,
   SYSTEME_BENCHMARK, messageAutreProposition, messageBenchmark, messageRecommandation, messageTransposition,
   systemeElearning, type Cadrage,
 } from "./prompts";
-import { ProductionModuleIA, type Activite } from "./activites";
+import { ActiviteIA, ProductionModuleIA, type Activite } from "./activites";
 import { filtrerBenchmark, type FormationConcurrente } from "./benchmark";
 
 type Source = { titre: string; objectifs: readonly string[]; fiche: Fiche; deroule: Deroule; cadrage: Cadrage };
@@ -197,4 +197,20 @@ export async function genererActivitesModule(
     { type: "text", text: messageActivitesModule(n, total, scenario.modules?.[n - 1]?.titre ?? "", ecrans) },
   ], "medium", 48000);
   return { activites: r.sortie.ecrans, modele: r.modele };
+}
+
+/**
+ * Réécriture d'une activité à la demande (modèle de rédaction courant). Même préfixe mis en
+ * cache que la production ; la réponse devient une proposition avant / après, jamais appliquée
+ * sans l'accord d'une personne.
+ */
+export async function reecrireActivite(
+  s: SourceStoryboard, scenario: Storyboard, ecran: EcranAProduire, activite: Activite, consigne: string, modele: string,
+): Promise<{ activite: Activite; modele: string }> {
+  const r = await appelStructure(z.object({ activite: ActiviteIA }), modele, [
+    { type: "text", text: contexte(s) },
+    { type: "text", text: `${blocScenario(scenario)}\n\n${METHODE_PRODUCTION}`, cache_control: { type: "ephemeral" } },
+    { type: "text", text: messageReecriture(ecran, activite, consigne) },
+  ], "low", 16000);
+  return { activite: r.sortie.activite, modele: r.modele };
 }

@@ -3,7 +3,8 @@
 // Prérequis : Supabase local démarré, migrations appliquées, `npm run seed:dev`.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { connecter, service } from "./helpers";
+import { instantaneDe, planRetour, type Instantane } from "@/lib/elearning/editeur";
+import { anonyme as clientAnonyme, connecter, service } from "./helpers";
 import { FICHE_IA_300 } from "@/lib/fiche/exemples";
 import { creerProgramme } from "@/lib/programmes";
 import { derouleDeDepart } from "@/lib/pipeline/deroule-depart";
@@ -256,5 +257,62 @@ describe("production : activités jouables, module par module", () => {
     const g = (await chargerElearning(concepteur, elearningId))!.e.generation!;
     expect(g).toMatchObject({ statut: "echec" });
     expect(g.message).toContain("Aucune activité utilisable pour le module 2");
+  });
+});
+
+describe("éditeur : commentaires, propositions, versions, aperçus protégés", () => {
+  it("toute personne qui lit le module commente ; chacun gère les siens, l'équipe tous", async () => {
+    const [ecran] = await chargerEcransProduits(concepteur, elearningId);
+    const idLecteur = (await lecteur.auth.getUser()).data.user!.id;
+    const { data: c, error } = await lecteur.from("elearning_commentaires").insert({ elearning_id: elearningId, ecran_id: ecran.id, contenu: "Feedback trop long", auteur: idLecteur }).select("id").single();
+    expect(error).toBeNull();
+    // Au nom d'un autre : refusé
+    const usurpe = await lecteur.from("elearning_commentaires").insert({ elearning_id: elearningId, ecran_id: ecran.id, contenu: "x", auteur: idConcepteur });
+    expect(usurpe.error).not.toBeNull();
+    const { data: autre } = await concepteur.from("elearning_commentaires").insert({ elearning_id: elearningId, ecran_id: ecran.id, contenu: "Vu", auteur: idConcepteur }).select("id").single();
+    // Le lecteur ne supprime pas celui du concepteur ; le concepteur (équipe) résout celui du lecteur
+    const { data: supprime } = await lecteur.from("elearning_commentaires").delete().eq("id", autre!.id).select("id");
+    expect(supprime).toEqual([]);
+    const { data: resolu } = await concepteur.from("elearning_commentaires").update({ resolu: true }).eq("id", c!.id).select("resolu");
+    expect(resolu).toEqual([{ resolu: true }]);
+    // Le formateur attribué à la formation (plus haut) voit les commentaires du module
+    const { data: vus } = await formateur.from("elearning_commentaires").select("id").eq("elearning_id", elearningId);
+    expect(vus).toHaveLength(2);
+  });
+
+  it("le lecteur ne propose ni n'enregistre de version ; le concepteur revient à une version", async () => {
+    const ecrans = await chargerEcransProduits(concepteur, elearningId);
+    const p = await lecteur.from("elearning_propositions").insert({ ecran_id: ecrans[0].id, action: "reecrire", avant: {}, apres: {} });
+    expect(p.error).not.toBeNull();
+    const { data: e } = await concepteur.from("elearnings").select("storyboard").eq("id", elearningId).single();
+    const inst = instantaneDe(e!.storyboard, ecrans);
+    expect((await lecteur.from("elearning_versions").insert({ elearning_id: elearningId, numero: 900, snapshot: inst })).error).not.toBeNull();
+    expect((await concepteur.from("elearning_versions").insert({ elearning_id: elearningId, numero: 900, snapshot: inst, motif: "Test" })).error).toBeNull();
+
+    // Changements après la version : un écran supprimé, un ajouté, une activité modifiée
+    await concepteur.from("elearning_ecrans").delete().eq("id", ecrans[1].id);
+    const { data: ajout } = await concepteur.from("elearning_ecrans").insert({ elearning_id: elearningId, module: 1, ordre: 99, contenu: ecrans[0].contenu }).select("id").single();
+    await concepteur.from("elearning_ecrans").update({ activite: { genre: "information", points_cles: ["Changé"], a_retenir: "" } }).eq("id", ecrans[2].id);
+
+    // Retour (même enchaînement que l'action « Revenir à cette version »)
+    const { data: v } = await concepteur.from("elearning_versions").select("snapshot").eq("elearning_id", elearningId).eq("numero", 900).single();
+    const actuels = (await chargerEcransProduits(concepteur, elearningId)).map((x) => x.id);
+    const { supprimer, ecrire } = planRetour(actuels, v!.snapshot as Instantane);
+    expect(supprimer).toEqual([ajout!.id]);
+    expect((await concepteur.from("elearning_ecrans").delete().in("id", supprimer)).error).toBeNull();
+    expect((await concepteur.from("elearning_ecrans").upsert(ecrire.map((x) => ({ ...x, elearning_id: elearningId })))).error).toBeNull();
+    const apres = await chargerEcransProduits(concepteur, elearningId);
+    expect(apres.map((x) => [x.id, x.module, x.ordre])).toEqual(ecrans.map((x) => [x.id, x.module, x.ordre]));
+    expect(apres[2].activite).toEqual(ecrans[2].activite);
+  });
+
+  it("liens d'aperçu : réservés à l'équipe ; invisibles sans compte", async () => {
+    const lien = { elearning_id: elearningId, jeton_hash: `test-${Date.now()}`, expire_le: new Date(Date.now() + 86400_000).toISOString() };
+    expect((await lecteur.from("elearning_apercus").insert(lien)).error).not.toBeNull();
+    expect((await concepteur.from("elearning_apercus").insert(lien)).error).toBeNull();
+    const { data: vusLecteur } = await lecteur.from("elearning_apercus").select("id").eq("elearning_id", elearningId);
+    expect(vusLecteur).toEqual([]);
+    const { data: vusAnonyme } = await clientAnonyme().from("elearning_apercus").select("id");
+    expect(vusAnonyme ?? []).toEqual([]);
   });
 });

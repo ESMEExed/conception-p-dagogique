@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/env";
 
-const PUBLIQUES = ["/connexion", "/auth/"];
+// Aperçu protégé par jeton (sans compte) et fichiers du lecteur (sans aucune donnée)
+const PUBLIQUES = ["/connexion", "/auth/", "/apercu-elearning/", "/elearning-lecteur/"];
 
 // Rafraîchit la session Supabase à chaque requête et redirige les visiteurs non connectés.
 // Contrôle « optimiste » : l'autorisation réelle est faite par la RLS et par lib/auth.
