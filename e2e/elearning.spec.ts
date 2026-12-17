@@ -11,6 +11,7 @@ import { fusionnerTransposition, sequencesDuDeroule, type LigneTranspositionIA }
 import { lignesEcrans } from "../src/lib/elearning/storyboard";
 import { storyboardSimule } from "../tests/fixtures/storyboard";
 import { activitesSimulees } from "../tests/fixtures/activites";
+import { unzipSync, strFromU8 } from "fflate";
 
 let id = "";
 let elearningId = "";
@@ -324,5 +325,144 @@ test("production : activités jouables dans le vrai lecteur, au clavier, sur ord
   await expect(page.getByRole("heading", { name: "Le dossier" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({ path: "docs/captures/elearning-lecteur-mobile.png", animations: "disabled" });
+  expect(externes).toEqual([]);
+});
+
+// Fausse plateforme SCORM 1.2 : API « API » dans la fenêtre parente, données gardées dans le
+// navigateur (une clé par tentative), journal des appels ; le paquet est servi tel qu'exporté.
+const PLATEFORME = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Fausse plateforme</title></head><body>
+<script>
+var k = new URLSearchParams(location.search).get("k");
+var cmi = JSON.parse(localStorage.getItem("cmi-" + k) || '{"cmi.core.lesson_status":"not attempted","cmi.core.entry":"ab-initio"}');
+var journal = JSON.parse(localStorage.getItem("journal-" + k) || "[]");
+function garder() { localStorage.setItem("cmi-" + k, JSON.stringify(cmi)); localStorage.setItem("journal-" + k, JSON.stringify(journal)); }
+window.API = {
+  LMSInitialize: function () { journal.push("LMSInitialize"); garder(); return "true"; },
+  LMSGetValue: function (c) { return cmi[c] || (c === "cmi.interactions._count" ? "0" : ""); },
+  LMSSetValue: function (c, v) {
+    cmi[c] = String(v);
+    var m = /^cmi\\.interactions\\.(\\d+)\\./.exec(c);
+    if (m) cmi["cmi.interactions._count"] = String(Math.max(Number(cmi["cmi.interactions._count"] || 0), Number(m[1]) + 1));
+    journal.push("set " + c + "=" + v); garder(); return "true";
+  },
+  LMSCommit: function () { journal.push("LMSCommit"); garder(); return "true"; },
+  LMSFinish: function () { journal.push("LMSFinish"); cmi["cmi.core.entry"] = "resume"; garder(); return "true"; },
+  LMSGetLastError: function () { return "0"; }, LMSGetErrorString: function () { return ""; }, LMSGetDiagnostic: function () { return ""; }
+};
+</script>
+<iframe src="paquet/index.html" title="Module" width="1200" height="820"></iframe></body></html>`;
+const TYPES: Record<string, string> = { html: "text/html", js: "text/javascript", css: "text/css", png: "image/png", woff2: "font/woff2", xml: "application/xml", txt: "text/plain" };
+
+test("export SCORM 1.2 : paquet joué dans une fausse plateforme (lancement, réussite, échec, abandon, reprise)", async ({ page }) => {
+  test.setTimeout(180_000);
+  await reglage("tous");
+  await seConnecter(page, "concepteur");
+
+  // Page « Contrôle et export » : contrôles, taille de l'état de reprise, téléchargements
+  await page.goto(`/elearning/${elearningId}/controle`);
+  await expect(page.getByRole("heading", { name: "Export SCORM 1.2" })).toBeVisible();
+  await expect(page.getByText(/Assistance technique et pédagogique à renseigner/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Tout le module (SCORM 1.2)" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Module 1 · / })).toBeVisible();
+  await page.screenshot({ path: "docs/captures/elearning-export.png", animations: "disabled" });
+
+  // Le paquet d'une seule séquence (module 1), tel qu'il sera déposé sur la plateforme
+  const r = await page.request.get(`/api/elearning/${elearningId}/scorm?module=1`);
+  expect(r.status()).toBe(200);
+  expect(r.headers()["content-disposition"]).toMatch(/filename="[A-Za-z0-9._-]+-scorm12\.zip"/);
+  const fichiers = unzipSync(new Uint8Array(await r.body()));
+  expect(Object.keys(fichiers)).toContain("imsmanifest.xml");
+  expect(strFromU8(fichiers["imsmanifest.xml"])).toContain("<adlcp:masteryscore>80</adlcp:masteryscore>");
+  expect((await page.request.get(`/api/elearning/${elearningId}/scorm`)).status()).toBe(200);
+
+  const externes: string[] = [];
+  page.on("request", (q) => { if (!q.url().startsWith("http://lms.test/") && !q.url().startsWith("data:") && !q.url().startsWith("blob:")) externes.push(q.url()); });
+  await page.route("http://lms.test/**", (route) => {
+    const chemin = new URL(route.request().url()).pathname.slice(1);
+    if (chemin === "lms.html") return route.fulfill({ contentType: "text/html", body: PLATEFORME });
+    const f = chemin.startsWith("paquet/") ? fichiers[chemin.slice(7)] : undefined;
+    if (!f) return route.fulfill({ status: 404, body: "" });
+    return route.fulfill({ contentType: TYPES[chemin.split(".").pop()!] ?? "application/octet-stream", body: Buffer.from(f) });
+  });
+  const cmi = (k: string) => page.evaluate((k) => JSON.parse(localStorage.getItem("cmi-" + k) || "{}"), k) as Promise<Record<string, string>>;
+  const journal = (k: string) => page.evaluate((k) => JSON.parse(localStorage.getItem("journal-" + k) || "[]"), k) as Promise<string[]>;
+  const sco = page.frameLocator("iframe[title='Module']");
+  const pos = sco.locator("#pos");
+
+  /** Parcourt tout le module ; sur chaque tri, place les éléments (justes ou non). */
+  async function parcourir(juste: boolean) {
+    await sco.getByRole("button", { name: "Commencer" }).click();
+    for (let i = 0; i < 40 && (await pos.textContent()) !== "Bilan"; i++) {
+      if (await sco.getByLabel("Attestation d’assurance").count()) {
+        await sco.getByLabel("Attestation d’assurance").selectOption(juste ? "Pièce administrative" : "Pièce technique");
+        await sco.getByLabel("Mémoire technique").selectOption(juste ? "Pièce technique" : "Pièce administrative");
+        await sco.getByLabel("Planning de réalisation").selectOption(juste ? "Pièce technique" : "Pièce administrative");
+        // Faux : on épuise les essais permis (la note ne compte qu'à la fin des essais)
+        const verifier = sco.getByRole("button", { name: "Vérifier" });
+        for (let e = 0; e < 5 && (await verifier.isEnabled()); e++) await verifier.click();
+      }
+      await sco.locator("#suiv").click();
+    }
+    await expect(pos).toHaveText("Bilan");
+  }
+
+  // 1. Lancement puis réussite : statut, score, interactions, temps de session, fin envoyée une fois
+  await page.goto("http://lms.test/lms.html?k=reussite");
+  await expect(sco.getByRole("heading", { level: 1 })).toContainText("Module 1");
+  await expect(sco.getByText("Aucune plateforme de formation détectée")).toHaveCount(0);
+  expect((await cmi("reussite"))["cmi.core.lesson_status"]).toBe("incomplete");
+  await parcourir(true);
+  await expect(sco.getByText("100 %")).toBeVisible();
+  let c = await cmi("reussite");
+  expect(c["cmi.core.lesson_status"]).toBe("passed");
+  expect(c["cmi.core.score.raw"]).toBe("100");
+  expect(c["cmi.core.score.max"]).toBe("100");
+  expect(Number(c["cmi.interactions._count"])).toBeGreaterThan(0);
+  expect(c["cmi.interactions.0.result"]).toBe("correct");
+  expect(c["cmi.interactions.0.type"]).toBe("matching");
+  expect(c["cmi.suspend_data"].length).toBeLessThanOrEqual(4096);
+  expect(c["cmi.suspend_data"]).toMatch(/^1\.[0-9a-z]+\.[01a-u-]*$/);
+  await page.goto("http://lms.test/lms.html?k=autre"); // quitter le module : fin de session
+  c = await cmi("reussite");
+  expect(c["cmi.core.session_time"]).toMatch(/^\d{2,4}:\d{2}:\d{2}$/);
+  expect(c["cmi.core.exit"]).toBe("");
+  expect((await journal("reussite")).filter((x) => x === "LMSFinish")).toHaveLength(1);
+
+  // 2. Échec : sous le seuil, le module est « failed »
+  await page.goto("http://lms.test/lms.html?k=echec");
+  await parcourir(false);
+  c = await cmi("echec");
+  expect(c["cmi.core.lesson_status"]).toBe("failed");
+  expect(Number(c["cmi.core.score.raw"])).toBeLessThan(80);
+  expect(c["cmi.interactions.0.result"]).toMatch(/^(wrong|0\.\d+)$/);
+
+  // 3. Abandon en cours de route, puis reprise au bon écran
+  await page.goto("http://lms.test/lms.html?k=abandon");
+  await sco.getByRole("button", { name: "Commencer" }).click();
+  await sco.locator("#suiv").click();
+  await sco.locator("#suiv").click();
+  const ou = (await pos.textContent())!;
+  const n = Number(/Écran (\d+) sur/.exec(ou)![1]);
+  await page.reload();
+  c = await cmi("abandon");
+  expect(c["cmi.core.lesson_status"]).toBe("incomplete");
+  expect(c["cmi.core.exit"]).toBe("suspend");
+  expect(c["cmi.core.session_time"]).toMatch(/^\d{2}:\d{2}:\d{2}$/);
+  expect(c["cmi.core.lesson_location"]).not.toBe("");
+  expect((await journal("abandon")).filter((x) => x === "LMSFinish")).toHaveLength(1);
+  // Au relancement, le module rouvre directement l'écran quitté ; l'accueil propose « Reprendre »
+  await expect(pos).toHaveText(new RegExp(`^Écran ${n} sur`));
+  await sco.locator("#prec").click();
+  await sco.locator("#prec").click();
+  await sco.locator("#prec").click();
+  await expect(pos).toHaveText("Accueil");
+  await sco.getByRole("button", { name: "Reprendre" }).click();
+  await expect(pos).toHaveText(new RegExp(`^Écran ${n + 1} sur`));
+
+  // 4. Sans plateforme : mode aperçu annoncé clairement
+  await page.goto("http://lms.test/paquet/index.html");
+  await expect(page.getByRole("status").filter({ hasText: "Aucune plateforme de formation détectée : mode aperçu." })).toBeVisible();
+
+  // Rien ne sort du paquet : aucune requête réseau hors de la plateforme
   expect(externes).toEqual([]);
 });

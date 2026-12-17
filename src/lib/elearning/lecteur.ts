@@ -102,7 +102,7 @@ const echapper = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").r
  * Page d'entrée du lecteur. `base` : adresse des fichiers du lecteur (aperçu dans Forge) ;
  * vide dans le paquet, où ils sont à côté de la page. Aucune ressource externe.
  */
-export function pageLecteur(c: CoursLecteur, base = ""): string {
+export function pageLecteur(c: CoursLecteur, base = "", o: { scorm?: boolean } = {}): string {
   return `<!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -132,7 +132,7 @@ ${c.apercu ? '<p class="apercu">Aperçu de travail : rien n’est enregistré su
 </div>
 <div id="annonce" class="sr" aria-live="polite"></div>
 <script type="application/json" id="donnees-cours">${jsonDansScript(c)}</script>
-<script src="lecteur.js"></script>
+${o.scorm ? '<script src="suivi-scorm.js"></script>\n' : ""}<script src="lecteur.js"></script>
 </body>
 </html>`;
 }

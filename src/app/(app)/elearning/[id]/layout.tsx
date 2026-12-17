@@ -11,7 +11,7 @@ import { Etapes } from "./etapes";
 export const maxDuration = 300;
 
 /** Étapes dont l'écran existe déjà (les suivantes arrivent avec les prochaines livraisons). */
-const PAGES = new Set<string>(["cadrage", "transposition", "storyboard", "production"]);
+const PAGES = new Set<string>(["cadrage", "transposition", "storyboard", "production", "controle"]);
 
 /** Toutes les pages d'un module e-learning : en-tête, étapes, tâche en cours, déroulé modifié. */
 export default async function LayoutElearning({ children, params }: LayoutProps<"/elearning/[id]">) {
@@ -35,7 +35,7 @@ export default async function LayoutElearning({ children, params }: LayoutProps<
           </div>
         }
       />
-      <Etapes id={id} etapes={ETAPES.map((x, i) => ({ cle: x, libelle: LIBELLES_ETAPE[x], disponible: i <= Math.max(rang, 1) && PAGES.has(x), validee: Boolean((e.validations as Record<string, unknown>)[x]) }))} />
+      <Etapes id={id} etapes={ETAPES.map((x, i) => ({ cle: x, libelle: LIBELLES_ETAPE[x], disponible: PAGES.has(x) && (i <= Math.max(rang, 1) || (x === "controle" && Boolean(e.validations.storyboard))), validee: Boolean((e.validations as Record<string, unknown>)[x]) }))} />
       {g && <SuiviTache libelle={g.libelle} enCours={enCours} statut={enCours ? "en_cours" : g.statut} message={g.message} />}
       {changements.length > 0 && (
         <section aria-labelledby="deroule-change" className="mb-6 rounded-2xl border border-framboise/40 bg-framboise/5 p-4 text-sm">

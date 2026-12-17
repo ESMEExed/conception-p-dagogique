@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
     "/api/programmes/\\[id\\]/docx": ["./public/fiche-prog/png/**"],
     // Export PowerPoint : modèle « Fiche Prog » (masques, icônes, bandeaux des domaines), lu à l'exécution
     "/api/programmes/\\[id\\]/pptx": ["./sources/modele-fiche-prog.pptx"],
+    // Export SCORM : fichiers du lecteur e-learning (lecteur, liaison SCORM, style, police, logo)
+    "/api/elearning/\\[id\\]/scorm": ["./public/elearning-lecteur/**"],
   },
   turbopack: {
     rules: {

@@ -56,7 +56,40 @@
     return m === null ? null : Math.round(m * 100);
   }
 
-  var Coeur = { normaliser: normaliser, trouJuste: trouJuste, noteEssai: noteEssai, construirePages: construirePages, noteFinale: noteFinale };
+  /*
+   * État de progression compact (limite SCORM 1.2 : 4096 caractères), sans aucune réponse libre :
+   * « 1.<page en base 36>.<un caractère par écran> » ; 0 = pas vu, 1 = vu, - = fait sans note,
+   * a à u = note de 0 à 1 par pas de 0,05. Les « 0 » de fin sont omis.
+   */
+  function encoderEtat(etat, nbEcrans) {
+    var c = "";
+    for (var i = 0; i < nbEcrans; i++) {
+      var r = etat.r[i];
+      c += r === undefined ? (etat.v[i] ? "1" : "0") : r < 0 ? "-" : String.fromCharCode(97 + Math.max(0, Math.min(20, Math.round(r * 20))));
+    }
+    return "1." + Math.max(0, etat.p).toString(36) + "." + c.replace(/0+$/, "");
+  }
+  function decoderEtat(texte, nbEcrans, nbPages) {
+    var etat = { p: 0, v: {}, r: {} };
+    var m = /^1\.([0-9a-z]+)\.([01a-u-]*)$/.exec(String(texte || ""));
+    if (!m) return etat;
+    etat.p = Math.min(Math.max(0, parseInt(m[1], 36) || 0), Math.max(0, nbPages - 1));
+    for (var i = 0; i < Math.min(nbEcrans, m[2].length); i++) {
+      var ch = m[2].charAt(i);
+      if (ch === "0") continue;
+      etat.v[i] = 1;
+      if (ch === "-") etat.r[i] = -1;
+      else if (ch !== "1") etat.r[i] = (ch.charCodeAt(0) - 97) / 20;
+    }
+    return etat;
+  }
+  /** Longueur du plus long état possible (dernière page, tous les écrans notés). */
+  function tailleMaxEtat(nbEcrans, nbPages) { return ("1." + Math.max(0, nbPages - 1).toString(36) + ".").length + nbEcrans; }
+
+  var Coeur = {
+    normaliser: normaliser, trouJuste: trouJuste, noteEssai: noteEssai, construirePages: construirePages, noteFinale: noteFinale,
+    encoderEtat: encoderEtat, decoderEtat: decoderEtat, tailleMaxEtat: tailleMaxEtat,
+  };
   if (typeof module === "object" && module.exports) { module.exports = Coeur; return; }
   racine.LecteurEsme = Coeur;
   var source = document.getElementById("donnees-cours");
@@ -76,16 +109,18 @@
     charger: function () { try { return sessionStorage.getItem(CLE) || ""; } catch (e) { return ""; } },
     sauver: function (texte) { try { sessionStorage.setItem(CLE, texte); } catch (e) { /* stockage indisponible */ } },
   };
-  // État compact : p = page, v = écrans vus, r = résultats (0 à 1, -1 = fait sans note)
-  var etat = { p: 0, v: {}, r: {} };
-  (function () {
-    var t = suivi.charger();
-    if (!t) return;
-    try {
-      var o = JSON.parse(t);
-      if (o && typeof o.p === "number") { etat.p = Math.min(Math.max(0, o.p), PAGES.length - 1); etat.v = o.v || {}; etat.r = o.r || {}; }
-    } catch (e) { /* état illisible : on repart du début */ }
-  })();
+  // État : p = page, v = écrans vus, r = résultats (0 à 1, -1 = fait sans note) ; illisible : on repart du début
+  if (suivi.message) {
+    var avis = document.createElement("p");
+    avis.className = "apercu";
+    avis.setAttribute("role", "status");
+    avis.textContent = suivi.message;
+    var app = document.querySelector(".app"), main = document.getElementById("contenu");
+    if (app && main) app.insertBefore(avis, main);
+  }
+  var etat = decoderEtat(suivi.charger(), ECRANS.length, PAGES.length);
+  // Une évaluation compte-t-elle pour la réussite (sinon le module est simplement « terminé ») ?
+  var EVALUE = ECRANS.some(function (e) { return e.notee && (e.evaluation === "finale" || e.evaluation === "formative"); });
   var depart = (function () {
     var m = /[?&]ecran=([^&]+)/.exec(location.search || "");
     if (!m) return -1;
@@ -99,14 +134,20 @@
   function nbVus() { var n = 0; for (var k in etat.v) if (etat.v[k]) n++; return n; }
   function enregistrer() {
     var score = noteFinale(C, resultats());
-    suivi.sauver(JSON.stringify(etat), {
-      position: etat.p, vus: nbVus(), total: ECRANS.length, score: score,
+    suivi.sauver(encoderEtat(etat, ECRANS.length), {
+      position: etat.p, vus: nbVus(), total: ECRANS.length, score: score, evalue: EVALUE, seuil: C.seuil,
       termine: nbVus() >= ECRANS.length, reussi: score !== null && score >= C.seuil,
     });
   }
+  var TYPES_INTERACTION = { qcm: "choice", decisions: "choice", branches: "choice", trous: "fill-in", erreurs: "choice", tri: "matching" };
   function noter(n, note) {
     if (etat.r[n] !== undefined) return; // seul le premier passage compte
-    etat.r[n] = note === null ? -1 : Math.round(note * 100) / 100;
+    etat.r[n] = note === null ? -1 : Math.round(note * 20) / 20;
+    var e = ECRANS[n];
+    // Interaction transmise à la plateforme : identifiant, type, résultat ; jamais la réponse elle-même
+    if (note !== null && e.notee && suivi.interaction) {
+      suivi.interaction({ id: e.ident.replace(/[^A-Za-z0-9]/g, ""), type: e.activite.genre === "tri" && e.activite.mode === "ordre" ? "sequencing" : TYPES_INTERACTION[e.activite.genre] || "performance", note: etat.r[n] });
+    }
     enregistrer();
   }
 
