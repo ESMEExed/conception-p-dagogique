@@ -4,7 +4,9 @@ import { supabaseServeur } from "@/lib/supabase/server";
 import { estEquipe } from "@/lib/roles";
 import { Carte, EnTete, LIBELLES_STATUTS, Pastille } from "@/components/ui";
 import { AllerAFormation, SupprimerFormation } from "./outils-liste";
+import { PastillesLivrables } from "@/components/livrables-presents";
 import { correspondEtat, estEtatFormation, ETATS_FORMATION } from "@/lib/etat-formation";
+import { chargerCouverture, correspondCouverture, estPresence, LIVRABLES, type Livrable, type Presence } from "@/lib/couverture";
 
 type Ligne = {
   id: string;
@@ -29,14 +31,21 @@ export default async function PageFormations({ searchParams }: PageProps<"/progr
   const q = un(filtres.q).trim();
   const etatDemande = un(filtres.etat);
   const etat = estEtatFormation(etatDemande) ? etatDemande : "";
+  // Livrables : « avec » ou « sans » (déroulé, support, fiche mémo, exercices…)
+  const parLivrable: Partial<Record<Livrable, Presence>> = {};
+  for (const [l] of LIVRABLES) {
+    const v = un(filtres[l]);
+    if (estPresence(v)) parLivrable[l] = v;
+  }
 
   const supabase = await supabaseServeur();
-  const [{ data }, { data: familles }] = await Promise.all([
+  const [{ data }, { data: familles }, couverture] = await Promise.all([
     supabase
       .from("programmes")
       .select("id, ref, titre, statut, duree_jours, modalite, dispositifs, thematiques(libelle, famille, familles(libelle, couleur_bandeau))")
       .order("titre"),
     supabase.from("familles").select("code, libelle").order("ordre"),
+    chargerCouverture(supabase),
   ]);
   const toutes = (data ?? []) as unknown as Ligne[];
   const formations = toutes.filter(
@@ -44,10 +53,11 @@ export default async function PageFormations({ searchParams }: PageProps<"/progr
       correspondEtat(f.statut, etat) &&
       (!type || f.dispositifs.includes(type)) &&
       (!domaine || f.thematiques?.famille === domaine) &&
-      (!q || sansAccent(`${f.ref ?? ""} ${f.titre}`).includes(sansAccent(q))),
+      (!q || sansAccent(`${f.ref ?? ""} ${f.titre}`).includes(sansAccent(q))) &&
+      correspondCouverture(couverture.get(f.id), parLivrable),
   );
   const equipe = estEquipe(profil.role);
-  const filtre = Boolean(etat || type || domaine || q);
+  const filtre = Boolean(etat || type || domaine || q || Object.keys(parLivrable).length);
   const nombre = (e: (typeof ETATS_FORMATION)[number][0]) => toutes.filter((f) => correspondEtat(f.statut, e)).length;
 
   return (
@@ -107,6 +117,21 @@ export default async function PageFormations({ searchParams }: PageProps<"/progr
               {familles?.map((f) => <option key={f.code} value={f.code}>{f.libelle}</option>)}
             </select>
           </label>
+          <fieldset className="w-full">
+            <legend className="mb-1 text-sm font-semibold">Livrables</legend>
+            <div className="flex flex-wrap gap-3">
+              {LIVRABLES.map(([l, libelle]) => (
+                <label key={l} className="flex flex-col gap-1 text-sm">
+                  {libelle}
+                  <select name={l} defaultValue={parLivrable[l] ?? ""} className={`${champ} font-normal`}>
+                    <option value="">Peu importe</option>
+                    <option value="avec">Avec</option>
+                    <option value="sans">Sans</option>
+                  </select>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div className="flex gap-2">
             <button className="rounded-xl bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit">Filtrer</button>
             {filtre && <Link href="/programmes" className="rounded-full border border-gris px-4 py-2 font-semibold">Effacer</Link>}
@@ -124,7 +149,7 @@ export default async function PageFormations({ searchParams }: PageProps<"/progr
         <table className="w-full text-left">
           <thead className="entete-tableau">
             <tr>
-              <th className="px-5 py-3">Réf.</th><th>Intitulé</th><th>Type</th><th>Domaine</th><th>Durée</th><th>Statut</th>
+              <th className="px-5 py-3">Réf.</th><th>Intitulé</th><th>Type</th><th>Domaine</th><th>Durée</th><th>Statut</th><th>Livrables</th>
               {equipe && <th className="pr-5"><span className="sr-only">Actions</span></th>}
             </tr>
           </thead>
@@ -142,12 +167,13 @@ export default async function PageFormations({ searchParams }: PageProps<"/progr
                   </td>
                   <td>{f.duree_jours ? `${f.duree_jours} j` : "—"}</td>
                   <td><Pastille ton={f.statut === "publie" ? "bleu" : "gris"}>{LIBELLES_STATUTS[f.statut as keyof typeof LIBELLES_STATUTS]}</Pastille></td>
+                  <td><PastillesLivrables presents={couverture.get(f.id)} /></td>
                   {equipe && <td className="pr-5 text-right">{supprimable && <SupprimerFormation id={f.id} titre={f.titre} />}</td>}
                 </tr>
               );
             })}
             {!formations.length && (
-              <tr><td colSpan={7} className="px-5 py-10 text-center text-texte">{filtre ? "Aucune formation ne correspond à ces filtres." : "Aucune formation pour l’instant."}</td></tr>
+              <tr><td colSpan={8} className="px-5 py-10 text-center text-texte">{filtre ? "Aucune formation ne correspond à ces filtres." : "Aucune formation pour l’instant."}</td></tr>
             )}
           </tbody>
         </table>

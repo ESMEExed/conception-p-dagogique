@@ -7,6 +7,8 @@ import { Icone } from "@/components/icone";
 import { Compteur } from "@/components/compteur";
 import { Anneau, Barres, COULEURS, CourbeActivite, Sparkline } from "@/components/graphiques";
 import { depuisSemaines, parSemaine, repartition, tendance } from "@/lib/analytique";
+import { chargerCouverture, compterCouverture, LIVRABLES } from "@/lib/couverture";
+import { PastillesLivrables } from "@/components/livrables-presents";
 
 const ENJEUX = [
   "Transition énergétique",
@@ -24,13 +26,14 @@ export default async function TableauDeBord({ searchParams }: PageProps<"/">) {
 
   const SEMAINES = 12;
   const depuis = depuisSemaines(SEMAINES);
-  const [{ data: programmes }, idees, notes, { data: ideesRecentes }, { data: notesRecentes }, { data: thematiques }] = await Promise.all([
+  const [{ data: programmes }, idees, notes, { data: ideesRecentes }, { data: notesRecentes }, { data: thematiques }, couverture] = await Promise.all([
     supabase.from("programmes").select("id, ref, titre, statut, thematique, duree_heures, created_at, updated_at").order("updated_at", { ascending: false }),
     supabase.from("idees").select("*", { count: "exact", head: true }),
     supabase.from("veille_notes").select("*", { count: "exact", head: true }),
     supabase.from("idees").select("created_at").gte("created_at", depuis),
     supabase.from("veille_notes").select("created_at").gte("created_at", depuis),
     supabase.from("thematiques").select("code, libelle"),
+    chargerCouverture(supabase),
   ]);
   const sFormations = parSemaine((programmes ?? []).map((p) => p.created_at), SEMAINES);
   const sIdees = parSemaine((ideesRecentes ?? []).map((i) => i.created_at), SEMAINES);
@@ -44,6 +47,10 @@ export default async function TableauDeBord({ searchParams }: PageProps<"/">) {
   }));
 
   const total = programmes?.length ?? 0;
+  const publiees = parStatut.find((x) => x.statut === "publie")?.n ?? 0;
+  const sPubliees = parSemaine((programmes ?? []).filter((p) => p.statut === "publie").map((p) => p.created_at), SEMAINES);
+  const nbLivrables = compterCouverture((programmes ?? []).map((p) => p.id), couverture);
+  const parRef = [...(programmes ?? [])].sort((a, b) => (a.ref ?? "~").localeCompare(b.ref ?? "~", "fr", { numeric: true }));
   const equipe = estEquipe(profil.role);
   const prenom = profil.nom.split(" ")[0];
   const heure = Number(new Intl.DateTimeFormat("fr-FR", { hour: "numeric", timeZone: "Europe/Paris" }).format(new Date()));
@@ -91,15 +98,15 @@ export default async function TableauDeBord({ searchParams }: PageProps<"/">) {
         <p role="alert" className="mb-6 rounded-xl bg-rose/50 p-4">Cette page est réservée à un autre rôle.</p>
       )}
 
-      <div className="cascade grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={`cascade grid gap-4 sm:grid-cols-2 ${profil.role !== "formateur" ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
         {[
+          { titre: "Formations publiées", valeur: publiees, serie: sPubliees.map((x) => x.n), couleur: COULEURS.bleu, href: "/programmes?etat=publiee", note: `au catalogue, sur ${total} formations` },
           { titre: "Formations", valeur: total, serie: sFormations.map((x) => x.n), couleur: COULEURS.ciel, href: "/programmes", note: "créées sur 12 semaines" },
-          { titre: "En conception", valeur: (parStatut.find((x) => x.statut === "brouillon")?.n ?? 0) + (parStatut.find((x) => x.statut === "revue_formateur")?.n ?? 0), serie: sFormations.map((x) => x.n), couleur: COULEURS.lilas, href: "/programmes", note: "brouillon et revue formateur" },
+          { titre: "En conception", valeur: (parStatut.find((x) => x.statut === "brouillon")?.n ?? 0) + (parStatut.find((x) => x.statut === "revue_formateur")?.n ?? 0), serie: sFormations.map((x) => x.n), couleur: COULEURS.lilas, href: "/programmes?etat=conception", note: "brouillon et revue formateur" },
           ...(profil.role !== "formateur" ? [
             { titre: "Idées de formation", valeur: idees.count ?? 0, serie: sIdees.map((x) => x.n), couleur: COULEURS.framboise, href: "/idees", note: "nouvelles sur 12 semaines" },
             { titre: "Notes de veille", valeur: notes.count ?? 0, serie: sNotes.map((x) => x.n), couleur: COULEURS.prune, href: "/veille", note: "collectées sur 12 semaines" },
           ] : [
-            { titre: "Publiées", valeur: parStatut.find((x) => x.statut === "publie")?.n ?? 0, serie: sFormations.map((x) => x.n), couleur: COULEURS.bleu, href: "/programmes", note: "au catalogue" },
             { titre: "Heures de formation", valeur: heures, serie: sFormations.map((x) => x.n), couleur: COULEURS.framboise, href: "/programmes", note: "cumulées" },
           ]),
         ].map((k, i) => {
@@ -121,6 +128,55 @@ export default async function TableauDeBord({ searchParams }: PageProps<"/">) {
           );
         })}
       </div>
+
+
+      <Carte className="bord-lumineux mt-6">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-extrabold text-nuit">Livrables par formation</h2>
+          <Link href="/programmes" className="text-sm font-bold text-bleu hover:underline">Filtrer dans Formations →</Link>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          {LIVRABLES.map(([l, libelle]) => {
+            const n = nbLivrables[l];
+            const pct = total ? Math.round((n / total) * 100) : 0;
+            return (
+              <div key={l} className="rounded-xl bg-creme/60 p-3">
+                <p className="text-sm font-semibold text-texte">{libelle}</p>
+                <p className="mt-1 text-2xl font-extrabold text-nuit">{n}<span className="text-base font-bold text-texte"> / {total}</span></p>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-gris/60" role="img" aria-label={`${pct} % des formations`}>
+                  <div className="h-full rounded-full bg-gradient-to-r from-bleu to-framboise" style={{ width: `${pct}%` }} />
+                </div>
+                <p className="mt-2 flex gap-3 text-xs font-bold">
+                  <Link href={`/programmes?${l}=avec`} className="text-bleu hover:underline">Avec ({n})</Link>
+                  <Link href={`/programmes?${l}=sans`} className="text-framboise-fonce hover:underline">Sans ({total - n})</Link>
+                </p>
+              </div>
+            );
+          })}
+        </div>
+        {total > 0 && (
+          <details className="mt-4">
+            <summary className="cursor-pointer text-sm font-bold text-bleu">Voir le détail formation par formation</summary>
+            <div className="mt-3 max-h-[28rem] overflow-auto rounded-xl border border-gris/60">
+              <table className="w-full text-left text-sm">
+                <thead className="entete-tableau sticky top-0">
+                  <tr><th className="px-3 py-2">Réf.</th><th>Formation</th><th>Statut</th><th className="pr-3">Livrables</th></tr>
+                </thead>
+                <tbody className="divide-y divide-gris/60">
+                  {parRef.map((p) => (
+                    <tr key={p.id}>
+                      <td className="px-3 py-2 font-bold text-bleu">{p.ref ?? "—"}</td>
+                      <td><Link href={`/programmes/${p.id}`} className="font-semibold text-nuit hover:text-bleu hover:underline">{p.titre}</Link></td>
+                      <td><Pastille ton={p.statut === "publie" ? "bleu" : "gris"}>{LIBELLES_STATUTS[p.statut]}</Pastille></td>
+                      <td className="py-2 pr-3"><PastillesLivrables presents={couverture.get(p.id)} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        )}
+      </Carte>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Carte className="bord-lumineux">

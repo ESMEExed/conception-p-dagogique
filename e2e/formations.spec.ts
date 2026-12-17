@@ -52,6 +52,40 @@ test("la liste des formations se filtre par type et par nom, et mène à une for
   await expect(page.getByRole("link", { name: "E2E Formation prompt engineering" })).toHaveCount(0);
   await page.screenshot({ path: "docs/captures/formations-etat.png", fullPage: true, animations: "disabled" });
   await service.from("programmes").update({ statut: "brouillon" }).eq("id", id);
+
+  // Livrables : avec ou sans support de cours
+  await page.goto("/programmes?q=e2e%20formation");
+  await page.getByLabel("Support de cours").selectOption("avec");
+  await page.getByRole("button", { name: "Filtrer" }).click();
+  await expect(page).toHaveURL(/support=avec/);
+  await expect(page.getByRole("link", { name: "E2E Formation prompt engineering" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "E2E Formation intra à supprimer" })).toHaveCount(0);
+  const ligne = page.getByRole("row").filter({ hasText: "E2E Formation prompt engineering" });
+  await expect(ligne.getByText("Support : oui")).toBeAttached();
+  await expect(ligne.getByText("Mémo : oui")).toBeAttached();
+  await expect(ligne.getByText("Exercices : non")).toBeAttached();
+  await page.getByLabel("Support de cours").selectOption("sans");
+  await page.getByLabel("Fiche programme").selectOption("avec");
+  await page.getByRole("button", { name: "Filtrer" }).click();
+  await expect(page.getByRole("link", { name: "E2E Formation intra à supprimer" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "E2E Formation prompt engineering" })).toHaveCount(0);
+  await page.screenshot({ path: "docs/captures/formations-livrables.png", animations: "disabled" });
+
+  // Tableau de bord : formations publiées en premier, livrables par formation
+  await page.goto("/");
+  const kpi = page.getByRole("link", { name: /Formations publiées/ });
+  await expect(kpi).toBeVisible();
+  const { count: publiees } = await service.from("programmes").select("id", { count: "exact", head: true }).eq("statut", "publie");
+  await expect(kpi).toContainText(String(publiees));
+  await expect(page.getByRole("heading", { name: "Livrables par formation" })).toBeVisible();
+  await page.getByText("Voir le détail formation par formation").click();
+  await expect(page.getByRole("row").filter({ hasText: "E2E Formation prompt engineering" }).getByText("Support : oui")).toBeAttached();
+  await page.getByRole("heading", { name: "Livrables par formation" }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "docs/captures/tableau-de-bord-livrables.png", animations: "disabled" });
+  await page.getByRole("link", { name: /^Sans \(/ }).nth(2).click();
+  await expect(page).toHaveURL(/support=sans/);
+  await expect(page.getByRole("link", { name: "E2E Formation intra à supprimer" })).toBeVisible();
+
   await page.goto("/programmes?q=e2e%20formation");
   await page.screenshot({ path: "docs/captures/formations-liste.png", fullPage: true, animations: "disabled" });
 });
