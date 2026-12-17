@@ -9,13 +9,13 @@ import { Carte, Pastille } from "@/components/ui";
 import { BoutonCreerElearning } from "./creer";
 
 /** Sur la page d'une formation : ses modules e-learning et le bouton « Créer l'e-learning ». */
-export async function CarteElearning({ supabase, programmeId, role }: { supabase: SupabaseClient; programmeId: string; role: Role }) {
+export async function CarteElearning({ supabase, programmeId, role, titre = "E-learning" }: { supabase: SupabaseClient; programmeId: string; role: Role; titre?: string }) {
   if (!moduleVisible(await reglagesElearning(supabase), role)) return null;
   const [modules, d] = await Promise.all([listerElearnings(supabase, programmeId), chargerDeroule(supabase, programmeId)]);
   const sansDeroule = !d || d.origine === "depart";
   return (
     <Carte>
-      <h2 className="text-lg font-extrabold text-bleu">E-learning</h2>
+      <h2 className="text-lg font-extrabold text-bleu">{titre}</h2>
       {modules.length > 0 ? (
         <ul className="mt-2 space-y-2">
           {modules.map((m) => (

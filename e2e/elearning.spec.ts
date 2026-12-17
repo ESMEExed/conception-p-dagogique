@@ -38,6 +38,9 @@ test("masqué par défaut : ni menu, ni bouton, ni page", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Circuit de validation" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "E-learning" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "E-learning", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Rubriques de la formation" }).getByRole("link", { name: "E-learning" })).toHaveCount(0);
+  await page.goto(`/programmes/${id}/elearning`);
+  await expect(page.getByRole("heading", { name: "Page introuvable" })).toBeVisible();
   await page.goto("/elearning");
   await expect(page.getByRole("heading", { name: "Page introuvable" })).toBeVisible();
 });
@@ -54,7 +57,15 @@ test("création, cadrage, transposition corrigée puis validée", async ({ page 
   // Avec un déroulé modifié par l'équipe
   const deroule = derouleDeDepart({ ...FICHE_IA_300, titre: "E2E E-learning Exploitez l’IA générative" }, "IA");
   await service.from("programme_deroules").insert({ programme_id: id, deroule });
+  // Rubrique « E-learning » juste après « Exercices »
   await page.reload();
+  const rubriques = page.getByRole("navigation", { name: "Rubriques de la formation" }).getByRole("link");
+  await expect(rubriques).toHaveText(["Fiche programme", "Déroulé pédagogique", "Support de cours", "Exercices", "E-learning"]);
+  await rubriques.filter({ hasText: "E-learning" }).click();
+  await expect(page).toHaveURL(new RegExp(`/programmes/${id}/elearning$`));
+  await expect(page.getByRole("heading", { name: "E-learning", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "E-learning" }).and(page.locator("[aria-current=page]"))).toBeVisible();
+  await page.screenshot({ path: "docs/captures/formation-rubrique-elearning.png", animations: "disabled" });
   await page.getByRole("button", { name: "Créer l’e-learning" }).click();
   await expect(page).toHaveURL(/\/elearning\/[0-9a-f-]{36}$/);
   elearningId = page.url().split("/").pop()!;
