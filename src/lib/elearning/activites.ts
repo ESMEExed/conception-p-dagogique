@@ -2,10 +2,11 @@
  * Activités jouables du module e-learning (étape « Production ») : la forme structurée de
  * chaque écran, que le lecteur affiche. Fonctions pures, testées.
  *
- * Six familles livrées à cette étape (scénario à embranchements, cas à décisions avec dossier,
- * recherche d'erreurs, tri / ordre, QCM et texte à trous, production avec grille
- * d'auto-évaluation), plus un écran d'information pour les types d'activité qui arriveront
- * ensuite (zones à explorer, démonstration, média…).
+ * Familles : scénario à embranchements, cas à décisions avec dossier, recherche d'erreurs,
+ * tri / ordre, QCM et texte à trous, production avec grille d'auto-évaluation, zones à
+ * explorer, curseur d'estimation, démonstration puis à refaire, question de recul avec carte
+ * de synthèse et plan d'action, média (audio ou vidéo avec sous-titres et transcription), et
+ * un écran d'information.
  */
 import * as z from "zod/v4";
 import type { TypeActivite } from "./regles";
@@ -116,7 +117,79 @@ export const InformationIA = z.object({
   a_retenir: z.string(),
 });
 
-export const ActiviteIA = z.discriminatedUnion("genre", [QcmIA, TrousIA, BranchesIA, DecisionsIA, ErreursIA, TriIA, ProductionIA, InformationIA]);
+const QuestionIA = z.object({
+  type: z.enum(["unique", "multiple"]),
+  enonce: z.string(),
+  choix: z.array(Choix),
+  indice: z.string(),
+  explication: z.string(),
+});
+
+export const ZonesIA = z.object({
+  genre: z.literal("zones"),
+  consigne: z.string(),
+  schema: z.string().describe("Titre du schéma, de l'objet ou du document exploré (décrit en mots : aucune image n'est produite)"),
+  zones: z.array(z.object({
+    libelle: z.string().describe("Nom court de la zone (un composant, une étape, une partie du document)"),
+    detail: z.string().describe("Ce que l'apprenant découvre en ouvrant la zone : rôle, point de vigilance, erreur fréquente"),
+  })).describe("3 à 7 zones à ouvrir"),
+  questions: z.array(QuestionIA).describe("0 à 2 questions posées une fois toutes les zones ouvertes ; vide si l'écran n'est pas noté"),
+});
+
+export const CurseurIA = z.object({
+  genre: z.literal("curseur"),
+  question: z.string().describe("La grandeur à estimer, dans une situation du métier"),
+  min: z.number(),
+  max: z.number(),
+  pas: z.number().describe("Pas du curseur (1, 5, 0,5…)"),
+  unite: z.string().describe("Unité affichée (%, jours, €, kWh…) ; chaîne vide sans unité"),
+  reponse: z.number().describe("Valeur juste, sourcée"),
+  tolerance: z.number().describe("Écart accepté comme juste, dans l'unité"),
+  feedback_bas: z.string().describe("Feedback si l'estimation est trop basse : ce que cette sous-estimation coûte dans le métier"),
+  feedback_haut: z.string().describe("Feedback si l'estimation est trop haute"),
+  explication: z.string().describe("D'où vient la valeur juste et pourquoi elle compte"),
+  source: z.string().describe("Source de la valeur ; « à vérifier » si elle n'est pas sûre"),
+});
+
+export const DemonstrationIA = z.object({
+  genre: z.literal("demonstration"),
+  objectif: z.string().describe("Le geste ou la procédure montrée, en une phrase"),
+  etapes: z.array(z.object({
+    action: z.string().describe("Ce que fait l'expert à cette étape"),
+    pourquoi: z.string().describe("Pourquoi il le fait ainsi (le raisonnement d'expert)"),
+    distracteurs: z.array(z.string()).describe("1 à 3 actions plausibles mais fausses à cette étape, pour la phase « à vous »"),
+  })).describe("3 à 7 étapes dans l'ordre"),
+});
+
+export const SyntheseIA = z.object({
+  genre: z.literal("synthese"),
+  question_recul: z.string().describe("Question de recul sur ce que l'apprenant vient de faire, réponse libre (reste sur son poste)"),
+  carte: z.array(z.object({
+    notion: z.string(),
+    lien: z.string().describe("Ce qu'il faut retenir de la notion et son lien avec les autres, en une ou deux phrases"),
+  })).describe("Carte de synthèse : 3 à 6 notions"),
+  plan_action: z.array(z.object({
+    rubrique: z.string().describe("Champ du plan d'action (action, échéance, indicateur, ressource…)"),
+    aide: z.string().describe("Aide à la saisie, avec un exemple court"),
+  })).describe("Plan d'action personnel téléchargeable : 3 à 5 rubriques"),
+});
+
+export const MediaIA = z.object({
+  genre: z.literal("media"),
+  nature: z.enum(["video", "audio"]),
+  titre: z.string(),
+  script: z.string().describe("Script complet du média, à tourner ou enregistrer (jamais présenté comme déjà produit)"),
+  decoupage: z.array(z.object({
+    debut: z.number().describe("Début en secondes"),
+    fin: z.number().describe("Fin en secondes"),
+    texte: z.string().describe("Texte prononcé (sert aux sous-titres)"),
+  })).describe("Découpage horodaté qui sert de sous-titres une fois le média produit"),
+  transcription: z.string().describe("Transcription complète, toujours affichée à côté du média"),
+  alternative: z.string().describe("Alternative textuelle : ce que montre l'image, pour qui ne la voit pas ; chaîne vide pour un audio"),
+  fichier: z.string().describe("Fichier déposé par l'équipe ; toujours chaîne vide dans une proposition de l'IA"),
+});
+
+export const ActiviteIA = z.discriminatedUnion("genre", [QcmIA, TrousIA, BranchesIA, DecisionsIA, ErreursIA, TriIA, ProductionIA, InformationIA, ZonesIA, CurseurIA, DemonstrationIA, SyntheseIA, MediaIA]);
 export type Activite = z.infer<typeof ActiviteIA>;
 export type Genre = Activite["genre"];
 
@@ -136,24 +209,29 @@ export const LIBELLES_GENRE: Record<Genre, string> = {
   tri: "Tri et classement",
   production: "Production et auto-évaluation",
   information: "Écran d’information",
+  zones: "Zones à explorer",
+  curseur: "Curseur d’estimation",
+  demonstration: "Démonstration puis à refaire",
+  synthese: "Recul, carte de synthèse et plan d’action",
+  media: "Média (audio ou vidéo)",
 };
 
 /** Formes jouables possibles pour chaque type d'activité du storyboard (la première est la forme attendue). */
 export const GENRES_POSSIBLES: Record<TypeActivite, readonly Genre[]> = {
   situation_pari: ["qcm"],
-  apport_explorable: ["information", "qcm"],
-  demonstration_a_refaire: ["information", "tri"],
+  apport_explorable: ["zones", "information", "qcm"],
+  demonstration_a_refaire: ["demonstration", "tri"],
   enquete_dossier: ["decisions"],
   cas_decisions: ["decisions"],
   scenario_embranchements: ["branches"],
   recherche_erreurs: ["erreurs"],
   tri_classement: ["tri"],
-  zones_explorer: ["information"],
-  curseur_estimation: ["qcm"],
+  zones_explorer: ["zones", "information"],
+  curseur_estimation: ["curseur", "qcm"],
   production_autoevaluation: ["production"],
   qcm: ["qcm", "trous"],
-  recul_synthese: ["production"],
-  media: ["information"],
+  recul_synthese: ["synthese", "production"],
+  media: ["media", "information"],
   points_de_vue_experts: ["information", "qcm"],
   positionnement: ["qcm", "trous"],
   classe_virtuelle: ["information"],
@@ -161,8 +239,15 @@ export const GENRES_POSSIBLES: Record<TypeActivite, readonly Genre[]> = {
   presentiel: ["information"],
 };
 
-/** Activités qui donnent un score (la production est auto-évaluée, l'information ne se note pas). */
-export const estNotee = (g: Genre) => g !== "production" && g !== "information";
+/**
+ * L'activité donne-t-elle un score ? La production et la synthèse sont auto-évaluées,
+ * l'information et le média ne se notent pas, les zones seulement si une question les suit.
+ */
+export function estNotee(a: Genre | Activite): boolean {
+  const g = typeof a === "string" ? a : a.genre;
+  if (g === "zones") return typeof a !== "string" && a.genre === "zones" && a.questions.length > 0;
+  return !["production", "information", "synthese", "media"].includes(g);
+}
 
 /* ------------------------------------------------------------------ vérifications */
 
@@ -263,6 +348,43 @@ export function problemesActivite(a: Activite): string[] {
     case "information":
       if (!a.points_cles.length && !a.a_retenir.trim()) p.push("Écran sans contenu à retenir.");
       break;
+    case "zones":
+      if (a.zones.length < 2) p.push("Moins de deux zones à explorer.");
+      if (a.zones.some((z) => !z.libelle.trim() || !z.detail.trim())) p.push("Une zone n’a pas de nom ou pas de contenu.");
+      a.questions.forEach((q, i) => {
+        if (q.choix.filter((c) => c.correct).length < 1) p.push(`Question ${i + 1} : aucune bonne réponse.`);
+        if (q.type === "unique" && q.choix.filter((c) => c.correct).length > 1) p.push(`Question ${i + 1} : il faut exactement une bonne réponse.`);
+        if (sansFeedback(q.choix)) p.push(`Question ${i + 1} : un choix n’a pas de feedback.`);
+      });
+      break;
+    case "curseur":
+      if (!(a.max > a.min)) p.push("Le maximum du curseur doit être supérieur au minimum.");
+      if (!(a.pas > 0)) p.push("Le pas du curseur doit être positif.");
+      if (a.reponse < a.min || a.reponse > a.max) p.push("La valeur juste est hors du curseur.");
+      if (a.tolerance < 0) p.push("La tolérance ne peut pas être négative.");
+      if (!a.feedback_bas.trim() || !a.feedback_haut.trim()) p.push("Feedback manquant pour une estimation trop basse ou trop haute.");
+      if (!a.source.trim()) p.push("La valeur juste n’a pas de source (écrire « à vérifier » si besoin).");
+      break;
+    case "demonstration":
+      if (a.etapes.length < 2) p.push("Moins de deux étapes dans la démonstration.");
+      a.etapes.forEach((e, i) => {
+        if (!e.action.trim()) p.push(`Étape ${i + 1} : action vide.`);
+        if (!e.pourquoi.trim()) p.push(`Étape ${i + 1} : le raisonnement de l’expert manque.`);
+        if (!e.distracteurs.some((d) => d.trim())) p.push(`Étape ${i + 1} : aucune action fausse à proposer pour la phase « à vous ».`);
+      });
+      break;
+    case "synthese":
+      if (!a.question_recul.trim()) p.push("Pas de question de recul.");
+      if (a.carte.length < 2) p.push("La carte de synthèse a moins de deux notions.");
+      if (!a.plan_action.length) p.push("Le plan d’action n’a aucune rubrique.");
+      break;
+    case "media":
+      if (!a.script.trim()) p.push("Le script du média est vide.");
+      if (!a.transcription.trim()) p.push("Pas de transcription : le média n’est pas accessible sans elle.");
+      if (a.nature === "video" && !a.alternative.trim()) p.push("Pas d’alternative textuelle pour la vidéo.");
+      if (a.fichier && !a.decoupage.length) p.push("Média déposé sans sous-titres (découpage vide).");
+      if (a.decoupage.some((d) => !(d.fin > d.debut) || !d.texte.trim())) p.push("Un passage du découpage a des temps incohérents ou pas de texte.");
+      break;
   }
   return p;
 }
@@ -278,6 +400,11 @@ export function resumeActivite(a: Activite): string {
     case "tri": return a.mode === "ordre" ? `${a.elements.length} éléments à ordonner` : `${a.elements.length} éléments, ${a.categories.length} catégories`;
     case "production": return `${a.grille.length} critère(s) d’auto-évaluation`;
     case "information": return `${a.points_cles.length} point(s) clé(s)`;
+    case "zones": return `${a.zones.length} zone(s)${a.questions.length ? `, ${a.questions.length} question(s)` : ""}`;
+    case "curseur": return `Estimation entre ${a.min} et ${a.max}${a.unite ? ` ${a.unite}` : ""}`;
+    case "demonstration": return `${a.etapes.length} étape(s) montrées puis à refaire`;
+    case "synthese": return `${a.carte.length} notion(s), plan d’action en ${a.plan_action.length} rubrique(s)`;
+    case "media": return `${a.nature === "video" ? "Vidéo" : "Audio"} ${a.fichier ? "déposé(e)" : "à produire"}`;
   }
 }
 
@@ -303,7 +430,8 @@ export function retenirActivites(
     const e = parOrdre.get(s.ordre);
     if (!e || vus.has(s.ordre) || e.activite_modifiee) continue;
     vus.add(s.ordre);
-    retenues.push(s);
+    // Un média n'existe que déposé par l'équipe : jamais de nom de fichier venu de l'IA.
+    retenues.push(s.activite.genre === "media" ? { ...s, activite: { ...s.activite, fichier: "" } } : s);
     if (!genresPour(e.type_activite).includes(s.activite.genre)) hors_type.push(s.ordre);
   }
   const manquants = ecrans.filter((e) => !e.activite_modifiee && !vus.has(e.ordre)).map((e) => e.ordre);

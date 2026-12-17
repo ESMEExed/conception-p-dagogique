@@ -1,4 +1,4 @@
--- Retour arrière de 20270101000001_codes_esme.sql : retire uniquement ce que la migration a créé.
+-- Retour arrière de 20270102000001_codes_esme.sql : retire uniquement ce que la migration a créé.
 -- Les codes ESME déjà portés par les formations (colonne ref) restent tels quels ; le registre
 -- des codes, les colonnes client / code client / parcours et le code de base sont perdus.
 drop trigger if exists programmes_code_publie on public.programmes;

@@ -12,6 +12,8 @@ import { lignesEcrans } from "../src/lib/elearning/storyboard";
 import { storyboardSimule } from "../tests/fixtures/storyboard";
 import { activitesSimulees } from "../tests/fixtures/activites";
 import { unzipSync, strFromU8 } from "fflate";
+import AxeBuilder from "@axe-core/playwright";
+import { ACTIVITES } from "../tests/fixtures/activites";
 
 let id = "";
 let elearningId = "";
@@ -36,6 +38,9 @@ test("masqué par défaut : ni menu, ni bouton, ni page", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Circuit de validation" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "E-learning" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "E-learning", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Rubriques de la formation" }).getByRole("link", { name: "E-learning" })).toHaveCount(0);
+  await page.goto(`/programmes/${id}/elearning`);
+  await expect(page.getByRole("heading", { name: "Page introuvable" })).toBeVisible();
   await page.goto("/elearning");
   await expect(page.getByRole("heading", { name: "Page introuvable" })).toBeVisible();
 });
@@ -52,7 +57,15 @@ test("création, cadrage, transposition corrigée puis validée", async ({ page 
   // Avec un déroulé modifié par l'équipe
   const deroule = derouleDeDepart({ ...FICHE_IA_300, titre: "E2E E-learning Exploitez l’IA générative" }, "IA");
   await service.from("programme_deroules").insert({ programme_id: id, deroule });
+  // Rubrique « E-learning » juste après « Exercices »
   await page.reload();
+  const rubriques = page.getByRole("navigation", { name: "Rubriques de la formation" }).getByRole("link");
+  await expect(rubriques).toHaveText(["Fiche programme", "Déroulé pédagogique", "Support de cours", "Exercices", "E-learning"]);
+  await rubriques.filter({ hasText: "E-learning" }).click();
+  await expect(page).toHaveURL(new RegExp(`/programmes/${id}/elearning$`));
+  await expect(page.getByRole("heading", { name: "E-learning", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "E-learning" }).and(page.locator("[aria-current=page]"))).toBeVisible();
+  await page.screenshot({ path: "docs/captures/formation-rubrique-elearning.png", animations: "disabled" });
   await page.getByRole("button", { name: "Créer l’e-learning" }).click();
   await expect(page).toHaveURL(/\/elearning\/[0-9a-f-]{36}$/);
   elearningId = page.url().split("/").pop()!;
@@ -362,10 +375,30 @@ test("export SCORM 1.2 : paquet joué dans une fausse plateforme (lancement, ré
   await reglage("tous");
   await seConnecter(page, "concepteur");
 
-  // Page « Contrôle et export » : contrôles, taille de l'état de reprise, téléchargements
+  // Page « Contrôle et export » : export fermé tant que le contrôle n'est pas validé
   await page.goto(`/elearning/${elearningId}/controle`);
   await expect(page.getByRole("heading", { name: "Export SCORM 1.2" })).toBeVisible();
-  await expect(page.getByText(/Assistance technique et pédagogique à renseigner/)).toBeVisible();
+  await expect(page.getByText("Export fermé tant que le contrôle n’est pas validé.")).toBeVisible();
+  await expect(page.getByText(/Assistance technique et pédagogique, et délai de réponse, à renseigner/)).toBeVisible();
+  expect((await page.request.get(`/api/elearning/${elearningId}/scorm`)).status()).toBe(409);
+
+  // Assistance saisie par l'équipe ; derniers points « à vérifier » levés ; puis validation
+  await page.getByLabel("Assistance technique").fill("Support de la plateforme, par courriel");
+  await page.getByLabel("Assistance pédagogique").fill("Équipe pédagogique ESME, par courriel");
+  await page.getByLabel("Délai de réponse").fill("Sous 48 heures ouvrées");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText("Assistance enregistrée.")).toBeVisible();
+  const { data: points } = await service.from("elearning_ecrans").select("id, a_verifier").eq("elearning_id", elearningId);
+  for (const x of points!) {
+    const av = (x.a_verifier as { texte: string; leve_le?: string }[]).map((p) => (p.leve_le ? p : { ...p, leve_par: "E2E", leve_le: new Date().toISOString() }));
+    await service.from("elearning_ecrans").update({ a_verifier: av }).eq("id", x.id);
+  }
+  await page.reload();
+  const bloquants = await page.getByText("Bloquant", { exact: true }).count();
+  if (bloquants) console.log(await page.getByRole("heading", { name: "Rapport des contrôles" }).locator("..").innerText());
+  expect(bloquants).toBe(0);
+  await page.getByRole("button", { name: "Valider le contrôle" }).click();
+  await expect(page.getByText("Contrôle validé : l’export est ouvert.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Tout le module (SCORM 1.2)" })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Module 1 · / })).toBeVisible();
   await page.screenshot({ path: "docs/captures/elearning-export.png", animations: "disabled" });
@@ -592,4 +625,126 @@ test("éditeur : plan, activité modifiée, graphe, forme, IA avant / après, co
   await expect(page.getByRole("button", { name: "Enregistrer l’activité" })).toHaveCount(0);
   await expect(plan.getByRole("button", { name: "Dupliquer" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Aperçu protégé" })).toHaveCount(0);
+});
+
+test("nouvelles activités au clavier, média déposé, contrôle qualité et audit d'accessibilité (WCAG 2.1 AA)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await reglage("tous");
+  await seConnecter(page, "concepteur");
+  const { data: ecr } = await service.from("elearning_ecrans").select("id, module, ordre").eq("elearning_id", elearningId).order("module").order("ordre");
+  const m2 = ecr!.filter((x) => x.module === 2);
+  // Écrans du module 2 passés aux nouvelles formes (comme les écrirait l'éditeur)
+  const formes = [ACTIVITES.zones, ACTIVITES.curseur, ACTIVITES.demonstration, ACTIVITES.synthese, ACTIVITES.media];
+  for (const [i, a] of formes.entries()) await service.from("elearning_ecrans").update({ activite: a, activite_modifiee: true }).eq("id", m2[i].id);
+  const [zones, curseur, demo, synthese, media] = m2;
+  const lecteur = `/api/elearning/${elearningId}/lecteur`;
+  const entree = async (nom: string) => { const b = page.getByRole("button", { name: nom, exact: true }); await b.focus(); await page.keyboard.press("Enter"); };
+  const audit = async () => {
+    // Mesure sur l'état final (les apparitions en fondu faussent les couleurs pendant l'animation)
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+    const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(r.violations.flatMap((v) => v.nodes.map((n) => `${v.id} · ${n.target.join(" ")} · ${n.any.map((a) => a.message).join(" ")}`))).toEqual([]);
+  };
+
+  // Zones à explorer : boutons dépliables annoncés, questions une fois tout ouvert
+  await page.goto(`${lecteur}?ecran=${zones.id}`);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(`${lecteur}?ecran=${zones.id}`);
+  await expect(page.getByText("Zones ouvertes : 0 sur 3")).toBeVisible();
+  for (const z of ["Objet du marché", "Critères de jugement", "Date limite"]) await entree(`${["Objet du marché", "Critères de jugement", "Date limite"].indexOf(z) + 1} ${z}`);
+  await expect(page.getByRole("button", { name: "2 Critères de jugement" })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByText("Leur pondération dit où mettre l’effort.")).toBeVisible();
+  await expect(page.getByText("Zones ouvertes : 3 sur 3")).toBeVisible();
+  await page.getByRole("radio", { name: "Les critères de jugement" }).focus();
+  await page.keyboard.press("Space");
+  await entree("Valider");
+  await expect(page.getByText("C’est juste.")).toBeVisible();
+  await audit();
+
+  // Curseur d'estimation : flèches du clavier ou saisie, feedback selon l'écart
+  await page.goto(`${lecteur}?ecran=${curseur.id}`);
+  const glissiere = page.getByRole("slider");
+  await glissiere.focus();
+  await page.keyboard.press("End");
+  await expect(glissiere).toHaveAttribute("aria-valuetext", "100 %");
+  await page.getByLabel(/Votre estimation, en saisie directe/).fill("65");
+  await entree("Valider mon estimation");
+  await expect(page.getByText(/Bonne estimation\. Vous avez estimé 65 % ; la valeur attendue est 60 %\./)).toBeVisible();
+  await expect(page.getByText(/Source : Règlement de consultation du cas fictif/)).toBeVisible();
+  await audit();
+
+  // Démonstration puis « à vous » : l'aide s'efface au fil des étapes
+  await page.goto(`${lecteur}?ecran=${demo.id}`);
+  await expect(page.getByText("Ce que l’expert va faire : Préparer une décision go / no-go en quatre gestes.")).toBeVisible();
+  await entree("Étape suivante");
+  await entree("Étape suivante");
+  await entree("À vous de le refaire");
+  await expect(page.getByText("À vous · avec l’aide")).toBeVisible();
+  await page.getByRole("radio", { name: "Lire le règlement de consultation" }).check();
+  await entree("Valider");
+  await entree("Étape suivante");
+  await expect(page.getByText("À vous · aide en cas d’erreur")).toBeVisible();
+  await page.getByRole("radio", { name: "Lister les exigences bloquantes" }).check();
+  await entree("Valider");
+  await entree("Étape suivante");
+  await expect(page.getByText("À vous · sans aide")).toBeVisible();
+  await page.getByRole("radio", { name: "Chiffrer le risque principal" }).check();
+  await entree("Valider");
+  await entree("Terminer");
+  await expect(page.getByText("Vous avez refait toute la procédure.")).toBeVisible();
+  await audit();
+
+  // Question de recul, carte de synthèse, plan d'action téléchargeable (rien n'est transmis)
+  await page.goto(`${lecteur}?ecran=${synthese.id}`);
+  await page.getByLabel("Qu’est-ce qui vous a fait changer d’avis pendant ce module ?").fill("La pondération des critères.");
+  await page.getByLabel("Action", { exact: true }).fill("Relire le prochain règlement avec la grille");
+  await expect(page.getByRole("definition").filter({ hasText: "Ils orientent l’effort de rédaction." })).toBeVisible();
+  const plan = page.waitForEvent("download");
+  await entree("Télécharger mon plan d’action");
+  expect((await plan).suggestedFilename()).toBe("mon-plan-d-action.txt");
+  await page.reload();
+  await expect(page.getByLabel("Action", { exact: true })).toHaveValue("Relire le prochain règlement avec la grille"); // gardé sur le poste
+  await audit();
+
+  // Média sans fichier : transcription ouverte, jamais un faux lecteur
+  await page.goto(`${lecteur}?ecran=${media.id}`);
+  await expect(page.locator("video, audio")).toHaveCount(0);
+  await expect(page.getByText("Ce que montre la vidéo")).toBeVisible();
+  await expect(page.locator("details.transcription").first()).toHaveAttribute("open", "");
+
+  // Dépôt du média dans l'éditeur, puis lecture avec sous-titres
+  await page.goto(`/elearning/${elearningId}/production?ecran=${media.id}`);
+  await expect(page.getByRole("heading", { name: "Fichier du média" })).toBeVisible();
+  await page.getByLabel("Choisir le fichier vidéo ou audio").setInputFiles({ name: "Témoignage acheteuse.mp4", mimeType: "video/mp4", buffer: Buffer.from("00000018667479706d703432", "hex") });
+  await expect(page.getByText(/Média déposé\./)).toBeVisible();
+  await expect(page.getByText(/^Déposé : /)).toContainText("m2-e5-temoignage-acheteuse.mp4");
+  await page.goto(`${lecteur}?ecran=${media.id}`);
+  const video = page.locator("video");
+  await expect(video).toHaveCount(1);
+  expect(await video.getAttribute("src")).toMatch(/\/storage\/v1\/object\/sign\/elearning-medias\//);
+  await expect(page.locator("video track[kind='subtitles']")).toHaveCount(1);
+  await expect(page.locator("details.transcription").first()).not.toHaveAttribute("open", "");
+  await audit();
+
+  // Contrôle qualité : média sans durée bloquant, lien vers l'écran ; puis rapport et audit de la page
+  await page.goto(`/elearning/${elearningId}/controle`);
+  await expect(page.getByText(/M2-E5 : média déposé sans durée/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Valider le contrôle" })).toHaveCount(0);
+  await expect(page.getByText(/Export fermé tant que le contrôle n’est pas validé/)).toBeVisible();
+  await page.getByRole("link", { name: "Ouvrir M2-E5" }).first().click();
+  await expect(page).toHaveURL(new RegExp(`ecran=${media.id}`));
+  await page.goto(`/elearning/${elearningId}/controle`);
+  await page.getByText("Contrastes du lecteur (WCAG 2.1 AA)").click();
+  await expect(page.getByRole("cell", { name: "Insuffisant", exact: true })).toHaveCount(0);
+  await page.screenshot({ path: "docs/captures/elearning-controle.png", animations: "disabled" });
+  const r = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(r.violations.map((v) => `${v.id} : ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+
+  // Le média retiré, la transcription reprend sa place ; le fichier quitte le stockage
+  await page.goto(`/elearning/${elearningId}/production?ecran=${media.id}`);
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Retirer le fichier" }).click();
+  await expect(page.getByText("Média retiré : l’apprenant lira la transcription.")).toBeVisible();
+  const { data: reste } = await service.storage.from("elearning-medias").list(elearningId);
+  expect((reste ?? []).filter((o) => o.name.endsWith(".mp4"))).toEqual([]);
 });

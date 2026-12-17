@@ -52,6 +52,28 @@ export function matiere(a: Activite): { consigne: string; choix: ChoixLibre[]; p
       return { consigne: a.consigne, choix: [], points: [a.modele, a.exemple_expert, ...a.grille.map((g) => g.critere)].filter(Boolean) };
     case "information":
       return { consigne: a.a_retenir, choix: [], points: a.points_cles };
+    case "zones":
+      return {
+        consigne: a.consigne,
+        choix: a.questions[0]?.choix ?? [],
+        points: a.zones.map((z) => (z.detail ? `${z.libelle} : ${z.detail}` : z.libelle)).filter(Boolean),
+      };
+    case "curseur":
+      return {
+        consigne: a.question,
+        choix: [],
+        points: [a.explication, a.feedback_bas, a.feedback_haut].filter(Boolean),
+      };
+    case "demonstration":
+      return {
+        consigne: a.objectif,
+        choix: a.etapes.map((e) => ({ texte: e.action, correct: true, feedback: e.pourquoi })),
+        points: a.etapes.map((e) => e.action),
+      };
+    case "synthese":
+      return { consigne: a.question_recul, choix: [], points: a.carte.map((c) => (c.lien ? `${c.notion} : ${c.lien}` : c.notion)).filter(Boolean) };
+    case "media":
+      return { consigne: a.titre, choix: [], points: [a.transcription, a.script].filter(Boolean) };
   }
 }
 
@@ -103,6 +125,43 @@ export function convertirActivite(a: Activite, genre: Genre): Activite {
       return { genre, consigne, modele: "", grille: [], exemple_expert: "" };
     case "information":
       return { genre, points_cles: textes, a_retenir: consigne };
+    case "zones":
+      return {
+        genre, consigne, schema: "",
+        zones: textes.map((t) => {
+          const i = t.indexOf(" : ");
+          return i > 0 ? { libelle: t.slice(0, i), detail: t.slice(i + 3) } : { libelle: t, detail: "" };
+        }),
+        questions: choix.some((c) => c.correct) && a.genre !== "demonstration" && a.genre !== "tri"
+          ? [{ type: choix.filter((c) => c.correct).length > 1 ? "multiple" : "unique", enonce: consigne, choix, indice: "", explication: "" }]
+          : [],
+      };
+    case "curseur":
+      return {
+        genre, question: consigne, min: 0, max: 100, pas: 1, unite: "", reponse: 0, tolerance: 0,
+        feedback_bas: "", feedback_haut: "", explication: points[0] ?? "", source: "",
+      };
+    case "demonstration":
+      return {
+        genre, objectif: consigne,
+        etapes: (choix.length ? choix.map((c) => ({ action: c.texte, pourquoi: c.feedback })) : points.map((action) => ({ action, pourquoi: "" })))
+          .map((e) => ({ ...e, distracteurs: [] })),
+      };
+    case "synthese":
+      return {
+        genre, question_recul: consigne,
+        carte: textes.map((t) => {
+          const i = t.indexOf(" : ");
+          return i > 0 ? { notion: t.slice(0, i), lien: t.slice(i + 3) } : { notion: t, lien: "" };
+        }),
+        plan_action: [
+          { rubrique: "Action", aide: "" },
+          { rubrique: "Échéance", aide: "" },
+          { rubrique: "Indicateur de réussite", aide: "" },
+        ],
+      };
+    case "media":
+      return { genre, nature: "video", titre: consigne, script: points.join("\n\n"), decoupage: [], transcription: "", alternative: "", fichier: "" };
   }
 }
 
@@ -114,7 +173,8 @@ export function activiteVide(genre: Genre): Activite {
 /* ------------------------------------------------------------------ éléments ajoutés dans l'éditeur */
 
 /** Élément vide ajouté à une liste de l'activité, d'après le nom de la liste. */
-export function modeleElement(liste: string): unknown {
+export function modeleElement(liste: string, genre?: string): unknown {
+  if (genre === "demonstration" && liste === "etapes") return { action: "", pourquoi: "", distracteurs: [""] };
   switch (liste) {
     case "questions": return { type: "unique", enonce: "", choix: [], indice: "", explication: "" };
     case "choix": return { texte: "", correct: false, feedback: "" };
@@ -126,7 +186,11 @@ export function modeleElement(liste: string): unknown {
     case "segments": return { texte: "", erreur: false, explication: "" };
     case "elements": return { texte: "", categorie: "", rang: 0, explication: "" };
     case "grille": return { critere: "", indicateur: "" };
-    default: return ""; // reponses, categories, points_cles : listes de textes
+    case "zones": return { libelle: "", detail: "" };
+    case "carte": return { notion: "", lien: "" };
+    case "plan_action": return { rubrique: "", aide: "" };
+    case "decoupage": return { debut: 0, fin: 0, texte: "" };
+    default: return ""; // reponses, categories, points_cles, distracteurs : listes de textes
   }
 }
 
@@ -303,7 +367,8 @@ export function dispositionGraphe(a: Extract<Activite, { genre: "branches" }>): 
 const NOMS: Record<string, string> = {
   questions: "Question", choix: "Choix", trous: "Trou", reponses: "Réponse", noeuds: "Situation", fins: "Fin",
   dossier: "Document", etapes: "Décision", segments: "Passage", categories: "Catégorie", elements: "Élément",
-  grille: "Critère", points_cles: "Point clé",
+  grille: "Critère", points_cles: "Point clé", zones: "Zone", carte: "Notion", plan_action: "Rubrique",
+  decoupage: "Passage", distracteurs: "Action fausse",
 };
 export const LIBELLES_CHAMPS: Record<string, string> = {
   type: "Type", enonce: "Énoncé", texte: "Texte", correct: "Bonne réponse", feedback: "Feedback", indice: "Indice",
@@ -314,13 +379,23 @@ export const LIBELLES_CHAMPS: Record<string, string> = {
   a_retenir: "À retenir", questions: "Questions", choix: "Choix", trous: "Trous", reponses: "Réponses acceptées",
   noeuds: "Situations", fins: "Fins", dossier: "Dossier", etapes: "Décisions", segments: "Passages du document",
   categories: "Catégories", elements: "Éléments", grille: "Grille d’auto-évaluation", points_cles: "Points clés",
+  schema: "Schéma ou objet exploré", zones: "Zones", libelle: "Nom de la zone", detail: "Ce que l’on découvre",
+  min: "Minimum", max: "Maximum", pas: "Pas", unite: "Unité", reponse: "Valeur juste", tolerance: "Tolérance",
+  feedback_bas: "Feedback si trop bas", feedback_haut: "Feedback si trop haut", source: "Source",
+  objectif: "Ce qui est montré", action: "Action de l’expert", pourquoi: "Pourquoi", distracteurs: "Actions fausses (phase « à vous »)",
+  question_recul: "Question de recul", carte: "Carte de synthèse", notion: "Notion", lien: "À retenir et liens",
+  plan_action: "Plan d’action", rubrique: "Rubrique", aide: "Aide à la saisie",
+  nature: "Nature", script: "Script", decoupage: "Découpage (sous-titres)", debut: "Début (s)", fin: "Fin (s)",
+  transcription: "Transcription", alternative: "Alternative textuelle", fichier: "Fichier déposé",
 };
 /** Nom d'un élément de liste (« Question 2 »). */
-export const nomElement = (liste: string, i: number) => `${NOMS[liste] ?? "Élément"} ${i + 1}`;
+export const nomElement = (liste: string, i: number, genre?: string) =>
+  `${genre === "demonstration" && liste === "etapes" ? "Étape" : NOMS[liste] ?? "Élément"} ${i + 1}`;
 
 /** Les textes d'une activité, avec leur emplacement lisible (« Question 1 · Choix 2 · Feedback »). */
 export function textesActivite(a: unknown): { chemin: string; valeur: string }[] {
   const res: { chemin: string; valeur: string }[] = [];
+  const genre = (a as { genre?: string } | null)?.genre;
   const marcher = (v: unknown, chemin: string[]) => {
     if (typeof v === "string") { res.push({ chemin: chemin.join(" · "), valeur: v }); return; }
     if (typeof v === "boolean") { res.push({ chemin: chemin.join(" · "), valeur: v ? "oui" : "non" }); return; }
@@ -328,7 +403,7 @@ export function textesActivite(a: unknown): { chemin: string; valeur: string }[]
     if (Array.isArray(v)) {
       const liste = chemin.length ? chemin[chemin.length - 1] : "";
       const base = chemin.slice(0, -1);
-      v.forEach((x, i) => marcher(x, [...base, nomElement(cleDe(liste), i)]));
+      v.forEach((x, i) => marcher(x, [...base, nomElement(cleDe(liste), i, genre)]));
       return;
     }
     if (v && typeof v === "object") {

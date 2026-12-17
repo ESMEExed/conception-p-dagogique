@@ -3,6 +3,8 @@ import { chargerCoursLecteur } from "@/lib/elearning/donnees";
 import { pageLecteur } from "@/lib/elearning/lecteur";
 import { empreinteJeton, jetonBienForme } from "@/lib/elearning/apercu";
 import { apercuValable } from "@/lib/elearning/editeur";
+import { cspLecteur } from "@/lib/elearning/medias";
+import { origineMedias, urlsMedias } from "@/lib/elearning/medias-serveur";
 
 const page = (titre: string, texte: string, status: number) =>
   new Response(
@@ -24,14 +26,14 @@ export async function GET(_: Request, { params }: RouteContext<"/apercu-elearnin
   const cours = await chargerCoursLecteur(service, l.elearning_id, { apercu: true });
   if (!cours) return refus();
   // Aucun identifiant interne dans la page : des identifiants lisibles (M1-E3…)
-  const lisible = { ...cours, id: "apercu", modules: cours.modules.map((m) => ({ ...m, ecrans: m.ecrans.map((e) => ({ ...e, id: e.ident })) })) };
+  const lisible = { ...cours, id: "apercu", medias: { urls: await urlsMedias(service, l.elearning_id, cours) }, modules: cours.modules.map((m) => ({ ...m, ecrans: m.ecrans.map((e) => ({ ...e, id: e.ident })) })) };
   return new Response(pageLecteur(lisible, "/elearning-lecteur/"), {
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "private, no-store",
       "x-robots-tag": "noindex",
       "referrer-policy": "no-referrer",
-      "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'none'",
+      "content-security-policy": cspLecteur(origineMedias()),
     },
   });
 }

@@ -20,6 +20,7 @@ import {
 } from "./prompts";
 import { ActiviteIA, ProductionModuleIA, type Activite } from "./activites";
 import { filtrerBenchmark, type FormationConcurrente } from "./benchmark";
+import { RelectureIA } from "./relecture";
 
 type Source = { titre: string; objectifs: readonly string[]; fiche: Fiche; deroule: Deroule; cadrage: Cadrage };
 
@@ -212,5 +213,22 @@ export async function reecrireActivite(
     { type: "text", text: `${blocScenario(scenario)}\n\n${METHODE_PRODUCTION}`, cache_control: { type: "ephemeral" } },
     { type: "text", text: messageReecriture(ecran, activite, consigne) },
   ], "low", 16000);
-  return { activite: r.sortie.activite, modele: r.modele };
+  const sortie = r.sortie.activite;
+  // Le fichier d'un média reste celui déposé par l'équipe (ou aucun) : l'IA ne l'invente pas.
+  const fichier = activite.genre === "media" ? activite.fichier : "";
+  return { activite: sortie.genre === "media" ? { ...sortie, fichier } : sortie, modele: r.modele };
+}
+
+/* ------------------------------------------------------------------ relecture critique */
+
+/**
+ * Relecture critique du module (modèle de conception), appel séparé de ceux qui ont produit le
+ * contenu. Le contexte (formation, déroulé, transposition) est le même préfixe mis en cache.
+ */
+export async function relireModule(s: SourceStoryboard, message: string, modele: string): Promise<{ relecture: RelectureIA; modele: string }> {
+  const r = await appelStructure(RelectureIA, modele, [
+    { type: "text", text: contexte(s), cache_control: { type: "ephemeral" } },
+    { type: "text", text: message },
+  ], "medium", 32000);
+  return { relecture: r.sortie, modele: r.modele };
 }

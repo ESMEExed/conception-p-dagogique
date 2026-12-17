@@ -15,6 +15,7 @@ import { poursuivreProduction, type AppelActivites } from "@/lib/elearning/redac
 import { activitesSimulees } from "./fixtures/activites";
 import { poursuivreStoryboard, type AppelsStoryboard } from "@/lib/elearning/redaction-storyboard";
 import { storyboardSimule } from "./fixtures/storyboard";
+import { executerRelecture } from "@/lib/elearning/redaction-relecture";
 
 let concepteur: SupabaseClient, lecteur: SupabaseClient, formateur: SupabaseClient;
 let idConcepteur: string, idFormateur: string, programmeId: string, elearningId: string;
@@ -314,5 +315,78 @@ describe("éditeur : commentaires, propositions, versions, aperçus protégés",
     expect(vusLecteur).toEqual([]);
     const { data: vusAnonyme } = await clientAnonyme().from("elearning_apercus").select("id");
     expect(vusAnonyme ?? []).toEqual([]);
+  });
+});
+
+describe("contrôle qualité, relecture critique et médias", () => {
+  const validation = { par: "00000000-0000-4000-8000-000000000000", nom: "Test", le: new Date().toISOString() };
+  const relectureSimulee = {
+    synthese: "Module solide ; resserrer l’éclairage.",
+    dehaene: (["attention", "engagement", "retour", "consolidation"] as const).map((pilier) => ({ pilier, note: 3, constat: "c", a_ameliorer: "" })),
+    alignement: { constat: "Aligné.", ecarts: [] },
+    signature: (["maitrise", "terrain", "operationnalite", "learning_by_doing", "action_analyse", "impact_durable"] as const).map((principe) => ({ principe, respecte: true, constat: "c" })),
+    point_de_vue_metier: "m", point_de_vue_formateur: "f",
+    test_interet: { verdict: "oui" as const, justification: "j" }, test_difference: { verdict: "oui" as const, justification: "j" },
+    remarques: [{ ecran: "m1-e2", gravite: "majeure" as const, remarque: "Feedback trop court", proposition: "Expliquer la conséquence" }],
+  };
+
+  it("relecture : un appel séparé, résultat vérifié et enregistré ; notifiée ; un ancien lancement ne fait rien", async () => {
+    const lancer = async () => {
+      const d = new Date().toISOString();
+      await concepteur.from("elearnings").update({ generation: { tache: "relecture", libelle: "Relecture critique", statut: "en_cours", par: idConcepteur, debut: d, maj: d } }).eq("id", elearningId);
+      return d;
+    };
+    const ancien = await lancer();
+    const lancement = await lancer();
+    let appels = 0;
+    const o = { modele: "simule", nom: "Concepteur Test", messageErreur: String, appel: async (_s: unknown, message: string) => { appels++; expect(message).toContain("[M1-E1]"); return { relecture: relectureSimulee, modele: "simule" }; } };
+    await executerRelecture(concepteur, elearningId, ancien, o);
+    expect(appels).toBe(0);
+    await executerRelecture(concepteur, elearningId, lancement, o);
+    expect(appels).toBe(1);
+    const e = (await chargerElearning(concepteur, elearningId))!.e;
+    expect(e.generation).toMatchObject({ tache: "relecture", statut: "pret" });
+    expect(e.relecture).toMatchObject({ modele: "simule", par: "Concepteur Test", synthese: relectureSimulee.synthese });
+    expect(e.relecture!.remarques[0].ecran).toBe("M1-E2");
+    const { data: notif } = await concepteur.from("notifications").select("titre").gte("created_at", debut).eq("titre", "Relecture critique prête");
+    expect(notif).toHaveLength(1);
+  });
+
+  it("toute modification d'un écran retire la validation du contrôle et repasse le module en brouillon", async () => {
+    expect((await concepteur.from("elearnings").update({ validations: { storyboard: validation, controle: validation }, statut: "valide" }).eq("id", elearningId)).error).toBeNull();
+    const [x] = await chargerEcransProduits(concepteur, elearningId);
+    expect((await concepteur.from("elearning_ecrans").update({ modifie_main: true }).eq("id", x.id)).error).toBeNull();
+    const e = (await chargerElearning(concepteur, elearningId))!.e;
+    expect(e.validations.controle).toBeUndefined();
+    expect(e.validations.storyboard).toBeDefined();
+    expect(e.statut).toBe("brouillon");
+  });
+
+  it("formateur attribué : peut faire tomber la validation en modifiant un écran, jamais en ajouter une", async () => {
+    await concepteur.from("elearnings").update({ validations: { ...(await chargerElearning(concepteur, elearningId))!.e.validations, controle: validation }, statut: "valide" }).eq("id", elearningId);
+    // Module validé : le formateur ne modifie plus les écrans…
+    const [x] = await chargerEcransProduits(concepteur, elearningId);
+    expect((await formateur.from("elearning_ecrans").update({ modifie_main: true }).eq("id", x.id).select("id")).data).toHaveLength(0);
+    await concepteur.from("elearnings").update({ statut: "brouillon" }).eq("id", elearningId);
+    // … une fois revenu en brouillon (contrôle toujours validé), sa modification retire la validation.
+    expect((await formateur.from("elearning_ecrans").update({ modifie_main: true }).eq("id", x.id).select("id")).data).toHaveLength(1);
+    const e = (await chargerElearning(concepteur, elearningId))!.e;
+    expect(e.validations.controle).toBeUndefined();
+    const { error } = await formateur.from("elearnings").update({ validations: { ...e.validations, controle: validation } }).eq("id", elearningId);
+    expect(error?.message).toMatch(/Seuls l'administration et les concepteurs/);
+  });
+
+  it("médias : dépôt par qui modifie le module ; lecture par qui le lit ; rien pour un compte étranger", async () => {
+    const chemin = `${elearningId}/m1-e1-test.mp3`;
+    const octets = new Uint8Array([73, 68, 51, 3]);
+    expect((await lecteur.storage.from("elearning-medias").upload(chemin, octets, { contentType: "audio/mpeg" })).error).not.toBeNull();
+    expect((await concepteur.storage.from("elearning-medias").upload(chemin, octets, { contentType: "audio/mpeg", upsert: true })).error).toBeNull();
+    expect((await concepteur.storage.from("elearning-medias").upload(`${elearningId}/x.exe`, octets, { contentType: "application/x-msdownload" })).error).not.toBeNull();
+    const { data } = await lecteur.storage.from("elearning-medias").download(chemin);
+    expect(new Uint8Array(await data!.arrayBuffer())).toEqual(octets);
+    expect((await clientAnonyme().storage.from("elearning-medias").download(chemin)).data).toBeNull();
+    expect((await lecteur.storage.from("elearning-medias").remove([chemin])).data ?? []).toEqual([]);
+    expect((await concepteur.storage.from("elearning-medias").remove([chemin])).error).toBeNull();
+    expect((await lecteur.storage.from("elearning-medias").download(chemin)).data).toBeNull();
   });
 });

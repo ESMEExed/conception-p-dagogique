@@ -10,6 +10,7 @@ import { Carte, Pastille } from "@/components/ui";
 import { BoutonAction, Formulaire } from "@/components/elearning/commun";
 import { ApercuLecteur } from "@/components/elearning/apercu-lecteur";
 import { EditeurActivite } from "@/components/elearning/editeur-activite";
+import { DepotMedia } from "@/components/elearning/depot-media";
 import { GrapheBranches } from "@/components/elearning/graphe-branches";
 import { BoutonPlan, ChangerForme, CreerApercu, Reecrire } from "@/components/elearning/editeur-outils";
 import { boutonSecondaire, champ } from "@/components/elearning/styles";
@@ -174,7 +175,7 @@ export default async function PageProduction({ params, searchParams }: PageProps
             <Carte>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-xs font-bold text-texte">{identifiantEcran(sel)}</span>
-                {sel.jeu ? <Pastille ton={estNotee(sel.jeu.genre) ? "bleu" : "gris"}>{LIBELLES_GENRE[sel.jeu.genre]}</Pastille> : <Pastille ton="framboise">À produire</Pastille>}
+                {sel.jeu ? <Pastille ton={estNotee(sel.jeu) ? "bleu" : "gris"}>{LIBELLES_GENRE[sel.jeu.genre]}</Pastille> : <Pastille ton="framboise">À produire</Pastille>}
                 {sel.activite_modifiee && <Pastille ton="prune">Corrigée à la main</Pastille>}
               </div>
               <h2 className="mt-2 text-lg font-extrabold leading-snug">{sel.contenu.titre}</h2>
@@ -219,6 +220,7 @@ export default async function PageProduction({ params, searchParams }: PageProps
                   {sel.jeu
                     ? <EditeurActivite key={`${sel.id}:${JSON.stringify(sel.jeu)}`} id={id} ecranId={sel.id} activite={sel.jeu} />
                     : <p className="text-sm text-texte">Pas encore d’activité : lancez la production, ou choisissez une forme ci-dessus pour l’écrire à la main.</p>}
+                  {sel.jeu?.genre === "media" && <DepotMedia id={id} ecranId={sel.id} fichier={sel.jeu.fichier} />}
                 </div>
               ) : (
                 <p className="mt-2 text-sm text-texte">{sel.jeu ? resumeActivite(sel.jeu) : "Pas encore d’activité."} Lecture seule.</p>

@@ -312,6 +312,11 @@ Chaque écran du storyboard devient une activité jouable, sous la forme indiqu�
 - tri : classer des éléments dans 2 à 4 catégories, ou les remettre dans l’ordre ; une explication par élément.
 - production : la consigne, un modèle à compléter que l’apprenant garde, une grille d’auto-évaluation (3 à 6 critères avec leur indicateur), un exemple d’expert commenté.
 - information : les points clés et la phrase à retenir (écrans sans réponse attendue).
+- zones : un schéma, un objet ou un document décrit en mots (aucune image n'est produite), 3 à 7 zones à ouvrir avec ce qu'on y découvre (rôle, point de vigilance, erreur fréquente), puis 0 à 2 questions une fois toutes les zones ouvertes (au moins une si l'écran évalue).
+- curseur : une grandeur du métier à estimer sur un curseur (min, max, pas, unité), la valeur juste et sa tolérance, un feedback si l'estimation est trop basse et un si elle est trop haute, une explication et la source de la valeur (« à vérifier » si elle n'est pas sûre).
+- demonstration : un geste ou une procédure montrée par un expert en 3 à 7 étapes (action et raisonnement), puis refaite par l'apprenant : 1 à 3 actions plausibles mais fausses par étape.
+- synthese : une question de recul sur ce qui vient d'être fait, une carte de synthèse de 3 à 6 notions reliées, un plan d'action personnel de 3 à 5 rubriques avec une aide courte (l'apprenant le télécharge, rien n'est transmis).
+- media : vidéo ou audio à tourner : titre, script complet, découpage horodaté (sert aux sous-titres), transcription complète, alternative textuelle pour une vidéo ; le champ fichier reste vide. Ne présente jamais le média comme déjà produit.
 Règles :
 - Reprends le contenu, les réponses et les feedbacks prévus au storyboard ; complète-les sans les contredire.
 - Chaque feedback explique le raisonnement et la conséquence dans le métier ; jamais « Bravo » ou « Faux » seuls.
