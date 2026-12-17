@@ -6,12 +6,16 @@ import { chargerCoursLecteur, chargerElearning, reglagesElearning } from "@/lib/
 import { moduleVisible } from "@/lib/elearning/regles";
 import { controlesExport, coursDuModule, nomSur } from "@/lib/elearning/scorm";
 import { paquetScorm12 } from "@/lib/elearning/paquet-scorm";
+import { contenuMedias } from "@/lib/elearning/medias-serveur";
+import { BUCKET_MEDIAS, TAILLE_MAX_REPONSE } from "@/lib/elearning/medias";
 
 const texte = (t: string, status: number) => new Response(t, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
 
 /**
  * Paquet SCORM 1.2 du module (`?module=2` : un seul module). Réservé à l'équipe, une fois le
- * storyboard validé et sans point bloquant. Chaque export est journalisé.
+ * contrôle qualité validé et sans point bloquant. Les médias déposés sont inclus ; un paquet
+ * trop lourd pour une réponse directe passe par le stockage privé (lien signé de 10 minutes).
+ * Chaque export est journalisé.
  */
 export async function GET(req: Request, { params }: RouteContext<"/api/elearning/[id]/scorm">) {
   const profil = await profilCourant();
@@ -24,6 +28,7 @@ export async function GET(req: Request, { params }: RouteContext<"/api/elearning
   const c = await chargerElearning(supabase, id);
   if (!c) return texte("Introuvable", 404);
   if (!c.e.validations.storyboard) return texte("Validez d’abord le storyboard.", 409);
+  if (!c.e.validations.controle) return texte("Validez d’abord le contrôle qualité (étape « Contrôle et export »).", 409);
   let cours = (await chargerCoursLecteur(supabase, id, { apercu: false }))!;
   const n = new URL(req.url).searchParams.get("module");
   if (n !== null) {
@@ -33,12 +38,24 @@ export async function GET(req: Request, { params }: RouteContext<"/api/elearning
   }
   const bloquants = controlesExport(cours).filter((x) => x.niveau === "bloquant");
   if (bloquants.length) return texte(bloquants.map((b) => b.message).join("\n"), 409);
-  const zip = await paquetScorm12(cours);
-  await supabase.rpc("journaliser", { p_action: "export_scorm12", p_objet_type: "elearning", p_objet_id: id, p_details: { module: n === null ? null : Number(n) } });
+  const medias = await contenuMedias(supabase, id, cours);
+  if (medias.manquants.length) return texte(`Média(s) introuvable(s) dans le stockage : ${medias.manquants.join(", ")}. Déposez-les à nouveau ou retirez-les.`, 409);
+  const zip = await paquetScorm12(cours, medias.fichiers);
+  await supabase.rpc("journaliser", { p_action: "export_scorm12", p_objet_type: "elearning", p_objet_id: id, p_details: { module: n === null ? null : Number(n), medias: Object.keys(medias.fichiers).length } });
+  const nom = `${nomSur(cours.titre)}-scorm12`; // le titre d’un module seul le nomme déjà
+  if (zip.byteLength > TAILLE_MAX_REPONSE) {
+    // Trop lourd pour une réponse de fonction : dépôt dans le stockage privé, puis lien signé.
+    const chemin = `${id}/exports/${nom}.zip`;
+    const envoi = await supabase.storage.from(BUCKET_MEDIAS).upload(chemin, zip, { contentType: "application/zip", upsert: true });
+    if (envoi.error) return texte("Le paquet est prêt mais n’a pas pu être déposé pour téléchargement. Réessayez.", 500);
+    const { data } = await supabase.storage.from(BUCKET_MEDIAS).createSignedUrl(chemin, 600, { download: `${nom}.zip` });
+    if (!data?.signedUrl) return texte("Lien de téléchargement indisponible. Réessayez.", 500);
+    return new Response(null, { status: 303, headers: { location: data.signedUrl, "cache-control": "no-store" } });
+  }
   return new Response(new Uint8Array(zip), {
     headers: {
       "content-type": "application/zip",
-      "content-disposition": enTeteTelechargement(`${nomSur(cours.titre)}-scorm12`, "zip"),
+      "content-disposition": enTeteTelechargement(nom, "zip"),
       "cache-control": "no-store",
     },
   });

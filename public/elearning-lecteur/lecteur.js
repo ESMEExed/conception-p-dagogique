@@ -83,12 +83,34 @@
     }
     return etat;
   }
+  /** Note d'une estimation : juste dans la tolérance, moitié jusqu'au double, 0 au-delà. */
+  function noteEstimation(valeur, reponse, tolerance) {
+    var ecart = Math.abs(Number(valeur) - Number(reponse)), t = Math.max(0, Number(tolerance) || 0);
+    if (ecart <= t + 1e-9) return 1;
+    if (ecart <= 2 * t + 1e-9) return 0.5;
+    return 0;
+  }
+  /** Niveau d'aide à l'étape i (sur n) de la phase « à vous » : complète, puis sur erreur, puis aucune. */
+  function niveauAide(i, n) { return i < Math.ceil(n / 3) ? "complete" : i < Math.ceil((2 * n) / 3) ? "sur-erreur" : "aucune"; }
+  /** Sous-titres WebVTT à partir du découpage horodaté (secondes). */
+  function sousTitres(decoupage) {
+    function t(s) {
+      s = Math.max(0, Number(s) || 0);
+      var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s - h * 3600 - m * 60;
+      var p = function (x, n) { x = String(x); while (x.length < n) x = "0" + x; return x; };
+      return p(h, 2) + ":" + p(m, 2) + ":" + p(Math.floor(r), 2) + "." + p(Math.round((r % 1) * 1000) % 1000, 3);
+    }
+    return "WEBVTT\n\n" + (decoupage || []).filter(function (d) { return d.fin > d.debut && String(d.texte || "").trim(); })
+      .map(function (d, i) { return (i + 1) + "\n" + t(d.debut) + " --> " + t(d.fin) + "\n" + String(d.texte).replace(/-->/g, "→").trim(); }).join("\n\n") + "\n";
+  }
+
   /** Longueur du plus long état possible (dernière page, tous les écrans notés). */
   function tailleMaxEtat(nbEcrans, nbPages) { return ("1." + Math.max(0, nbPages - 1).toString(36) + ".").length + nbEcrans; }
 
   var Coeur = {
     normaliser: normaliser, trouJuste: trouJuste, noteEssai: noteEssai, construirePages: construirePages, noteFinale: noteFinale,
     encoderEtat: encoderEtat, decoderEtat: decoderEtat, tailleMaxEtat: tailleMaxEtat,
+    noteEstimation: noteEstimation, niveauAide: niveauAide, sousTitres: sousTitres,
   };
   if (typeof module === "object" && module.exports) { module.exports = Coeur; return; }
   racine.LecteurEsme = Coeur;
@@ -139,7 +161,7 @@
       termine: nbVus() >= ECRANS.length, reussi: score !== null && score >= C.seuil,
     });
   }
-  var TYPES_INTERACTION = { qcm: "choice", decisions: "choice", branches: "choice", trous: "fill-in", erreurs: "choice", tri: "matching" };
+  var TYPES_INTERACTION = { qcm: "choice", decisions: "choice", branches: "choice", trous: "fill-in", erreurs: "choice", tri: "matching", zones: "choice", curseur: "numeric", demonstration: "choice" };
   function noter(n, note) {
     if (etat.r[n] !== undefined) return; // seul le premier passage compte
     etat.r[n] = note === null ? -1 : Math.round(note * 20) / 20;
@@ -502,7 +524,181 @@
     ]);
   }
 
-  var ACTIVITES = { qcm: activiteQcm, trous: activiteTrous, branches: activiteBranches, decisions: activiteDecisions, erreurs: activiteErreurs, tri: activiteTri, production: activiteProduction, information: activiteInformation };
+
+  function activiteZones(a, finir) {
+    var ouvertes = {}, nb = 0, fait = false;
+    var compteur = h("p", { classe: "note", "aria-live": "polite", texte: "Zones ouvertes : 0 sur " + a.zones.length });
+    var suite = h("div", { hidden: true });
+    var zones = a.zones.map(function (z, i) {
+      var id = nouvelId("zone");
+      var detail = h("div", { id: id, classe: "zone-detail", hidden: true }, [paragraphes(z.detail)]);
+      var b = h("button", { type: "button", classe: "zone", "aria-expanded": "false", "aria-controls": id, onclick: function () {
+        var ouvre = b.getAttribute("aria-expanded") !== "true";
+        b.setAttribute("aria-expanded", ouvre ? "true" : "false");
+        detail.hidden = !ouvre;
+        if (ouvre && !ouvertes[i]) {
+          ouvertes[i] = 1; nb++; b.classList.add("vue");
+          compteur.textContent = "Zones ouvertes : " + nb + " sur " + a.zones.length;
+          if (nb === a.zones.length && !fait) toutVu();
+        }
+      } }, [h("span", { classe: "num", texte: String(i + 1) }), h("span", { texte: z.libelle })]);
+      return h("div", { classe: "zone-bloc" }, [b, detail]);
+    });
+    function toutVu() {
+      fait = true;
+      if (!a.questions.length) { finir(null); return; }
+      var notes = [], restantes = a.questions.length;
+      suite.replaceChildren.apply(suite, [h("h3", { texte: "Vérifiez ce que vous avez repéré" })].concat(a.questions.map(function (q, i) {
+        return questionChoix(q, a.questions.length > 1 ? i + 1 : 0, function (n) { notes.push(n); restantes--; if (!restantes) finir(moyenne(notes)); });
+      })));
+      suite.hidden = false;
+      annoncer("Toutes les zones sont ouvertes. " + (a.questions.length > 1 ? "Des questions" : "Une question") + " suit.");
+    }
+    return h("div", {}, [
+      h("p", { texte: a.consigne }),
+      h("div", { classe: "schema", role: "group", "aria-label": a.schema || "Zones à explorer" }, [a.schema ? h("h3", { texte: a.schema }) : null, h("div", { classe: "zones" }, zones)]),
+      compteur, suite,
+    ]);
+  }
+
+  function activiteCurseur(a, finir) {
+    var id = nouvelId("curseur"), idAide = nouvelId("aide");
+    var pas = a.pas > 0 ? a.pas : 1;
+    var depart = Math.round(((a.min + a.max) / 2) / pas) * pas;
+    var unite = a.unite ? " " + a.unite : "";
+    var affiche = h("output", { "for": id, classe: "valeur", texte: String(depart) + unite });
+    var curseur = h("input", { type: "range", id: id, min: String(a.min), max: String(a.max), step: String(pas), value: String(depart), "aria-describedby": idAide, "aria-valuetext": String(depart) + unite });
+    var champ = h("input", { type: "number", min: String(a.min), max: String(a.max), step: String(pas), value: String(depart), "aria-label": "Votre estimation, en saisie directe" + (a.unite ? " (" + a.unite + ")" : ""), classe: "nombre" });
+    function regler(v) {
+      curseur.value = String(v); champ.value = String(v);
+      affiche.textContent = String(v) + unite; curseur.setAttribute("aria-valuetext", String(v) + unite);
+    }
+    curseur.addEventListener("input", function () { regler(curseur.value); });
+    champ.addEventListener("change", function () { var v = Math.min(a.max, Math.max(a.min, Number(champ.value) || a.min)); regler(v); });
+    var zone = h("div", { "aria-live": "polite" });
+    var valider = bouton("Valider mon estimation", "b1", function () {
+      var v = Number(curseur.value);
+      var note = noteEstimation(v, a.reponse, a.tolerance);
+      valider.disabled = true; curseur.disabled = true; champ.disabled = true;
+      var sens = note === 1 ? "" : v < a.reponse ? a.feedback_bas : a.feedback_haut;
+      zone.replaceChildren(
+        retour(note === 1 ? "ok" : note > 0 ? "indice" : "ko", (note === 1 ? "Bonne estimation." : note > 0 ? "Proche." : "Écart important.") + " Vous avez estimé " + v + unite + " ; la valeur attendue est " + a.reponse + unite + ".", sens),
+        retour("", "Explication", a.explication + (a.source ? "\nSource : " + a.source : ""))
+      );
+      annoncer("Valeur attendue : " + a.reponse + unite);
+      finir(note);
+    });
+    return h("div", {}, [
+      h("label", { "for": id, classe: "legende", texte: a.question }),
+      h("p", { id: idAide, classe: "note", texte: "Faites glisser le curseur (ou utilisez les flèches du clavier), ou saisissez la valeur. Entre " + a.min + " et " + a.max + unite + "." }),
+      h("div", { classe: "curseur" }, [h("span", { classe: "borne", texte: a.min + unite }), curseur, h("span", { classe: "borne", texte: a.max + unite })]),
+      h("div", { classe: "actions" }, [affiche, champ, valider]),
+      zone,
+    ]);
+  }
+
+  function activiteDemonstration(a, finir) {
+    var racineEl = h("div", {});
+    var n = a.etapes.length;
+    function regarder(i) {
+      var e = a.etapes[i];
+      racineEl.replaceChildren(
+        h("p", { classe: "etiquette", texte: "Démonstration · étape " + (i + 1) + " sur " + n }),
+        i === 0 ? h("p", { texte: "Ce que l’expert va faire : " + a.objectif }) : null,
+        h("div", { classe: "situation" }, [h("b", { texte: e.action })]),
+        retour("", "Pourquoi", e.pourquoi),
+        h("div", { classe: "actions" }, [
+          i > 0 ? bouton("Étape précédente", "b2", function () { regarder(i - 1); }) : null,
+          i + 1 < n ? bouton("Étape suivante", "b1", function () { regarder(i + 1); }) : bouton("À vous de le refaire", "b1", function () { refaire(0, []); }),
+        ])
+      );
+      if (i) focaliser(racineEl);
+    }
+    function refaire(i, notes) {
+      if (i >= n) {
+        racineEl.replaceChildren(retour("ok", "Vous avez refait toute la procédure.", "Les étapes, dans l’ordre :\n" + a.etapes.map(function (e, k) { return (k + 1) + ". " + e.action; }).join("\n")));
+        finir(moyenne(notes)); focaliser(racineEl); return;
+      }
+      var e = a.etapes[i], aide = niveauAide(i, n);
+      var options = melange([{ texte: e.action, correct: true, feedback: e.pourquoi }].concat(e.distracteurs.filter(function (d) { return String(d).trim(); }).map(function (d) {
+        return { texte: d, correct: false, feedback: "Ce n’est pas ce que fait l’expert à cette étape." };
+      })), i + 1);
+      var q = questionChoix({ type: "unique", enonce: "Étape " + (i + 1) + " sur " + n + " : que faites-vous ?", choix: options, indice: aide === "sur-erreur" ? e.pourquoi : "", explication: aide === "aucune" ? e.pourquoi : "" }, 0, function (note) {
+        notes.push(note); suite.hidden = false;
+      });
+      var suite = h("div", { classe: "actions", hidden: true }, [bouton(i + 1 < n ? "Étape suivante" : "Terminer", "b1", function () { refaire(i + 1, notes); })]);
+      racineEl.replaceChildren(
+        h("p", { classe: "etiquette", texte: "À vous · " + (aide === "complete" ? "avec l’aide" : aide === "sur-erreur" ? "aide en cas d’erreur" : "sans aide") }),
+        aide === "complete" ? h("div", { classe: "encadre" }, [h("b", { texte: "Aide" }), paragraphes(e.pourquoi)]) : null,
+        q, suite
+      );
+      focaliser(racineEl);
+    }
+    regarder(0);
+    return racineEl;
+  }
+
+  function activiteSynthese(a, finir, ecran) {
+    var notes = notesLocales();
+    var idRecul = nouvelId("recul");
+    function texteComplet() {
+      return "Question de recul : " + a.question_recul + "\n" + recul.value + "\n\nPlan d’action\n" + a.plan_action.map(function (r, i) { return "- " + r.rubrique + " : " + champs[i].value; }).join("\n");
+    }
+    function memoriser() {
+      noterLocalement(ecran.id + ":recul", recul.value);
+      champs.forEach(function (c, i) { noterLocalement(ecran.id + ":plan:" + i, c.value); });
+      noterLocalement(ecran.id, texteComplet());
+    }
+    var recul = h("textarea", { id: idRecul, classe: "saisie courte", oninput: memoriser });
+    recul.value = notes[ecran.id + ":recul"] || "";
+    var champs = [];
+    var plan = h("fieldset", { classe: "plan" }, [h("legend", { texte: "Mon plan d’action" })].concat(a.plan_action.map(function (r, i) {
+      var id = nouvelId("plan"), idAide = nouvelId("aide");
+      var c = h("textarea", { id: id, classe: "saisie ligne", rows: "2", "aria-describedby": r.aide ? idAide : null, oninput: memoriser });
+      c.value = notes[ecran.id + ":plan:" + i] || "";
+      champs.push(c);
+      return h("div", { classe: "plan-ligne" }, [h("label", { "for": id, texte: r.rubrique }), r.aide ? h("p", { id: idAide, classe: "note", texte: r.aide }) : null, c]);
+    })));
+    return h("div", {}, [
+      h("label", { "for": idRecul, classe: "legende", texte: a.question_recul }),
+      recul,
+      h("h3", { texte: "Carte de synthèse" }),
+      h("dl", { classe: "carte-synthese" }, a.carte.reduce(function (l, c) { return l.concat([h("div", {}, [h("dt", { texte: c.notion }), h("dd", { texte: c.lien })])]); }, [])),
+      plan,
+      h("p", { classe: "note", texte: "Ce que vous écrivez reste sur cet ordinateur : rien n’est envoyé à la plateforme. Téléchargez votre plan d’action pour le garder." }),
+      h("div", { classe: "actions" }, [
+        bouton("Télécharger mon plan d’action", "b2", function () { memoriser(); telecharger("mon-plan-d-action.txt", ecran.titre + "\n\n" + texteComplet()); }),
+        bouton("J’ai terminé", "b1", function () { this.disabled = true; memoriser(); finir(null); annoncer("Synthèse terminée."); }),
+      ]),
+    ]);
+  }
+
+  function activiteMedia(a, finir) {
+    finir(null);
+    var lecteurMedia = null;
+    var M = C.medias || {};
+    var url = a.fichier ? (M.urls && M.urls[a.fichier]) || (M.base !== undefined ? M.base + encodeURIComponent(a.fichier) : "") : "";
+    if (url) {
+      var piste = null;
+      try { piste = URL.createObjectURL(new Blob([sousTitres(a.decoupage)], { type: "text/vtt" })); } catch (e) { piste = null; }
+      lecteurMedia = h(a.nature === "audio" ? "audio" : "video", { controls: true, preload: "metadata", src: url, classe: "lecteur-media", "aria-label": a.titre }, [
+        piste && a.decoupage.length ? h("track", { kind: "subtitles", srclang: "fr", label: "Français", src: piste, "default": true }) : null,
+      ]);
+    }
+    return h("div", {}, [
+      h("h3", { texte: a.titre }),
+      lecteurMedia || h("p", { classe: C.apercu ? "media" : "note", texte: C.apercu ? "Média pas encore déposé (aperçu seulement) : voici son script et sa transcription." : "Le média n’est pas disponible : sa transcription complète est ci-dessous." }),
+      a.nature === "video" && a.alternative ? h("div", { classe: "encadre" }, [h("b", { texte: "Ce que montre la vidéo" }), paragraphes(a.alternative)]) : null,
+      h("details", { classe: "transcription", open: !lecteurMedia }, [h("summary", { texte: "Transcription" }), paragraphes(a.transcription)]),
+      C.apercu && !a.fichier ? h("details", { classe: "transcription" }, [h("summary", { texte: "Script à tourner (aperçu seulement)" }), paragraphes(a.script)]) : null,
+    ]);
+  }
+
+  var ACTIVITES = {
+    qcm: activiteQcm, trous: activiteTrous, branches: activiteBranches, decisions: activiteDecisions, erreurs: activiteErreurs, tri: activiteTri,
+    production: activiteProduction, information: activiteInformation, zones: activiteZones, curseur: activiteCurseur,
+    demonstration: activiteDemonstration, synthese: activiteSynthese, media: activiteMedia,
+  };
 
   /* ------------------------------------------------------------ pages */
 
@@ -563,7 +759,7 @@
       h("h2", { texte: e.titre }),
       paragraphes(e.contenu, "contenu"),
     ];
-    if (e.medias && C.apercu) bloc.push(h("div", { classe: "media" }, [h("b", { texte: "Média à produire (aperçu seulement) : " }), e.medias]));
+    if (e.medias && C.apercu && !(e.activite && e.activite.genre === "media")) bloc.push(h("div", { classe: "media" }, [h("b", { texte: "Média à produire (aperçu seulement) : " }), e.medias]));
     if (e.activite && ACTIVITES[e.activite.genre]) {
       var deja = etat.r[n];
       bloc.push(h("div", { classe: "activite" }, [

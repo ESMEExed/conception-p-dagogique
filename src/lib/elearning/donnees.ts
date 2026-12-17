@@ -10,6 +10,7 @@ import {
 } from "./regles";
 import type { FormationConcurrente } from "./benchmark";
 import type { Cadrage } from "./prompts";
+import type { Relecture } from "./relecture";
 import type { Ecran, Storyboard } from "./storyboard";
 import { assemblerCours, type CoursLecteur } from "./lecteur";
 import { mentions as mentionsLegales } from "@/lib/programmes";
@@ -20,7 +21,7 @@ export async function reglagesElearning(supabase: SupabaseClient): Promise<Regla
 }
 
 export type Generation = {
-  tache: "recommandation" | "benchmark" | "transposition" | "proposition" | "storyboard" | "production";
+  tache: "recommandation" | "benchmark" | "transposition" | "proposition" | "storyboard" | "production" | "relecture";
   libelle: string;
   statut: "en_cours" | "pret" | "echec";
   message?: string;
@@ -66,6 +67,8 @@ export type Elearning = {
   statut: StatutElearning;
   validations: Partial<Record<"transposition" | "storyboard" | "controle", Validation>>;
   generation: Generation | null;
+  /** Relecture critique par l'IA (étape « Contrôle et export »). */
+  relecture: Relecture | null;
   cree_par: string | null;
   created_at: string;
   updated_at: string;

@@ -12,10 +12,16 @@ type Chemin = (string | number)[];
 type Json = unknown;
 
 /** Champs longs (zone de texte) ; les autres tiennent sur une ligne. */
-const LONGS = new Set(["situation", "contenu", "texte", "feedback", "explication", "bilan", "modele", "exemple_expert", "enonce", "consigne", "a_retenir", "question", "indice", "indicateur"]);
+const LONGS = new Set([
+  "situation", "contenu", "texte", "feedback", "explication", "bilan", "modele", "exemple_expert", "enonce", "consigne", "a_retenir", "question", "indice", "indicateur",
+  "detail", "feedback_bas", "feedback_haut", "action", "pourquoi", "question_recul", "lien", "aide", "script", "transcription", "alternative",
+]);
+/** Nombres entiers positifs (rang) ; les autres (curseur, temps des sous-titres) acceptent les décimales. */
+const ENTIERS = new Set(["rang"]);
 const CHOIX_FIXES: Record<string, { valeur: string; libelle: string }[]> = {
   type: [{ valeur: "unique", libelle: "Choix unique" }, { valeur: "multiple", libelle: "Choix multiple" }],
   mode: [{ valeur: "categories", libelle: "Tri dans des catégories" }, { valeur: "ordre", libelle: "Remise en ordre" }],
+  nature: [{ valeur: "video", libelle: "Vidéo" }, { valeur: "audio", libelle: "Audio" }],
 };
 
 function fixer(obj: Json, chemin: Chemin, valeur: Json): Json {
@@ -59,7 +65,7 @@ export function EditeurActivite({ id, ecranId, activite }: { id: string; ecranId
           <legend className="px-1 text-sm font-extrabold text-nuit">{court}</legend>
           <ol className="space-y-3">
             {v.map((x, i) => {
-              const nom = nomElement(liste, i);
+              const nom = nomElement(liste, i, String(racine.genre));
               const base = [...noms.slice(0, -1), nom];
               const bouger = (d: number) => {
                 const l = [...v];
@@ -84,9 +90,9 @@ export function EditeurActivite({ id, ecranId, activite }: { id: string; ecranId
           <button
             type="button"
             className="mt-2 text-sm font-semibold text-bleu underline"
-            onClick={() => maj(chemin, [...v, dansBranche ? modeleChoixBranche() : modeleElement(liste)])}
+            onClick={() => maj(chemin, [...v, dansBranche ? modeleChoixBranche() : modeleElement(liste, String(racine.genre))])}
           >
-            Ajouter : {nomElement(liste, v.length).replace(/ \d+$/, "").toLowerCase()}
+            Ajouter : {nomElement(liste, v.length, String(racine.genre)).replace(/ \d+$/, "").toLowerCase()}
           </button>
         </fieldset>
       );
@@ -110,11 +116,24 @@ export function EditeurActivite({ id, ecranId, activite }: { id: string; ecranId
       );
     }
     if (typeof v === "number") {
+      const entier = ENTIERS.has(cle);
       return (
         <label className="block">
           {etiquette}
-          <input type="number" min={0} className={`${champ} w-24`} value={v} aria-label={libelle} onChange={(e) => maj(chemin, Math.max(0, Math.round(Number(e.target.value) || 0)))} />
+          <input
+            type="number" min={entier ? 0 : undefined} step={entier ? 1 : "any"} className={`${champ} w-28`} value={v} aria-label={libelle}
+            onChange={(e) => { const n = Number(e.target.value) || 0; maj(chemin, entier ? Math.max(0, Math.round(n)) : n); }}
+          />
         </label>
+      );
+    }
+    if (cle === "fichier") {
+      // Rempli par le dépôt du média (sous l'activité), jamais à la main
+      return (
+        <p className="text-sm">
+          {etiquette}
+          {v ? <span className="font-semibold">{String(v)}</span> : <span className="text-texte">Aucun fichier : déposez le média ci-dessous.</span>}
+        </p>
       );
     }
     const options = CHOIX_FIXES[cle] ?? (cle === "vers" || cle === "depart" ? cibles.map((c) => ({ valeur: c, libelle: c })) : cle === "categorie" && racine.mode !== "ordre" ? categories.map((c) => ({ valeur: c, libelle: c })) : null);

@@ -3,6 +3,8 @@ import { supabaseServeur } from "@/lib/supabase/server";
 import { chargerCoursLecteur, reglagesElearning } from "@/lib/elearning/donnees";
 import { moduleVisible } from "@/lib/elearning/regles";
 import { pageLecteur } from "@/lib/elearning/lecteur";
+import { cspLecteur } from "@/lib/elearning/medias";
+import { origineMedias, urlsMedias } from "@/lib/elearning/medias-serveur";
 
 /**
  * Aperçu de travail du module e-learning, dans le vrai lecteur (le même que dans le paquet
@@ -18,13 +20,14 @@ export async function GET(_: Request, { params }: RouteContext<"/api/elearning/[
   if (!moduleVisible(await reglagesElearning(supabase), profil.role)) return new Response("Introuvable", { status: 404 });
   const cours = await chargerCoursLecteur(supabase, id, { apercu: true });
   if (!cours) return new Response("Introuvable", { status: 404 });
+  cours.medias = { urls: await urlsMedias(supabase, id, cours) };
   return new Response(pageLecteur(cours, "/elearning-lecteur/"), {
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "private, no-store",
       "x-robots-tag": "noindex",
-      // Le lecteur n'a besoin que de ses propres fichiers : aucune ressource externe.
-      "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'none'",
+      // Le lecteur n’a besoin que de ses propres fichiers (et des médias déposés, par lien signé).
+      "content-security-policy": cspLecteur(origineMedias()),
     },
   });
 }

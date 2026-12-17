@@ -131,6 +131,78 @@ export const ACTIVITES: Record<Genre, Activite> = {
     points_cles: ["Les critères de jugement orientent la réponse.", "Le délai de questions est court : anticipez."],
     a_retenir: "Lisez le règlement de consultation avant le cahier des charges.",
   },
+  zones: {
+    genre: "zones",
+    consigne: "Ouvrez chaque partie du règlement de consultation.",
+    schema: "Règlement de consultation (structure type)",
+    zones: [
+      { libelle: "Objet du marché", detail: "Ce qui est acheté : vérifiez que c’est bien votre métier." },
+      { libelle: "Critères de jugement", detail: "Leur pondération dit où mettre l’effort." },
+      { libelle: "Date limite", detail: "Une offre reçue après l’heure n’est pas ouverte." },
+    ],
+    questions: [
+      {
+        type: "unique",
+        enonce: "Quelle partie lisez-vous pour savoir où mettre l’effort ?",
+        choix: [
+          { texte: "Les critères de jugement", correct: true, feedback: "Oui : la pondération oriente la réponse." },
+          { texte: "L’objet du marché", correct: false, feedback: "Il dit quoi, pas comment vous serez noté." },
+        ],
+        indice: "Pensez à la notation.",
+        explication: "Les critères et leur pondération orientent l’effort.",
+      },
+    ],
+  },
+  curseur: {
+    genre: "curseur",
+    question: "Quelle part de la note pèse en général la valeur technique dans ce type de marché ?",
+    min: 0,
+    max: 100,
+    pas: 5,
+    unite: "%",
+    reponse: 60,
+    tolerance: 10,
+    feedback_bas: "Sous-estimer la valeur technique conduit à tout miser sur le prix.",
+    feedback_haut: "Le prix garde un poids réel : ne le négligez pas.",
+    explication: "Dans le cas étudié, le règlement fixe 60 % pour la valeur technique.",
+    source: "Règlement de consultation du cas fictif",
+  },
+  demonstration: {
+    genre: "demonstration",
+    objectif: "Préparer une décision go / no-go en quatre gestes.",
+    etapes: [
+      { action: "Lire le règlement de consultation", pourquoi: "Il fixe les règles du jeu.", distracteurs: ["Ouvrir directement le bordereau des prix"] },
+      { action: "Lister les exigences bloquantes", pourquoi: "Une seule suffit à écarter l’offre.", distracteurs: ["Compter les pages du dossier"] },
+      { action: "Chiffrer le risque principal", pourquoi: "La décision se prend sur des faits.", distracteurs: ["Demander l’avis du commercial"] },
+    ],
+  },
+  synthese: {
+    genre: "synthese",
+    question_recul: "Qu’est-ce qui vous a fait changer d’avis pendant ce module ?",
+    carte: [
+      { notion: "Critères de jugement", lien: "Ils orientent l’effort de rédaction." },
+      { notion: "Go / no-go", lien: "Il se décide avec les critères et le risque chiffré." },
+      { notion: "Mémoire technique", lien: "Il répond point par point aux critères." },
+    ],
+    plan_action: [
+      { rubrique: "Action", aide: "Ex. : relire le prochain règlement avec la grille." },
+      { rubrique: "Échéance", aide: "Ex. : avant la fin du mois." },
+      { rubrique: "Indicateur", aide: "Ex. : grille remplie pour chaque consultation." },
+    ],
+  },
+  media: {
+    genre: "media",
+    nature: "video",
+    titre: "Le témoignage d’une acheteuse (fictif)",
+    script: "Une acheteuse fictive explique ce qu’elle regarde en premier dans une offre.",
+    decoupage: [
+      { debut: 0, fin: 6, texte: "Bonjour, je lis chaque offre avec la grille de notation." },
+      { debut: 6, fin: 12, texte: "Ce qui fait la différence, c’est la réponse point par point." },
+    ],
+    transcription: "Bonjour, je lis chaque offre avec la grille de notation. Ce qui fait la différence, c’est la réponse point par point.",
+    alternative: "Une femme assise à un bureau parle face caméra, un dossier ouvert devant elle.",
+    fichier: "",
+  },
 };
 
 /** Ordre de remise en ordre (variante du tri). */

@@ -29,6 +29,8 @@ export type CoursLecteur = {
   seuil: number;
   essais: number;
   apercu: boolean;
+  /** Médias déposés : adresses signées (aperçu) ou dossier du paquet (« medias/ »). */
+  medias?: { base?: string; urls?: Record<string, string> };
   modules: { titre: string; objectif_operationnel: string; rappel_actif: string; production: string; duree_min: number; ecrans: EcranLecteur[] }[];
 };
 
@@ -71,7 +73,7 @@ export function assemblerCours(args: {
           evaluation: e.contenu.evaluation,
           medias: e.contenu.medias,
           activite,
-          notee: Boolean(activite && estNotee(activite.genre)),
+          notee: Boolean(activite && estNotee(activite)),
         };
       }),
     };

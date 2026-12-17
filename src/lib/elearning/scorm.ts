@@ -55,8 +55,8 @@ export function controlesExport(c: CoursLecteur): ControleExport[] {
   if (sans.length) res.push({ niveau: "avertissement", message: `${sans.length} écran(s) sans activité produite (${sans.slice(0, 5).map((e) => e.ident).join(", ")}${sans.length > 5 ? "…" : ""}) : ils s’afficheront sans exercice.` });
   if (!ecrans.some((e) => e.notee)) res.push({ niveau: "avertissement", message: "Aucune activité notée : la plateforme recevra « terminé » (completed), sans score." });
   if (!c.assistance.technique && !c.assistance.pedagogique) res.push({ niveau: "avertissement", message: "Assistance technique et pédagogique à renseigner avant la mise en ligne (l’accueil l’indique sinon)." });
-  const medias = ecrans.filter((e) => e.medias.trim());
-  if (medias.length) res.push({ niveau: "avertissement", message: `${medias.length} média(s) prévus au storyboard ne sont pas encore produits : ils n’apparaissent pas dans le paquet.` });
+  const medias = ecrans.filter((e) => e.medias.trim() && !(e.activite?.genre === "media" && e.activite.fichier));
+  if (medias.length) res.push({ niveau: "avertissement", message: `${medias.length} écran(s) prévoient un média au storyboard sans fichier déposé : seuls le script et la transcription figurent dans le paquet.` });
   return res;
 }
 
