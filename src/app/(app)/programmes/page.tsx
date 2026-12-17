@@ -4,6 +4,7 @@ import { supabaseServeur } from "@/lib/supabase/server";
 import { estEquipe } from "@/lib/roles";
 import { Carte, EnTete, LIBELLES_STATUTS, Pastille } from "@/components/ui";
 import { AllerAFormation, SupprimerFormation } from "./outils-liste";
+import { correspondEtat, estEtatFormation, ETATS_FORMATION } from "@/lib/etat-formation";
 
 type Ligne = {
   id: string;
@@ -26,6 +27,8 @@ export default async function PageFormations({ searchParams }: PageProps<"/progr
   const type = un(filtres.type);
   const domaine = un(filtres.domaine);
   const q = un(filtres.q).trim();
+  const etatDemande = un(filtres.etat);
+  const etat = estEtatFormation(etatDemande) ? etatDemande : "";
 
   const supabase = await supabaseServeur();
   const [{ data }, { data: familles }] = await Promise.all([
@@ -38,12 +41,14 @@ export default async function PageFormations({ searchParams }: PageProps<"/progr
   const toutes = (data ?? []) as unknown as Ligne[];
   const formations = toutes.filter(
     (f) =>
+      correspondEtat(f.statut, etat) &&
       (!type || f.dispositifs.includes(type)) &&
       (!domaine || f.thematiques?.famille === domaine) &&
       (!q || sansAccent(`${f.ref ?? ""} ${f.titre}`).includes(sansAccent(q))),
   );
   const equipe = estEquipe(profil.role);
-  const filtre = Boolean(type || domaine || q);
+  const filtre = Boolean(etat || type || domaine || q);
+  const nombre = (e: (typeof ETATS_FORMATION)[number][0]) => toutes.filter((f) => correspondEtat(f.statut, e)).length;
 
   return (
     <>
@@ -67,7 +72,19 @@ export default async function PageFormations({ searchParams }: PageProps<"/progr
       />
 
       <Carte className="mb-6">
-        <form className="grid items-end gap-4 md:grid-cols-2 xl:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto]" role="search" aria-label="Rechercher une formation">
+        <form className="flex flex-wrap items-end gap-x-6 gap-y-4" role="search" aria-label="Rechercher une formation">
+          <fieldset>
+            <legend className="mb-1 text-sm font-semibold">État</legend>
+            <div className="flex gap-1">
+              {ETATS_FORMATION.map(([v, l]) => (
+                <label key={v} className="flex cursor-pointer items-center gap-1.5 rounded-full border border-gris bg-white px-4 py-2 text-sm font-semibold has-[:checked]:border-bleu has-[:checked]:bg-bleu has-[:checked]:text-white">
+                  <input type="radio" name="etat" value={v} defaultChecked={etat === v} className="sr-only" />
+                  {l}
+                  <span className="text-xs font-normal opacity-75" aria-hidden="true">{nombre(v)}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <fieldset>
             <legend className="mb-1 text-sm font-semibold">Type</legend>
             <div className="flex gap-1">
@@ -79,11 +96,11 @@ export default async function PageFormations({ searchParams }: PageProps<"/progr
               ))}
             </div>
           </fieldset>
-          <label className="flex flex-col gap-1 text-sm font-semibold">
+          <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm font-semibold">
             Nom de la formation
             <input type="search" name="q" defaultValue={q} placeholder="Tapez un nom ou une référence" className={`${champ} font-normal`} />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-semibold">
+          <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm font-semibold">
             Domaine
             <select name="domaine" defaultValue={domaine} className={`${champ} font-normal`}>
               <option value="">Tous les domaines</option>

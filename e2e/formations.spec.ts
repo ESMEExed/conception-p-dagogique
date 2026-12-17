@@ -1,4 +1,4 @@
-// Formations : liste filtrable (inter/intra, nom, domaine), accès direct, suppression ;
+// Formations : liste filtrable (en conception/publiées, inter/intra, nom, domaine), accès direct, suppression ;
 // fiche en rubriques (fiche, déroulé, support de cours, exercices) ; support prêt
 // téléchargeable ; dépôt de ses propres fichiers.
 import { test, expect } from "@playwright/test";
@@ -35,10 +35,25 @@ test("la liste des formations se filtre par type et par nom, et mène à une for
   await page.getByRole("button", { name: "Filtrer" }).click();
   await expect(page.getByRole("link", { name: "E2E Formation intra à supprimer" })).toBeVisible();
   await expect(page.getByRole("link", { name: "E2E Formation prompt engineering" })).toHaveCount(0);
-  await page.getByRole("radio", { name: "Toutes", exact: true }).check({ force: true });
+  await page.getByRole("group", { name: "Type" }).getByRole("radio", { name: "Toutes", exact: true }).check({ force: true });
   await page.getByRole("button", { name: "Filtrer" }).click();
   await expect(page.getByRole("link", { name: "E2E Formation prompt engineering" })).toBeVisible();
-  await page.screenshot({ path: "docs/captures/formations-liste.png", fullPage: true });
+
+  // État : en conception ou publiées
+  await service.from("programmes").update({ statut: "publie" }).eq("id", id);
+  await page.getByRole("radio", { name: "Publiées", exact: true }).check({ force: true });
+  await page.getByRole("button", { name: "Filtrer" }).click();
+  await expect(page).toHaveURL(/etat=publiee/);
+  await expect(page.getByRole("link", { name: "E2E Formation prompt engineering" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "E2E Formation intra à supprimer" })).toHaveCount(0);
+  await page.getByRole("radio", { name: "En conception", exact: true }).check({ force: true });
+  await page.getByRole("button", { name: "Filtrer" }).click();
+  await expect(page.getByRole("link", { name: "E2E Formation intra à supprimer" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "E2E Formation prompt engineering" })).toHaveCount(0);
+  await page.screenshot({ path: "docs/captures/formations-etat.png", fullPage: true, animations: "disabled" });
+  await service.from("programmes").update({ statut: "brouillon" }).eq("id", id);
+  await page.goto("/programmes?q=e2e%20formation");
+  await page.screenshot({ path: "docs/captures/formations-liste.png", fullPage: true, animations: "disabled" });
 });
 
 test("une formation se supprime après confirmation", async ({ page }) => {
