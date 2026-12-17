@@ -78,7 +78,7 @@ Avant la première saisie, corriger les validations de données du tableau : à 
 
 - [ ] Aucun code client dans la colonne Code
 - [ ] Aucun code en double dans la colonne Code
-- [ ] Numéros après le X dans l’ordre, sans trou non expliqué
+- [ ] Numéros après le X dans l’ordre (les trous anciens, comme X3 à X20 en IA 100, ne sont pas comblés)
 - [ ] Client libellé selon la convention Inter ou Intra
 - [ ] Intitulé et durée identiques à la fiche programme
 - [ ] Code ESME présent sur la fiche
@@ -88,10 +88,10 @@ Avant la première saisie, corriger les validations de données du tableau : à 
 
 ## Points à faire valider
 
-Ces choix fixent la règle pour toutes les formations à venir. Tant qu’ils ne sont pas tranchés, présente-les comme ouverts et renvoie vers la direction (Hervé Jacques) ou la responsable pédagogique et opérations (Yousra Ouaaddi).
+Ces choix fixent la règle pour toutes les formations à venir. Tant qu’un point n’est pas tranché, présente-les comme ouverts et renvoie vers la direction (Hervé Jacques) ou la responsable pédagogique et opérations (Yousra Ouaaddi).
 
 1. **Choix du code de base** : reprendre le code du client, ou retenir la formation ESME la plus proche par le contenu ?
-2. **Modules d’une formation spécifique** : quel format ? Le tableau contient déjà IA 100X21 à IA 100X27, qu’on peut lire comme des déclinaisons de IA 100X2.
+2. **Tranché (décembre 2026) : numérotation « plus grand numéro + 1 »**. IA 100X21 à IA 100X27 sont des codes comme les autres, pas des déclinaisons de IA 100X2 : le prochain code de base IA 100 est IA 100X28. On ne comble pas les numéros manquants (X3 à X20). Forge applique cette règle.
 3. **Nouvelles colonnes « Code client » et « Parcours / ordre »** : à ajouter, ou ces informations vont-elles en Observation ?
 4. **Ordre de programmation** : simple ordre du calendrier des sessions, ou prérequis obligatoire entre formations ?
 5. **Arborescence des fiches sur le drive** : la convention Spécifiques / NOM CLIENT / Inter ou Intra convient-elle ?
