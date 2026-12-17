@@ -25,11 +25,13 @@ export async function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/connexion";
     url.search = "";
+    // Autorisation de Claude (OAuth) : on y revient après la connexion
+    if (chemin === "/oauth/autoriser") url.searchParams.set("suivant", `${chemin}${request.nextUrl.search}`);
     return NextResponse.redirect(url);
   }
   return response;
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|logo-esme-exed.png|api/mcp|api/cron).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|logo-esme-exed.png|api/mcp|api/cron|api/oauth|\\.well-known).*)"],
 };

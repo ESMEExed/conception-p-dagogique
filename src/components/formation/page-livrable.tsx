@@ -6,7 +6,8 @@ import { chargerFiche } from "@/lib/programmes";
 import { estEquipe } from "@/lib/roles";
 import { peutEditer } from "@/lib/edition";
 import { iaConfiguree } from "@/lib/ia/client";
-import { chargerLivrables, derouleDeReference, interrompue, type Livrable } from "@/lib/livrables/livrables";
+import { chargerLivrables, derouleDeReference, interrompue, REDACTION_CLAUDE_AI, type Livrable } from "@/lib/livrables/livrables";
+import { RedactionClaudeAi } from "./redaction-claude-ai";
 import { planLivrable } from "@/lib/livrables/plan";
 import { fichiersDeposes, type RubriqueFichier } from "@/lib/livrables/fichiers";
 import type { TypeLivrable } from "@/lib/livrables/schemas";
@@ -60,6 +61,7 @@ export async function PageLivrable({ id, rubrique, titre, presentation, types, l
   const final = fichiers.find((f) => f.final);
   const sources = rubrique === "support" ? fichiers.filter((f) => extensionSource(f.nom)).map((f) => ({ id: f.id, nom: f.nom })) : [];
   const source = miens.find((l) => l.source)?.source;
+  const viaClaudeAi = enCours.length > 0 && enCours.every((l) => l.modele === REDACTION_CLAUDE_AI);
 
   return (
     <>
@@ -92,7 +94,8 @@ export async function PageLivrable({ id, rubrique, titre, presentation, types, l
               {plan.length > 0 && <p className="mt-2 text-sm font-semibold text-bleu">{estimation(plan)}</p>}
 
               <div className="mt-5">
-                {enCours.length > 0 && !bloque ? (
+                {viaClaudeAi && <div className="mb-5"><SuiviGeneration id={id} faites={faites} total={total} libelle={libelle} viaClaudeAi /></div>}
+                {enCours.length > 0 && !bloque && !viaClaudeAi ? (
                   <SuiviGeneration id={id} faites={faites} total={total} libelle={libelle} />
                 ) : (
                   <>
@@ -158,6 +161,13 @@ export async function PageLivrable({ id, rubrique, titre, presentation, types, l
               </div>
             </div>
           </Carte>
+          {equipe && (
+            <RedactionClaudeAi
+              reference={p.ref ?? p.fiche.titre}
+              rubrique={rubrique}
+              sources={sources}
+            />
+          )}
           {pret && <Carte><h2 className="text-lg font-extrabold text-bleu">Aperçu du contenu</h2><div className="mt-3">{apercu(livrables)}</div></Carte>}
         </div>
         <Carte className="h-fit xl:sticky xl:top-6">

@@ -13,6 +13,12 @@ const OUTILS = [
   ["create_programme_from_table", "Créer des brouillons depuis un tableau (aperçu, puis création)", "équipe"],
   ["add_idee", "Ajouter une idée, avec règles d’exclusion et note /100", "équipe"],
   ["search_veille", "Chercher dans la veille, chaque fait avec son URL", "lecture"],
+  ["preparer_redaction_livrable", "Préparer la rédaction d’un support, d’une fiche mémo ou d’exercices (règles ESME, plan, consignes)", "équipe"],
+  ["enregistrer_partie_livrable", "Enregistrer une partie rédigée : Forge fabrique les fichiers ESME", "équipe"],
+  ["lire_deroule", "Lire le déroulé pédagogique de référence", "lecture"],
+  ["modifier_deroule", "Enregistrer un déroulé retravaillé", "équipe"],
+  ["lire_rubriques_fiche", "Lire les rubriques de la fiche en texte", "lecture"],
+  ["modifier_rubrique_fiche", "Réécrire une rubrique de la fiche (nouvelle version)", "équipe"],
 ] as const;
 
 const date = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Paris" });
@@ -36,7 +42,7 @@ export default async function PageAccesClaude() {
     <>
       <EnTete
         titre="Accès Claude (MCP)"
-        sousTitre="Branchez Claude sur ESME Forge : il peut lire les programmes et la veille, créer des brouillons et ajouter des idées, avec exactement vos droits."
+        sousTitre="Branchez Claude sur ESME Forge : il peut lire les programmes et la veille, rédiger supports, exercices, déroulés et fiches avec votre abonnement Claude, créer des brouillons et ajouter des idées, avec exactement vos droits."
       />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-6">
@@ -72,8 +78,13 @@ export default async function PageAccesClaude() {
             <p className="mt-3 text-sm text-texte">Transport HTTP (Streamable HTTP), en-tête <code>Authorization: Bearer &lt;jeton&gt;</code>.</p>
             <h3 className="mt-4 font-bold">Claude Code</h3>
             <p className="text-sm text-texte">La commande à copier est affichée à la création du jeton.</p>
-            <h3 className="mt-4 font-bold">Claude.ai (connecteur partagé)</h3>
-            <p className="text-sm text-texte">Les connecteurs de claude.ai demandent une connexion OAuth, prévue dans une version ultérieure : en attendant, utilisez Claude Code ou un client MCP qui accepte un en-tête d’autorisation.</p>
+            <h3 className="mt-4 font-bold">claude.ai (avec votre abonnement)</h3>
+            <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm text-texte">
+              <li>Dans claude.ai : <strong>Paramètres › Connecteurs › Ajouter un connecteur personnalisé</strong>.</li>
+              <li>Nom : « ESME Forge » ; adresse : celle ci-dessus.</li>
+              <li>Cliquez <strong>Se connecter</strong> : ESME Forge vous demande d’autoriser Claude avec votre compte.</li>
+            </ol>
+            <p className="mt-2 text-sm text-texte">Le connecteur apparaît alors dans « Mes jetons » (valable 90 jours, révocable). Dans une formation, onglet Support de cours ou Exercices, « Copier la demande » donne le texte à coller dans claude.ai.</p>
           </Carte>
           <Carte>
             <h2 className="mb-2 font-extrabold text-bleu">Outils disponibles</h2>

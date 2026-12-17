@@ -8,27 +8,13 @@ import { aReprendre, chargerLivrables, ouvrirLivrables } from "@/lib/livrables/l
 import { poursuivreEnArrierePlan } from "@/lib/livrables/arriere-plan";
 import { RUBRIQUES_FICHIERS, cheminFichier, nomFichierValide, type RubriqueFichier } from "@/lib/livrables/fichiers";
 import type { TypeLivrable } from "@/lib/livrables/schemas";
-import { ErreurSource, lireSupport, MODES_SOURCE, type ModeSource, type SourceSupport } from "@/lib/livrables/source";
+import type { ModeSource, SourceSupport } from "@/lib/livrables/source";
+import { supportDuFormateur } from "@/lib/livrables/source-depot";
 
 const uuid = z.uuid();
 
 function chemins(id: string) {
   for (const s of ["", "/support", "/exercices", "/deroule"]) revalidatePath(`/programmes/${id}${s}`);
-}
-
-/** Lit le support déposé par le formateur, base de la génération. */
-async function supportDuFormateur(supabase: Awaited<ReturnType<typeof supabaseServeur>>, id: string, base: { fichierId: string; mode: ModeSource }): Promise<SourceSupport | { erreur: string }> {
-  if (!uuid.safeParse(base.fichierId).success || !MODES_SOURCE.includes(base.mode)) return { erreur: "Support du formateur introuvable." };
-  const { data: f } = await supabase.from("programme_fichiers").select("id, nom, chemin").eq("id", base.fichierId).eq("programme_id", id).maybeSingle();
-  if (!f) return { erreur: "Support du formateur introuvable." };
-  const { data: blob, error } = await supabase.storage.from("livrables").download(f.chemin);
-  if (error || !blob) return { erreur: "Le support du formateur n’a pas pu être lu dans le stockage." };
-  try {
-    const { diapos } = await lireSupport(f.nom, new Uint8Array(await blob.arrayBuffer()));
-    return { fichier_id: f.id, nom: f.nom, mode: base.mode, diapos };
-  } catch (e) {
-    return { erreur: e instanceof ErreurSource ? e.message : "Lecture du support impossible." };
-  }
 }
 
 /**

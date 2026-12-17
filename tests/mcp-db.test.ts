@@ -1,5 +1,5 @@
 // Étape 7 : serveur MCP contre la base locale. Jetons (hash, révocation, expiration),
-// session au nom du propriétaire (RLS), et les cinq outils appelés par un vrai client MCP.
+// session au nom du propriétaire (RLS), et les outils appelés par un vrai client MCP.
 // Prérequis : Supabase local démarré, migrations appliquées, `npm run seed:dev`.
 import { connecter, service } from "./helpers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -105,9 +105,12 @@ describe("outils MCP (client MCP réel)", () => {
     client = await clientMcp(jetons.concepteur);
   });
 
-  it("expose les cinq outils avec leurs schémas", async () => {
+  it("expose les onze outils avec leurs schémas", async () => {
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(["add_idee", "create_programme_from_table", "get_programme", "list_programmes", "search_veille"]);
+    expect(tools.map((t) => t.name).sort()).toEqual([
+      "add_idee", "create_programme_from_table", "enregistrer_partie_livrable", "get_programme", "lire_deroule", "lire_rubriques_fiche",
+      "list_programmes", "modifier_deroule", "modifier_rubrique_fiche", "preparer_redaction_livrable", "search_veille",
+    ]);
     const add = tools.find((t) => t.name === "add_idee")!;
     expect(add.inputSchema.required).toEqual(expect.arrayContaining(["titre", "catalogue", "enjeu", "secteur"]));
     expect(tools.find((t) => t.name === "search_veille")!.annotations?.readOnlyHint).toBe(true);

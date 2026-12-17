@@ -4,7 +4,8 @@ import { FormulaireLien, FormulaireMotDePasse } from "./formulaire";
 import { connexionParLienActive } from "@/lib/mot-de-passe";
 
 export default async function PageConnexion({ searchParams }: PageProps<"/connexion">) {
-  const { erreur, mode } = await searchParams;
+  const { erreur, mode, suivant } = await searchParams;
+  const retour = typeof suivant === "string" && suivant.startsWith("/oauth/autoriser?") ? suivant : undefined;
   const lienActif = connexionParLienActive();
   const parLien = lienActif && mode === "lien";
   return (
@@ -34,7 +35,10 @@ export default async function PageConnexion({ searchParams }: PageProps<"/connex
               Ce lien n’est plus valide. Demandez-en un nouveau.
             </p>
           )}
-          {parLien ? <FormulaireLien /> : <FormulaireMotDePasse />}
+          {retour && (
+            <p className="mb-4 rounded-xl bg-bleu/10 p-3 text-sm text-nuit">Connectez-vous pour autoriser Claude à accéder à ESME Forge.</p>
+          )}
+          {parLien ? <FormulaireLien /> : <FormulaireMotDePasse suivant={retour} />}
           {lienActif && (
             <Link href={parLien ? "/connexion" : "/connexion?mode=lien"} className="mt-4 inline-block text-sm font-semibold text-bleu underline-offset-4 hover:underline">
               {parLien ? "Se connecter avec un mot de passe" : "Recevoir plutôt un lien par e-mail"}

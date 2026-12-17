@@ -104,19 +104,24 @@ const ETAPES_MESSAGE = [
  * Suivi en direct d'une génération : barre de progression par partie, messages qui
  * défilent, rafraîchissement automatique et reprise si la rédaction s'est interrompue.
  */
-export function SuiviGeneration({ id, faites, total, libelle }: { id: string; faites: number; total: number; libelle: string }) {
+export function SuiviGeneration({ id, faites, total, libelle, viaClaudeAi = false }: { id: string; faites: number; total: number; libelle: string; viaClaudeAi?: boolean }) {
   const router = useRouter();
   const [tic, setTic] = useState(0);
   useEffect(() => {
     const rafraichir = setInterval(() => router.refresh(), 5000);
     const message = setInterval(() => setTic((t) => t + 1), 4000);
-    const reprise = setInterval(() => void reprendreLivrables(id), 30000);
-    return () => [rafraichir, message, reprise].forEach(clearInterval);
-  }, [id, router]);
+    // Rédaction depuis claude.ai : jamais reprise ici avec la clé API
+    const reprise = viaClaudeAi ? undefined : setInterval(() => void reprendreLivrables(id), 30000);
+    return () => [rafraichir, message, reprise].forEach((t) => t && clearInterval(t));
+  }, [id, router, viaClaudeAi]);
   const pct = Math.round((faites / Math.max(1, total)) * 100);
   return (
     <div className="rounded-2xl border-2 border-rose/60 bg-gradient-to-br from-white to-creme p-5">
-      <AttenteEsme compact message={`${libelle} en cours de génération`} detail={ETAPES_MESSAGE[tic % ETAPES_MESSAGE.length]} />
+      <AttenteEsme
+        compact
+        message={viaClaudeAi ? `${libelle} en cours de rédaction dans claude.ai` : `${libelle} en cours de génération`}
+        detail={viaClaudeAi ? "Chaque partie apparaît ici dès que Claude l’enregistre, depuis votre conversation." : ETAPES_MESSAGE[tic % ETAPES_MESSAGE.length]}
+      />
       <div className="mt-4" aria-label={`Progression : ${faites} partie(s) sur ${total}`}>
         <div className="flex justify-between text-sm font-semibold text-texte">
           <span>{faites} / {total} partie{total > 1 ? "s" : ""} rédigée{faites > 1 ? "s" : ""}</span>
@@ -125,7 +130,11 @@ export function SuiviGeneration({ id, faites, total, libelle }: { id: string; fa
         <div className="mt-1.5 h-3 overflow-hidden rounded-full bg-gris/60">
           <div className="barre-ia h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.max(6, pct)}%` }} />
         </div>
-        <p className="mt-2 text-xs text-texte">Environ deux minutes par module. Vous pouvez quitter la page : la génération continue et la page se met à jour toute seule.</p>
+        <p className="mt-2 text-xs text-texte">
+          {viaClaudeAi
+            ? "Rédaction avec votre abonnement Claude : continuez dans votre conversation claude.ai ; la page se met à jour toute seule. Le bouton « Générer » (clé API) reste disponible pour tout recommencer."
+            : "Environ deux minutes par module. Vous pouvez quitter la page : la génération continue et la page se met à jour toute seule."}
+        </p>
       </div>
     </div>
   );

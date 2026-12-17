@@ -8,8 +8,11 @@ import { CIBLES } from "@/lib/import/tableau";
 import { LISTE_FLUX } from "@/lib/veille/regles";
 import type { Identite } from "./jetons";
 import { addIdee, createProgrammeFromTable, ErreurOutil, getProgramme, listProgrammes, searchVeille } from "./outils";
+import { enregistrerPartieLivrable, lireDeroule, lireRubriques, modifierDeroule, modifierRubriqueFiche, preparerRedaction } from "./redaction";
+import { MODES_SOURCE } from "@/lib/livrables/modes";
+import { SECTIONS } from "@/lib/fiche/schema";
 
-export const VERSION_SERVEUR = "1.0.0";
+export const VERSION_SERVEUR = "1.1.0";
 const STATUTS = ["brouillon", "revue_formateur", "valide_pedagogie", "publie"] as const;
 const CODES_DISPOSITIFS = DISPOSITIFS.map(([c]) => c) as [string, ...string[]];
 
@@ -39,7 +42,11 @@ export function creerServeurMcp(supabase: SupabaseClient, identite: Identite): M
         `Vous agissez avec le rôle « ${identite.role} » de ${identite.nom || identite.email} : les droits sont ceux de ce compte. ` +
         "Règles : thématiques exclues (bureautique, RH, coaching / supervision d’équipes, santé avancée, restauration, négociateur technico-commercial) ; " +
         "pas de plateau technique hors fabrication additive (sinon « via partenaire / site employeur ») ; catalogue socle ou niche obligatoire ; " +
-        "ne jamais écrire « argent public ». Citez toujours les URL des faits de veille.",
+        "ne jamais écrire « argent public ». Citez toujours les URL des faits de veille. " +
+        "Rédaction avec l’abonnement Claude : pour rédiger un support de cours, une fiche mémo ou des exercices, appelez preparer_redaction_livrable, " +
+        "rédigez chaque partie dans la conversation en suivant les règles et la consigne renvoyées, puis enregistrez-la avec enregistrer_partie_livrable ; " +
+        "Forge fabrique ensuite les fichiers au graphisme ESME. Pour la fiche : lire_rubriques_fiche puis modifier_rubrique_fiche ; pour le déroulé : lire_deroule puis modifier_deroule. " +
+        "Montrez à l’utilisateur ce que vous allez enregistrer quand il le demande.",
     },
   );
 
@@ -151,6 +158,112 @@ export function creerServeurMcp(supabase: SupabaseClient, identite: Identite): M
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     (args) => executer(() => searchVeille(supabase, args)),
+  );
+
+  const TYPES_LIVRABLE = ["support", "memo", "exercices"] as const;
+
+  serveur.registerTool(
+    "preparer_redaction_livrable",
+    {
+      title: "Préparer la rédaction d’un livrable (abonnement Claude)",
+      description:
+        "Prépare la rédaction, dans cette conversation, du support de cours (présentation, un appel par module), de la fiche mémo ou des exercices d’une formation. " +
+        "Renvoie les règles ESME, le contexte (fiche, plan, cours du formateur éventuel), la consigne de chaque partie, le nombre de diapositives ou d’exercices attendu et le format JSON d’une partie. " +
+        "Une rédaction déjà commencée depuis claude.ai est reprise là où elle s’était arrêtée (sauf recommencer = true). " +
+        "Avec fichier_id (un cours ou des notes déposés dans l’onglet Support de cours), mode : reprise (mettre au format ESME), etoffer (format ESME et étoffer) ou notes (vrai support à partir de notes). Réservé aux administrateurs et concepteurs.",
+      inputSchema: {
+        id: z.string().uuid().optional().describe("Identifiant du programme"),
+        ref: z.string().max(20).optional().describe("Référence catalogue, ex. « IA 300 »"),
+        type: z.enum(TYPES_LIVRABLE).describe("support (présentation PowerPoint), memo (fiche mémo) ou exercices"),
+        fichier_id: z.string().uuid().optional().describe("Cours ou notes déposés à utiliser comme base"),
+        mode: z.enum(MODES_SOURCE).optional(),
+        recommencer: z.boolean().optional().describe("true pour repartir de zéro"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    (args) => executer(() => preparerRedaction(supabase, identite, args)),
+  );
+
+  serveur.registerTool(
+    "enregistrer_partie_livrable",
+    {
+      title: "Enregistrer une partie rédigée",
+      description:
+        "Enregistre dans Forge une partie rédigée dans cette conversation (un module du support ou des exercices, ou la fiche mémo), au format JSON renvoyé par preparer_redaction_livrable. " +
+        "Les parties s’enregistrent dans l’ordre (index 0, 1, 2…) ; une partie déjà enregistrée peut être remplacée. À la dernière, le livrable est prêt et ses fichiers ESME téléchargeables.",
+      inputSchema: {
+        id: z.string().uuid().optional().describe("Identifiant du programme"),
+        ref: z.string().max(20).optional().describe("Référence catalogue, ex. « IA 300 »"),
+        type: z.enum(TYPES_LIVRABLE),
+        index: z.number().int().min(0).describe("Numéro de la partie, à partir de 0"),
+        partie: z.record(z.string(), z.unknown()).describe("La partie rédigée, au format_partie"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    (args) => executer(() => enregistrerPartieLivrable(supabase, identite, args)),
+  );
+
+  serveur.registerTool(
+    "lire_deroule",
+    {
+      title: "Lire le déroulé pédagogique",
+      description: "Renvoie le déroulé pédagogique de référence d’une formation (blocs, séquences, horaires, objectifs, méthodes, contenus, évaluation) et son format JSON.",
+      inputSchema: {
+        id: z.string().uuid().optional().describe("Identifiant du programme"),
+        ref: z.string().max(20).optional().describe("Référence catalogue, ex. « IA 300 »"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (args) => executer(() => lireDeroule(supabase, args)),
+  );
+
+  serveur.registerTool(
+    "modifier_deroule",
+    {
+      title: "Enregistrer un déroulé retravaillé",
+      description:
+        "Remplace le déroulé pédagogique d’une formation par la version complète fournie (même format que lire_deroule). Il devient le déroulé « Modifié par l’équipe » : " +
+        "exports Excel et PDF, support et exercices le suivent. L’équipe peut revenir au déroulé automatique dans Forge.",
+      inputSchema: {
+        id: z.string().uuid().optional().describe("Identifiant du programme"),
+        ref: z.string().max(20).optional().describe("Référence catalogue, ex. « IA 300 »"),
+        deroule: z.record(z.string(), z.unknown()).describe("Déroulé complet : objectif_strategique et blocs"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    (args) => executer(() => modifierDeroule(supabase, identite, args)),
+  );
+
+  serveur.registerTool(
+    "lire_rubriques_fiche",
+    {
+      title: "Lire les rubriques de la fiche",
+      description: "Renvoie chaque rubrique de la fiche programme en texte, avec son format d’écriture, tel que modifier_rubrique_fiche l’attend.",
+      inputSchema: {
+        id: z.string().uuid().optional().describe("Identifiant du programme"),
+        ref: z.string().max(20).optional().describe("Référence catalogue, ex. « IA 300 »"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (args) => executer(() => lireRubriques(supabase, args)),
+  );
+
+  serveur.registerTool(
+    "modifier_rubrique_fiche",
+    {
+      title: "Réécrire une rubrique de la fiche",
+      description:
+        "Remplace une rubrique de la fiche programme par le texte fourni (au format renvoyé par lire_rubriques_fiche), avec contrôle des règles ESME et nouvelle version (restaurable). " +
+        "Possible tant que la fiche est modifiable par ce compte.",
+      inputSchema: {
+        id: z.string().uuid().optional().describe("Identifiant du programme"),
+        ref: z.string().max(20).optional().describe("Référence catalogue, ex. « IA 300 »"),
+        rubrique: z.enum(SECTIONS).describe("Rubrique à remplacer"),
+        texte: z.string().min(1).max(20000),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    (args) => executer(() => modifierRubriqueFiche(supabase, args)),
   );
 
   return serveur;

@@ -25,6 +25,9 @@ export type Livrable = {
   source: SourceSupport | null;
 };
 
+/** Marqueur des livrables rédigés depuis claude.ai (abonnement) : jamais repris avec la clé API. */
+export const REDACTION_CLAUDE_AI = "claude.ai (abonnement)";
+
 /** Durée du verrou d'une rédaction : au-delà, une rédaction interrompue peut être reprise. */
 export const VERROU_MS = 5 * 60 * 1000;
 const COLONNES = "id, type, statut, plan, parties, erreur, modele, usage, verrou_jusqua, updated_at, source";
@@ -36,8 +39,8 @@ export async function chargerLivrables(supabase: SupabaseClient, programmeId: st
 }
 
 /** Rédaction en cours sans processus actif (verrou absent ou expiré) : à reprendre. */
-export function aReprendre(l: Pick<Livrable, "statut" | "verrou_jusqua">, maintenant = Date.now()): boolean {
-  return l.statut === "en_redaction" && (!l.verrou_jusqua || new Date(l.verrou_jusqua).getTime() < maintenant);
+export function aReprendre(l: Pick<Livrable, "statut" | "verrou_jusqua"> & { modele?: string | null }, maintenant = Date.now()): boolean {
+  return l.statut === "en_redaction" && l.modele !== REDACTION_CLAUDE_AI && (!l.verrou_jusqua || new Date(l.verrou_jusqua).getTime() < maintenant);
 }
 
 /** Rédaction arrêtée depuis longtemps (aucun processus depuis trois verrous) : à relancer. */
@@ -55,14 +58,17 @@ export async function derouleDeReference(supabase: SupabaseClient, programmeId: 
  * Ouvre (ou rouvre) la rédaction des livrables demandés : plan établi (la longueur suit la
  * durée des modules), parties vidées ; avec `source`, à partir du support du formateur.
  */
-export async function ouvrirLivrables(supabase: SupabaseClient, programmeId: string, types: TypeLivrable[], profilId: string | null, source: SourceSupport | null = null): Promise<void> {
+export async function ouvrirLivrables(
+  supabase: SupabaseClient, programmeId: string, types: TypeLivrable[], profilId: string | null,
+  source: SourceSupport | null = null, modele: string | null = null,
+): Promise<void> {
   const ref = await derouleDeReference(supabase, programmeId);
   if (!ref) throw new Error("Cette formation n’a pas encore de fiche programme.");
   for (const type of types) {
     const plan = planLivrable(ref.deroule, type);
     if (!plan.length) throw new Error("Le déroulé ne contient aucun module : complétez-le d’abord.");
     const { error } = await supabase.from("programme_livrables").upsert(
-      { programme_id: programmeId, type, statut: "en_redaction", plan, parties: [], erreur: null, usage: {}, verrou_jusqua: null, cree_par: profilId, source },
+      { programme_id: programmeId, type, statut: "en_redaction", plan, parties: [], erreur: null, usage: {}, verrou_jusqua: null, cree_par: profilId, source, modele },
       { onConflict: "programme_id,type" },
     );
     if (error) throw new Error(`Ouverture de la rédaction impossible : ${error.message}`);
@@ -73,7 +79,7 @@ export async function ouvrirLivrables(supabase: SupabaseClient, programmeId: str
 async function prendreVerrou(supabase: SupabaseClient, programmeId: string): Promise<Livrable | null> {
   const { data } = await supabase.from("programme_livrables").select(COLONNES).eq("programme_id", programmeId).eq("statut", "en_redaction");
   const ordre: TypeLivrable[] = ["support", "memo", "exercices"];
-  const candidats = ((data ?? []) as Livrable[]).filter((l) => aReprendre(l)).sort((a, b) => ordre.indexOf(a.type) - ordre.indexOf(b.type));
+  const candidats = ((data ?? []) as Livrable[]).filter((l) => aReprendre(l) && l.modele !== REDACTION_CLAUDE_AI).sort((a, b) => ordre.indexOf(a.type) - ordre.indexOf(b.type));
   for (const c of candidats) {
     const maintenant = new Date();
     const { data: pris } = await supabase

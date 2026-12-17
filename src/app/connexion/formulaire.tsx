@@ -5,10 +5,11 @@ import { connecterMotDePasse, envoyerLienMagique, type EtatConnexion } from "./a
 const champ = "rounded-xl border border-gris bg-white px-4 py-3 text-nuit focus:border-bleu";
 const bouton = "mt-2 rounded-xl bg-bleu px-6 py-3 font-bold text-white transition hover:bg-nuit disabled:opacity-60";
 
-export function FormulaireMotDePasse() {
+export function FormulaireMotDePasse({ suivant }: { suivant?: string }) {
   const [etat, action, enCours] = useActionState<EtatConnexion, FormData>(connecterMotDePasse, { statut: "initial" });
   return (
     <form action={action} className="flex flex-col gap-3">
+      {suivant && <input type="hidden" name="suivant" value={suivant} />}
       <label htmlFor="email" className="text-sm font-semibold">Adresse e-mail</label>
       <input
         id="email" name="email" type="email" required autoComplete="username"

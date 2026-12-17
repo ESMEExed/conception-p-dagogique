@@ -27,7 +27,13 @@ export async function connecterMotDePasse(_: EtatConnexion, form: FormData): Pro
     return { statut: "erreur", message, email: parse.data.email };
   }
   await supabase.rpc("journaliser", { p_action: "connexion", p_objet_type: "session", p_objet_id: null, p_details: { methode: "mot_de_passe" } });
-  redirect("/");
+  redirect(retourAutorise(form.get("suivant")));
+}
+
+/** Seul retour accepté après connexion : l'autorisation de Claude (pas de redirection ouverte). */
+function retourAutorise(suivant: FormDataEntryValue | null): string {
+  const s = typeof suivant === "string" ? suivant : "";
+  return /^\/oauth\/autoriser\?[^\\]*$/.test(s) && !s.includes("//") ? s : "/";
 }
 
 export async function envoyerLienMagique(_: EtatConnexion, form: FormData): Promise<EtatConnexion> {
