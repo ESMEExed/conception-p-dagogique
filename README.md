@@ -29,6 +29,13 @@ Le plan complet (architecture, modèle de données, étapes) est dans [`docs/PLA
 - Champs de saisie redessinés : trait fin, halo bleu au focus, flèche de liste dessinée.
 - Cartes et boutons qui réagissent au survol, tableaux aux en-têtes sobres, étiquettes de statut discrètes ; animations désactivées si le système demande de réduire les animations.
 
+### Assistant conversationnel
+
+- **Bouton « Assistant »** en bas à droite de chaque page de l'application : un panneau de discussion avec Claude (modèle « courant » des réglages, `claude-sonnet-5-5` par défaut), réponse affichée au fil de l'eau, bouton **Arrêter**, **Nouvelle discussion**, suggestions de questions. La discussion est gardée pendant la session de l'onglet (navigation et rechargement compris).
+- **Il lit Forge avec les droits de la personne connectée** (RLS) : liste et fiche complète des formations (par réf. ou titre), notes de veille sourcées et idées (pour les rôles qui voient ces pages). Il indique ce qu'il consulte (« Lecture de la fiche… ») et renvoie des liens vers les pages.
+- **Lecture seule** : il ne crée ni ne modifie rien, il indique la page à utiliser. Il connaît la page affichée, le rôle de la personne et les règles ESME.
+- Route `POST /api/assistant` (réponse en lignes JSON) ; code dans `src/lib/ia/assistant.ts` et `src/components/assistant.tsx`. Tests : `tests/assistant.test.ts` (API simulée). Capture : [`assistant.png`](docs/captures/assistant.png) (réponse simulée).
+
 ### Étape 1 : ce qui fonctionne
 
 - **Connexion par adresse et mot de passe**, sans aucun e-mail : l'admin crée le compte (Utilisateurs), un mot de passe provisoire s'affiche une seule fois, la personne choisit le sien à sa première connexion (l'application reste inaccessible avant) ; « Nouveau mot de passe » en cas d'oubli ; message identique que l'adresse existe ou non. Le lien de connexion par e-mail reste disponible en local et en ligne avec `CONNEXION_PAR_LIEN=1` (serveur d'envoi requis).
