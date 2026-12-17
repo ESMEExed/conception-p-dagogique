@@ -9,7 +9,9 @@ import { creerProgramme } from "@/lib/programmes";
 import { derouleDeDepart } from "@/lib/pipeline/deroule-depart";
 import { chargerElearning, creerElearning, ecrireTransposition, listerElearnings } from "@/lib/elearning/donnees";
 import { fusionnerTransposition, lireReglages, sequencesDuDeroule } from "@/lib/elearning/regles";
-import { chargerEcrans } from "@/lib/elearning/donnees";
+import { chargerCoursLecteur, chargerEcrans, chargerEcransProduits } from "@/lib/elearning/donnees";
+import { poursuivreProduction, type AppelActivites } from "@/lib/elearning/redaction-production";
+import { activitesSimulees } from "./fixtures/activites";
 import { poursuivreStoryboard, type AppelsStoryboard } from "@/lib/elearning/redaction-storyboard";
 import { storyboardSimule } from "./fixtures/storyboard";
 
@@ -175,5 +177,84 @@ describe("storyboard : rédaction relayée module par module", () => {
     const g = (await chargerElearning(concepteur, elearningId))!.e.generation!;
     expect(g).toMatchObject({ statut: "echec" });
     expect(g.message).toContain("Délai dépassé");
+  });
+});
+
+describe("production : activités jouables, module par module", () => {
+  const lancerProduction = async (file: number[]) => {
+    const d = new Date().toISOString();
+    await concepteur.from("elearnings").update({ generation: { tache: "production", libelle: "Production des activités", statut: "en_cours", par: idConcepteur, debut: d, file, total: file.length } }).eq("id", elearningId);
+    return d;
+  };
+  const appel = (vus: number[]): AppelActivites => async (_s, _sb, n, ecrans) => {
+    vus.push(n);
+    return { activites: activitesSimulees(n, ecrans.map((e) => e.ordre)), modele: "simule" };
+  };
+  const o = (budgetMs: number, vus: number[]) => ({ modele: "simule", budgetMs, appel: appel(vus), messageErreur: (e: unknown) => String(e) });
+
+  beforeAll(async () => {
+    // Storyboard complet et propre (le test d'échec précédent l'a laissé en échec)
+    const lancement = new Date().toISOString();
+    await concepteur.from("elearnings").update({ generation: { tache: "storyboard", libelle: "Rédaction du storyboard", statut: "en_cours", par: idConcepteur, debut: lancement } }).eq("id", elearningId);
+    await poursuivreStoryboard(concepteur, elearningId, lancement, {
+      modele: "simule", budgetMs: 60_000, messageErreur: String,
+      appels: {
+        scenario: async (src) => ({ sortie: storyboardSimule(src.lignes.map((l) => l.ordre), src.objectifs.length).scenario, modele: "simule" }),
+        ecrans: async (src, _sb, n) => ({ ecrans: storyboardSimule(src.lignes.map((l) => l.ordre), src.objectifs.length).ecrans[n - 1], modele: "simule" }),
+      },
+    });
+  });
+
+  it("un module par appel ; passe la main ; écrit les activités ; notifie", async () => {
+    const vus: number[] = [];
+    const lancement = await lancerProduction([1, 2]);
+    expect(await poursuivreProduction(concepteur, elearningId, lancement, o(0, vus))).toEqual({ reste: true });
+    expect(await poursuivreProduction(concepteur, elearningId, lancement, o(60_000, vus))).toEqual({ reste: false });
+    expect(vus).toEqual([1, 2]);
+    const ecrans = await chargerEcransProduits(lecteur, elearningId);
+    expect(ecrans.every((e) => e.activite)).toBe(true);
+    expect((ecrans[0].activite as { genre: string }).genre).toBe("branches");
+    expect((await chargerElearning(concepteur, elearningId))!.e.generation).toMatchObject({ statut: "pret", file: [] });
+    const { data: notif } = await concepteur.from("notifications").select("titre").gte("created_at", debut).eq("titre", "Production des activités prête");
+    expect(notif).toHaveLength(1);
+  });
+
+  it("une activité corrigée à la main n'est jamais remplacée", async () => {
+    const [premier] = await chargerEcransProduits(concepteur, elearningId);
+    const { error } = await concepteur.from("elearning_ecrans").update({ activite: { genre: "information", points_cles: ["À la main"], a_retenir: "" }, activite_modifiee: true }).eq("id", premier.id);
+    expect(error).toBeNull();
+    const lancement = await lancerProduction([1]);
+    await poursuivreProduction(concepteur, elearningId, lancement, {
+      ...o(60_000, []),
+      appel: async (_s, _sb, n, ecrans) => {
+        expect(ecrans.some((e) => e.ordre === premier.ordre)).toBe(false);
+        return { activites: [{ ordre: premier.ordre, activite: activitesSimulees(n, [1])[0].activite }, ...activitesSimulees(n, ecrans.map((e) => e.ordre))], modele: "simule" };
+      },
+    });
+    const apres = (await chargerEcransProduits(concepteur, elearningId)).find((e) => e.id === premier.id)!;
+    expect(apres.activite).toMatchObject({ points_cles: ["À la main"] });
+  });
+
+  it("le lecteur reçoit le cours complet avec les mentions légales ; aucune donnée personnelle", async () => {
+    const cours = (await chargerCoursLecteur(lecteur, elearningId, { apercu: true }))!;
+    expect(cours.modules).toHaveLength(2);
+    expect(cours.modules[0].ecrans[0].ident).toBe("M1-E1");
+    expect(cours.mentions).toMatchObject({ referente_handicap: "Aude Bosvieux", nda: "11941432494" });
+    expect(cours.mentions.nda_mention).toContain("ne vaut pas agrément de l");
+    expect(cours.seuil).toBe(80);
+    expect(JSON.stringify(cours)).not.toMatch(/@esme-forge\.test/);
+  });
+
+  it("un échec est enregistré, sans relais ; un ancien lancement s'arrête", async () => {
+    const ancien = await lancerProduction([2]);
+    const lancement = await lancerProduction([2]);
+    const vus: number[] = [];
+    expect(await poursuivreProduction(concepteur, elearningId, ancien, o(60_000, vus))).toEqual({ reste: false });
+    expect(vus).toEqual([]);
+    const r = await poursuivreProduction(concepteur, elearningId, lancement, { ...o(60_000, []), appel: async () => ({ activites: [], modele: "simule" }) });
+    expect(r).toEqual({ reste: false });
+    const g = (await chargerElearning(concepteur, elearningId))!.e.generation!;
+    expect(g).toMatchObject({ statut: "echec" });
+    expect(g.message).toContain("Aucune activité utilisable pour le module 2");
   });
 });

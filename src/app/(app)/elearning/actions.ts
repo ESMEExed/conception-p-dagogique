@@ -20,7 +20,8 @@ import {
   type Decision, type FormatElearning, type LigneTransposition, type TypeActivite, type Visibilite,
 } from "@/lib/elearning/regles";
 import { urlValide } from "@/lib/veille/regles";
-import { chargerEcrans, reglagesElearning } from "@/lib/elearning/donnees";
+import { chargerEcrans, chargerEcransProduits, reglagesElearning } from "@/lib/elearning/donnees";
+import { productionEnArrierePlan } from "@/lib/elearning/production-arriere-plan";
 import { storyboardEnArrierePlan } from "@/lib/elearning/storyboard-arriere-plan";
 import {
   EVALUATIONS, MOUVEMENTS, bloquants, controlesStoryboard, sequencesElearning,
@@ -484,6 +485,41 @@ export async function appliquerNouveauDeroule(id: string): Promise<Etat> {
     rafraichir(id);
     const manque = sequencesDuDeroule(d.deroule).length - gardees.length;
     return { ok: manque ? `Déroulé mis à jour. ${manque} séquence(s) à retransposer : relancez la transposition.` : "Déroulé mis à jour." };
+  } catch (e) {
+    return erreur(e);
+  }
+}
+
+/* ------------------------------------------------------------------ production des activités */
+
+/**
+ * Lance la production des activités jouables (modèle de rédaction courant), module par module,
+ * en arrière-plan. `module` : un seul module ; sinon les modules dont un écran n'a pas encore
+ * d'activité (`tout` : tous les modules). Les activités corrigées à la main sont gardées.
+ */
+export async function lancerProduction(id: string, o: { module?: number; tout?: boolean } = {}): Promise<Etat> {
+  try {
+    if (!iaConfiguree()) return { erreur: "La clé de l’API Claude n’est pas configurée sur ce serveur." };
+    const { supabase, e, editable, profil } = await contexte(id);
+    if (!editable) return { erreur: "Vous ne pouvez pas modifier ce module." };
+    if (!e.validations.storyboard) return { erreur: "Validez d’abord le storyboard : il sert de base aux activités." };
+    if (tacheEnCours(e.generation, Date.now())) return { erreur: `Une tâche est déjà en cours : ${e.generation!.libelle}.` };
+    const ecrans = await chargerEcransProduits(supabase, id);
+    const modules = [...new Set(ecrans.map((x) => x.module))].sort((a, b) => a - b);
+    const file = o.module !== undefined
+      ? modules.filter((m) => m === o.module)
+      : o.tout ? modules : modules.filter((m) => ecrans.some((x) => x.module === m && !x.activite && !x.activite_modifiee));
+    if (!file.length) return { erreur: o.module !== undefined ? "Ce module n’a pas d’écrans." : "Toutes les activités sont déjà produites." };
+    const debut = new Date().toISOString();
+    const g: Generation = {
+      tache: "production", libelle: "Production des activités", statut: "en_cours", par: profil.id, debut, maj: debut,
+      file, total: file.length, message: `Activités du module ${file[0]} en cours…`,
+    };
+    const { error } = await supabase.from("elearnings").update({ generation: g }).eq("id", id);
+    if (error) return { erreur: error.message };
+    await productionEnArrierePlan(id, debut);
+    rafraichir(id);
+    return { ok: `Production lancée (${file.length} module(s)). Vous serez prévenu(e) dans le centre de notifications.` };
   } catch (e) {
     return erreur(e);
   }

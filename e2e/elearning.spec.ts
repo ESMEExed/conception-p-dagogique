@@ -1,6 +1,7 @@
 // Module e-learning : masqué par défaut, création depuis une formation qui a un vrai déroulé,
 // cadrage, tableau de transposition (corrigé à la main, puis validé), storyboard (couverture,
-// contrôles, écran corrigé, point vérifié, validation).
+// contrôles, écran corrigé, point vérifié, validation), production des activités jouées dans le
+// vrai lecteur au clavier, sur ordinateur et mobile.
 // Les réponses de l'IA sont simulées (pas de clé API en local) : on les écrit en base.
 import { test, expect } from "@playwright/test";
 import { creerProgrammeTest, seConnecter, service, supprimerProgrammesTest } from "./outils";
@@ -9,6 +10,7 @@ import { derouleDeDepart } from "../src/lib/pipeline/deroule-depart";
 import { fusionnerTransposition, sequencesDuDeroule, type LigneTranspositionIA } from "../src/lib/elearning/regles";
 import { lignesEcrans } from "../src/lib/elearning/storyboard";
 import { storyboardSimule } from "../tests/fixtures/storyboard";
+import { activitesSimulees } from "../tests/fixtures/activites";
 
 let id = "";
 let elearningId = "";
@@ -174,4 +176,153 @@ test("storyboard : scénario, écrans, couverture, correction, point vérifié, 
   expect(data!.validations.storyboard.nom).toBeTruthy();
   const { data: e2 } = await service.from("elearning_ecrans").select("modifie_main, contenu").eq("elearning_id", elearningId).eq("module", 1).eq("ordre", 2).single();
   expect(e2).toMatchObject({ modifie_main: true, contenu: { titre: "Votre premier avis, en dix minutes", evaluation: "positionnement" } });
+});
+
+test("production : activités jouables dans le vrai lecteur, au clavier, sur ordinateur et mobile", async ({ page }) => {
+  await reglage("tous");
+  await seConnecter(page, "concepteur");
+  await page.goto(`/elearning/${elearningId}/production`);
+  await expect(page.getByRole("heading", { name: "Activités jouables" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Produire les activités" })).toBeVisible();
+
+  // Production simulée : ce que la boucle en arrière-plan écrit (voir tests/elearning-db.test.ts)
+  const { data: ecr } = await service.from("elearning_ecrans").select("id, module, ordre").eq("elearning_id", elearningId);
+  for (const m of [1, 2]) {
+    const liste = ecr!.filter((x) => x.module === m);
+    for (const a of activitesSimulees(m, liste.map((x) => x.ordre))) {
+      await service.from("elearning_ecrans").update({ activite: a.activite }).eq("id", liste.find((x) => x.ordre === a.ordre)!.id);
+    }
+  }
+  const ecran = (m: number, o: number) => ecr!.find((x) => x.module === m && x.ordre === o)!.id;
+  const derniers = (m: number) => Math.max(...ecr!.filter((x) => x.module === m).map((x) => x.ordre));
+
+  await page.reload();
+  await expect(page.getByText(`${ecr!.length} écran(s) sur ${ecr!.length} produits.`)).toBeVisible();
+  await expect(page.locator("#M1-E1").getByText("Scénario à embranchements")).toBeVisible();
+  await expect(page.locator("#M1-E3").getByText("forme différente de celle prévue")).toBeVisible();
+  const apercu = page.frameLocator("iframe[title^='Aperçu du module']");
+  await expect(apercu.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.screenshot({ path: "docs/captures/elearning-production.png", animations: "disabled" });
+  await page.getByRole("button", { name: "Mobile" }).click();
+  await expect(page.locator("iframe[title^='Aperçu du module']")).toHaveAttribute("style", /width: 390px/);
+
+  // Le lecteur seul : aucune requête hors de l'application
+  const externes: string[] = [];
+  page.on("request", (r) => { if (!r.url().startsWith("http://localhost:3000/") && !r.url().startsWith("blob:") && !r.url().startsWith("data:")) externes.push(r.url()); });
+  const lecteur = `/api/elearning/${elearningId}/lecteur`;
+  const entree = async (nom: string) => { const b = page.getByRole("button", { name: nom, exact: true }); await b.focus(); await page.keyboard.press("Enter"); };
+
+  // Accueil : objectifs, assistance à compléter, mentions obligatoires
+  await page.goto(lecteur);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("E2E E-learning");
+  await expect(page.getByText("Contacts et délais d’assistance à compléter avant la mise en ligne.")).toBeVisible();
+  await expect(page.getByText(/référente handicap, Aude Bosvieux/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "aude.bosvieux@esme.fr" })).toHaveAttribute("href", "mailto:aude.bosvieux@esme.fr");
+  await expect(page.getByText(/11941432494\. Cet enregistrement ne vaut pas agrément de l/)).toBeVisible();
+  await entree("Commencer");
+  await expect(page.getByText("À la fin de ce module, vous saurez : Rendre un avis go / no-go argumenté en 30 minutes.")).toBeVisible();
+
+  // 1. Scénario à embranchements (rejouable)
+  await page.goto(`${lecteur}?ecran=${ecran(1, 1)}`);
+  await entree("Je propose une réponse argumentée demain matin");
+  await expect(page.getByText("Prendre le temps d’analyser évite une décision à l’aveugle.")).toBeVisible();
+  await entree("Continuer");
+  await entree("Je le signale avec une estimation du risque");
+  await entree("Continuer");
+  await expect(page.getByText("Décision éclairée")).toBeVisible();
+  await expect(page.getByText(/Vos choix : Je propose .* → Je le signale/)).toBeVisible();
+  await entree("Rejouer le scénario");
+  await expect(page.getByText("Votre directeur passe la tête : « Alors, on y va ? »")).toBeVisible();
+
+  // 2. Cas à décisions avec dossier (indice après une erreur)
+  await page.goto(`${lecteur}?ecran=${ecran(1, 2)}`);
+  await page.getByText("Courriel de l’acheteur").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Les questions sont reçues jusqu’à 10 jours avant la date limite.")).toBeVisible();
+  await page.getByRole("radio", { name: "Je pose la question à l’acheteur maintenant" }).focus();
+  await page.keyboard.press("Space");
+  await entree("Valider");
+  await expect(page.getByText("C’est juste.")).toBeVisible();
+  await entree("Décision suivante");
+  await page.getByRole("radio", { name: "Dans une baisse de prix" }).check();
+  await entree("Valider");
+  await expect(page.getByText("Regardez la pondération.")).toBeVisible();
+  await page.getByRole("radio", { name: "Dans le mémoire technique" }).check();
+  await entree("Valider");
+  await entree("Terminer");
+  await expect(page.getByText("Toutes les décisions sont prises.")).toBeVisible();
+  await page.screenshot({ path: "docs/captures/elearning-lecteur.png", animations: "disabled" });
+
+  // 3. Recherche d'erreurs
+  await page.goto(`${lecteur}?ecran=${ecran(1, 3)}`);
+  await entree("Nous livrerons sous 18 mois alors que le cahier des charges impose 12 mois.");
+  await expect(page.getByRole("button", { name: /18 mois/ })).toHaveAttribute("aria-pressed", "true");
+  await entree("Le prix est indiqué hors taxes et toutes taxes, sans précision du taux.");
+  await entree("Vérifier");
+  await expect(page.getByText("2 erreur(s) trouvée(s) sur 2.")).toBeVisible();
+  await expect(page.getByText(/Trouvée : Le délai proposé contredit l’exigence/)).toBeVisible();
+
+  // 4. Tri dans des catégories (listes déroulantes, accessibles au clavier)
+  await page.goto(`${lecteur}?ecran=${ecran(1, 4)}`);
+  await page.getByLabel("Attestation d’assurance").selectOption("Pièce administrative");
+  await page.getByLabel("Mémoire technique").selectOption("Pièce technique");
+  await page.getByLabel("Planning de réalisation").selectOption("Pièce technique");
+  await entree("Vérifier");
+  await expect(page.getByText("3 élément(s) bien placé(s) sur 3.")).toBeVisible();
+
+  // 5. Production, grille d'auto-évaluation, exemple d'expert ; le travail reste sur le poste
+  await page.goto(`${lecteur}?ecran=${ecran(1, derniers(1))}`);
+  await page.getByLabel("Votre production").fill("Délai : tenable. Compétences : oui. Risque : 1 % par jour.");
+  const telechargement = page.waitForEvent("download");
+  await entree("Télécharger mon travail");
+  expect((await telechargement).suggestedFilename()).toBe("ma-production.txt");
+  await entree("J’ai terminé ma production");
+  await expect(page.getByText("Auto-évaluation : cochez les critères atteints")).toBeVisible();
+  await entree("Voir l’exemple d’expert");
+  await expect(page.getByText(/12 mois tenables avec deux équipes/)).toBeVisible();
+
+  // 6. QCM (choix unique puis multiple) et texte à trous
+  await page.goto(`${lecteur}?ecran=${ecran(2, 1)}`);
+  await page.getByRole("radio", { name: "Les critères de jugement des offres" }).check();
+  await page.getByRole("button", { name: "Valider" }).first().click();
+  await page.getByRole("checkbox", { name: "Une pièce administrative manquante" }).check();
+  await page.getByRole("checkbox", { name: "Une remise hors délai" }).check();
+  await page.getByRole("button", { name: "Valider" }).last().click();
+  await expect(page.getByText("C’est juste.")).toHaveCount(2);
+  await page.goto(`${lecteur}?ecran=${ecran(2, 2)}`);
+  await page.getByLabel("Trou 1").fill("Delai");
+  await page.getByLabel("Trou 2").fill("CRITERES");
+  await entree("Valider");
+  await expect(page.getByText("2 trou(s) juste(s) sur 2.")).toBeVisible();
+
+  // 7. Remise en ordre au clavier (boutons ↑ ↓, positions annoncées) : évaluation finale
+  await page.goto(`${lecteur}?ecran=${ecran(2, 4)}`);
+  await page.getByRole("button", { name: "Descendre : Rédiger le mémoire technique" }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#annonce")).toHaveText("Rédiger le mémoire technique : position 3 sur 3");
+  await entree("Vérifier");
+  await expect(page.getByText("3 élément(s) bien placé(s) sur 3.")).toBeVisible();
+
+  // Sommaire (Échap ferme), bilan : score des évaluations finales faites
+  await entree("Sommaire");
+  await expect(page.getByRole("dialog", { name: "Sommaire" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sommaire" })).toBeFocused();
+  await entree("Sommaire");
+  await entree("Bilan");
+  await expect(page.getByText("100 %")).toBeVisible();
+  await expect(page.getByText("Seuil de réussite atteint (80 %).")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Télécharger mes productions" })).toBeVisible();
+  await entree("Réduire les animations");
+  await expect(page.getByRole("button", { name: "Réduire les animations" })).toHaveAttribute("aria-pressed", "true");
+
+  // Mobile : rien ne déborde
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${lecteur}?ecran=${ecran(1, 2)}`);
+  await expect(page.getByRole("heading", { name: "Le dossier" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: "docs/captures/elearning-lecteur-mobile.png", animations: "disabled" });
+  expect(externes).toEqual([]);
 });

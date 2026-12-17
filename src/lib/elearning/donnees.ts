@@ -11,6 +11,8 @@ import {
 import type { FormationConcurrente } from "./benchmark";
 import type { Cadrage } from "./prompts";
 import type { Ecran, Storyboard } from "./storyboard";
+import { assemblerCours, type CoursLecteur } from "./lecteur";
+import { mentions as mentionsLegales } from "@/lib/programmes";
 
 export async function reglagesElearning(supabase: SupabaseClient): Promise<ReglagesElearning> {
   const { data } = await supabase.from("reglages").select("valeur").eq("cle", "elearning").maybeSingle();
@@ -18,7 +20,7 @@ export async function reglagesElearning(supabase: SupabaseClient): Promise<Regla
 }
 
 export type Generation = {
-  tache: "recommandation" | "benchmark" | "transposition" | "proposition" | "storyboard";
+  tache: "recommandation" | "benchmark" | "transposition" | "proposition" | "storyboard" | "production";
   libelle: string;
   statut: "en_cours" | "pret" | "echec";
   message?: string;
@@ -27,6 +29,10 @@ export type Generation = {
   /** Dernier signe de vie d'une tâche longue (rédaction relayée module par module). */
   maj?: string;
   fin?: string;
+  /** Production des activités : modules qui restent à produire, dans l'ordre. */
+  file?: number[];
+  /** Nombre de modules à produire au lancement (pour l'avancement). */
+  total?: number;
 };
 
 /** Une tâche sans signe de vie depuis plus de 8 minutes a été interrompue (fonction arrêtée). */
@@ -54,6 +60,8 @@ export type Elearning = {
   benchmark: FormationConcurrente[];
   bilan: { objectifs?: ObjectifDistanceIA[]; synthese?: string; modele?: string };
   storyboard: Storyboard;
+  /** Assistance technique et pédagogique (contacts, délai de réponse) : à remplir, jamais inventée. */
+  assistance: { technique?: string; pedagogique?: string; delai?: string };
   etape: EtapeElearning;
   statut: StatutElearning;
   validations: Partial<Record<"transposition" | "storyboard" | "controle", Validation>>;
@@ -153,4 +161,29 @@ export function versLigneBase(l: LigneTransposition): LigneTransposition {
 export async function chargerEcrans(supabase: SupabaseClient, id: string): Promise<Ecran[]> {
   const { data } = await supabase.from("elearning_ecrans").select("id, module, ordre, contenu, a_verifier, modifie_main").eq("elearning_id", id);
   return ((data ?? []) as Ecran[]).sort((a, b) => a.module - b.module || a.ordre - b.ordre);
+}
+
+/** Écran avec son activité jouable (étape « Production »). */
+export type EcranProduit = Ecran & { activite: unknown; activite_modifiee: boolean };
+
+export async function chargerEcransProduits(supabase: SupabaseClient, id: string): Promise<EcranProduit[]> {
+  const { data } = await supabase.from("elearning_ecrans").select("id, module, ordre, contenu, a_verifier, modifie_main, activite, activite_modifiee").eq("elearning_id", id);
+  return ((data ?? []) as EcranProduit[]).sort((a, b) => a.module - b.module || a.ordre - b.ordre);
+}
+
+/**
+ * Le cours tel que le lecteur le reçoit (aperçu ou paquet) : écrans, activités, durées,
+ * réglages, mentions légales, assistance. Aucune donnée personnelle.
+ */
+export async function chargerCoursLecteur(supabase: SupabaseClient, id: string, o: { apercu: boolean }): Promise<CoursLecteur | null> {
+  const c = await chargerElearning(supabase, id);
+  if (!c) return null;
+  const [ecrans, reglages, m, d] = await Promise.all([
+    chargerEcransProduits(supabase, id), reglagesElearning(supabase), mentionsLegales(supabase), chargerDeroule(supabase, c.e.programme_id),
+  ]);
+  return assemblerCours({
+    id, titre: c.e.titre, objectifs: c.e.objectifs, prerequis: d?.fiche.prerequis ?? [], storyboard: c.e.storyboard, ecrans,
+    mentions: { referente_handicap: m.referente_handicap, contact_handicap: m.contact_handicap, nda: m.nda, nda_mention: m.nda_mention },
+    assistance: c.e.assistance ?? {}, seuil: reglages.seuil_reussite, essais: reglages.essais, motsParMinute: reglages.mots_par_minute, apercu: o.apercu,
+  });
 }

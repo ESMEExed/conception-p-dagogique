@@ -11,7 +11,7 @@ import { Etapes } from "./etapes";
 export const maxDuration = 300;
 
 /** Étapes dont l'écran existe déjà (les suivantes arrivent avec les prochaines livraisons). */
-const PAGES = new Set<string>(["cadrage", "transposition", "storyboard"]);
+const PAGES = new Set<string>(["cadrage", "transposition", "storyboard", "production"]);
 
 /** Toutes les pages d'un module e-learning : en-tête, étapes, tâche en cours, déroulé modifié. */
 export default async function LayoutElearning({ children, params }: LayoutProps<"/elearning/[id]">) {

@@ -299,3 +299,41 @@ Pour chaque écran : la séquence (numéro S) et l’objectif (numéro) qu’il 
 Le module se termine sur une production ou une décision de l’apprenant.${n > 1 ? "\nLe premier écran (ou le deuxième) fait le rappel actif du module précédent." : ""}${finale ? "\nC’est le dernier module : il contient l’évaluation finale prévue au plan d’évaluation." : ""}
 </demande>`;
 }
+
+/* ------------------------------------------------------------------ production des activités */
+
+export const METHODE_PRODUCTION = `MÉTHODE DE PRODUCTION DES ACTIVITÉS
+Chaque écran du storyboard devient une activité jouable, sous la forme indiquée pour lui :
+- qcm : questions à choix unique ou multiple ; 3 à 5 choix ; distracteurs réalistes (les erreurs que commet vraiment ce public) ; un indice après la première erreur ; une explication complète.
+- trous : un texte métier avec des trous [1], [2]… dans l’ordre, les réponses acceptées (variantes d’écriture comprises), un indice par trou.
+- branches : scénario à embranchements ; des nœuds (n1, n2…) où un personnage parle ou agit, 2 ou 3 choix par nœud qui mènent à un nœud ou à une fin (f1, f2…) ; aucune impasse ; au moins une fin réussie et une fin qui montre la conséquence d’une erreur ; le parcours est rejouable.
+- decisions : cas à décisions ; un dossier de 2 à 4 documents réalistes (courriel, extrait de cahier des charges, tableau en texte), puis 2 à 4 décisions successives, un seul choix juste par décision.
+- erreurs : un document du métier découpé en passages (une phrase ou une ligne chacun), dont 2 à 4 contiennent une erreur à repérer ; chaque erreur a son explication et la bonne version.
+- tri : classer des éléments dans 2 à 4 catégories, ou les remettre dans l’ordre ; une explication par élément.
+- production : la consigne, un modèle à compléter que l’apprenant garde, une grille d’auto-évaluation (3 à 6 critères avec leur indicateur), un exemple d’expert commenté.
+- information : les points clés et la phrase à retenir (écrans sans réponse attendue).
+Règles :
+- Reprends le contenu, les réponses et les feedbacks prévus au storyboard ; complète-les sans les contredire.
+- Chaque feedback explique le raisonnement et la conséquence dans le métier ; jamais « Bravo » ou « Faux » seuls.
+- Aucun fait nouveau sans source : un chiffre, une norme ou un texte non sourcé n’est pas ajouté.
+- Les réponses libres de l’apprenant restent sur son poste : ne prévois jamais de les transmettre ni de les noter.
+- Français clair, phrases courtes, vouvoiement ; aucune donnée personnelle réelle.`;
+
+export type EcranAProduire = {
+  ordre: number; titre: string; mouvement: string; intention: string; type_activite: string; genres: readonly string[];
+  contenu: string; reponses: string; evaluation: string; branchements: string; medias: string;
+};
+
+export function messageActivitesModule(n: number, total: number, titreModule: string, ecrans: EcranAProduire[]): string {
+  return `<ecrans_du_module numero="${n}" total="${total}" titre="${titreModule.replace(/"/g, "'")}">
+${ecrans.map((e) => `E${e.ordre} — ${e.titre}
+Forme à produire : ${e.genres[0]}${e.genres.length > 1 ? ` (ou ${e.genres.slice(1).join(", ")})` : ""} · type prévu : ${LIBELLES_ACTIVITE[e.type_activite as keyof typeof LIBELLES_ACTIVITE] ?? e.type_activite} · mouvement : ${e.mouvement} · évaluation : ${e.evaluation}
+Intention : ${e.intention}
+Contenu affiché : ${e.contenu}
+Réponses et feedbacks prévus : ${e.reponses || "—"}${e.branchements ? `\nBranchements prévus : ${e.branchements}` : ""}${e.medias ? `\nMédia prévu (à produire plus tard, ne pas le simuler) : ${e.medias}` : ""}`).join("\n\n")}
+</ecrans_du_module>
+
+<demande>
+Produis l’activité jouable de chacun de ces écrans (${ecrans.map((e) => `E${e.ordre}`).join(", ")}), et d’eux seuls, avec son numéro d’ordre.
+</demande>`;
+}

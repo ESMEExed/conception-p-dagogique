@@ -14,9 +14,11 @@ import {
 import { EcransModuleIA, ScenarioIA, verifierEcrans, verifierScenario, type EcranIA, type Storyboard } from "./storyboard";
 import {
   blocScenario, contexteStoryboard, messageEcransModule, messageScenario, type LigneValidee,
+  METHODE_PRODUCTION, messageActivitesModule, type EcranAProduire,
   SYSTEME_BENCHMARK, messageAutreProposition, messageBenchmark, messageRecommandation, messageTransposition,
   systemeElearning, type Cadrage,
 } from "./prompts";
+import { ProductionModuleIA, type Activite } from "./activites";
 import { filtrerBenchmark, type FormationConcurrente } from "./benchmark";
 
 type Source = { titre: string; objectifs: readonly string[]; fiche: Fiche; deroule: Deroule; cadrage: Cadrage };
@@ -177,4 +179,22 @@ export async function rechercherBenchmark(titre: string, objectifs: readonly str
     messages.push({ role: "user", content: `Enregistre maintenant le résultat avec l’outil ${OUTIL}.` });
   }
   throw new ErreurIA("La recherche n’a pas abouti.", "api");
+}
+
+/* ------------------------------------------------------------------ production des activités */
+
+/**
+ * Activités jouables des écrans d'un module (modèle de rédaction courant). Le contexte, le
+ * scénario et la méthode de production forment le préfixe mis en cache d'un module à l'autre.
+ */
+export async function genererActivitesModule(
+  s: SourceStoryboard, scenario: Storyboard, n: number, ecrans: EcranAProduire[], modele: string,
+): Promise<{ activites: { ordre: number; activite: Activite }[]; modele: string }> {
+  const total = scenario.modules?.length ?? 0;
+  const r = await appelStructure(ProductionModuleIA, modele, [
+    { type: "text", text: contexte(s) },
+    { type: "text", text: `${blocScenario(scenario)}\n\n${METHODE_PRODUCTION}`, cache_control: { type: "ephemeral" } },
+    { type: "text", text: messageActivitesModule(n, total, scenario.modules?.[n - 1]?.titre ?? "", ecrans) },
+  ], "medium", 48000);
+  return { activites: r.sortie.ecrans, modele: r.modele };
 }
