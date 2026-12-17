@@ -14,6 +14,7 @@ import { fichiersDeposes } from "@/lib/livrables/fichiers";
 import { SECTIONS } from "@/lib/fiche/schema";
 import { LIBELLES_SECTIONS } from "@/lib/fiche/texte";
 import { Visionneuse } from "@/components/visionneuse";
+import { CarteElearning } from "@/components/elearning/carte-formation";
 
 const bouton = "rounded-xl px-4 py-2.5 text-sm font-bold";
 const exportBtn = "rounded-lg px-3 py-1.5 text-sm font-bold text-nuit hover:bg-bleu hover:text-white";
@@ -110,6 +111,7 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
                 <Formateurs programmeId={p.id} attribues={attribues} disponibles={disponibles} />
               </Carte>
             )}
+            <CarteElearning supabase={supabase} programmeId={p.id} role={profil.role} />
             <Carte className={bloquantes.length ? "border-l-8 border-framboise-fonce" : "border-l-8 border-bleu"}>
                 <h2 className="text-lg font-extrabold text-bleu">Contrôle des règles ESME</h2>
                 {!alertes.length && <p className="mt-2">Aucune anomalie détectée.</p>}

@@ -1,0 +1,145 @@
+import "server-only";
+import type Anthropic from "@anthropic-ai/sdk";
+import * as z from "zod/v4";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import type { Fiche } from "@/lib/fiche/schema";
+import type { Deroule } from "@/lib/pipeline/schemas";
+import { clientIA, optionsRepli, ErreurIA } from "@/lib/ia/client";
+import { signaturePedagogique } from "@/lib/ia/prompts";
+import { urlsConsultees } from "@/lib/veille/regles";
+import {
+  LigneTranspositionIA, RecommandationIA, TranspositionIA,
+  type LigneTranspositionIA as LigneIA,
+} from "./regles";
+import {
+  SYSTEME_BENCHMARK, messageAutreProposition, messageBenchmark, messageRecommandation, messageTransposition,
+  systemeElearning, type Cadrage,
+} from "./prompts";
+import { filtrerBenchmark, type FormationConcurrente } from "./benchmark";
+
+type Source = { titre: string; objectifs: readonly string[]; fiche: Fiche; deroule: Deroule; cadrage: Cadrage };
+
+/** Appel structuré (sortie validée par le schéma zod), en flux pour les réponses longues. */
+async function appelStructure<T extends z.ZodType>(schema: T, modele: string, message: string, effort: "low" | "medium" | "high", maxTokens: number): Promise<{ sortie: z.infer<T>; modele: string }> {
+  const reponse = await clientIA()
+    .beta.messages.stream({
+      model: modele,
+      max_tokens: maxTokens,
+      ...optionsRepli(modele),
+      thinking: { type: "adaptive" },
+      output_config: { effort, format: betaZodOutputFormat(schema) },
+      system: systemeElearning(await signaturePedagogique()),
+      messages: [{ role: "user", content: message }],
+    })
+    .finalMessage();
+  if (reponse.stop_reason === "refusal") throw new ErreurIA("Le modèle a décliné cette demande.", "refus");
+  if (reponse.stop_reason === "max_tokens") throw new ErreurIA("La réponse a été tronquée (longueur maximale atteinte).", "tronque");
+  if (!reponse.parsed_output) throw new ErreurIA("La réponse ne respecte pas le format attendu.", "format");
+  return { sortie: reponse.parsed_output as z.infer<T>, modele: reponse.model };
+}
+
+/** Format recommandé et ses trois raisons (modèle de conception). */
+export async function recommanderFormat(s: Source, modele: string) {
+  const r = await appelStructure(RecommandationIA, modele, messageRecommandation(s.titre, s.objectifs, s.fiche, s.deroule, s.cadrage), "medium", 16000);
+  return { ...r.sortie, raisons: r.sortie.raisons.slice(0, 3), modele: r.modele };
+}
+
+/** Transposition complète, séquence par séquence (modèle de conception). */
+export async function transposer(s: Source, modele: string) {
+  return appelStructure(TranspositionIA, modele, messageTransposition(s.titre, s.objectifs, s.fiche, s.deroule, s.cadrage), "medium", 64000);
+}
+
+/** Autre proposition pour une seule séquence. */
+export async function autreProposition(s: Source, modele: string, ordre: number, actuelle: string, consigne: string): Promise<{ sortie: LigneIA; modele: string }> {
+  const Sortie = z.object({ sequence: LigneTranspositionIA });
+  const r = await appelStructure(Sortie, modele, messageAutreProposition(s.titre, s.objectifs, s.fiche, s.deroule, s.cadrage, ordre, actuelle, consigne), "medium", 16000);
+  if (r.sortie.sequence.ordre !== ordre) r.sortie.sequence.ordre = ordre;
+  return { sortie: r.sortie.sequence, modele: r.modele };
+}
+
+/* ------------------------------------------------------------------ benchmark (recherche web) */
+
+const OUTIL = "enregistrer_benchmark";
+const OUTIL_BENCHMARK = {
+  name: OUTIL,
+  description: "Enregistre les formations concurrentes trouvées. Chaque lien est l’URL exacte d’une page consultée avec web_search ou web_fetch.",
+  strict: true,
+  eager_input_streaming: true,
+  input_schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["formations"],
+    properties: {
+      formations: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["nom", "organisme", "lien", "format", "a_retenir"],
+          properties: {
+            nom: { type: "string" },
+            organisme: { type: "string" },
+            lien: { type: "string", description: "URL exacte de la page consultée" },
+            format: { type: "string", description: "Modalité et durée annoncées" },
+            a_retenir: { type: "string", description: "Ce qui servirait un objectif de notre formation, en une phrase" },
+          },
+        },
+      },
+    },
+  },
+} satisfies Anthropic.Beta.Messages.BetaTool;
+
+const EntreeBenchmark = z.object({
+  formations: z.array(z.object({ nom: z.string(), organisme: z.string(), lien: z.string(), format: z.string(), a_retenir: z.string() })),
+});
+
+/**
+ * Cherche au moins 5 formations concurrentes (modèle courant, recherche web). Les liens qui ne
+ * viennent pas d'une page réellement consultée sont écartés : aucun lien inventé.
+ */
+export async function rechercherBenchmark(titre: string, objectifs: readonly string[], publicCible: string, modele: string): Promise<{ formations: FormationConcurrente[]; ecartees: number; modele: string }> {
+  const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [{ role: "user", content: messageBenchmark(titre, objectifs, publicCible) }];
+  const blocs: Anthropic.Beta.Messages.BetaContentBlock[] = [];
+  let relances = 0;
+  for (let tour = 0; tour < 8; tour++) {
+    const m = await clientIA()
+      .beta.messages.stream({
+        model: modele,
+        max_tokens: 16000,
+        ...optionsRepli(modele),
+        thinking: { type: "adaptive" },
+        output_config: { effort: "low" },
+        system: SYSTEME_BENCHMARK,
+        tools: [
+          { type: "web_search_20260318", name: "web_search", max_uses: 5, user_location: { type: "approximate", country: "FR", timezone: "Europe/Paris" } },
+          { type: "web_fetch_20260318", name: "web_fetch", max_uses: 3, max_content_tokens: 8000 },
+          OUTIL_BENCHMARK,
+        ],
+        tool_choice: { type: "auto" },
+        messages,
+      })
+      .finalMessage();
+    blocs.push(...m.content);
+    if (m.stop_reason === "refusal") throw new ErreurIA("Le modèle a décliné cette recherche.", "refus");
+    const appel = m.content.find((b): b is Anthropic.Beta.Messages.BetaToolUseBlock => b.type === "tool_use" && b.name === OUTIL);
+    if (appel && m.stop_reason !== "max_tokens") {
+      const e = EntreeBenchmark.safeParse(appel.input);
+      if (e.success) {
+        const { retenues, ecartees } = filtrerBenchmark(e.data.formations, urlsConsultees(blocs as { type: string }[]));
+        return { formations: retenues, ecartees, modele: m.model };
+      }
+      if (relances++ >= 2) throw new ErreurIA("Le benchmark rendu ne respecte pas le format attendu.", "format");
+      messages.push(
+        { role: "assistant", content: m.content },
+        { role: "user", content: [{ type: "tool_result", tool_use_id: appel.id, is_error: true, content: `Entrée invalide : ${e.error.message.slice(0, 400)}` }] },
+      );
+      continue;
+    }
+    if (m.stop_reason === "max_tokens") throw new ErreurIA("La recherche a été tronquée.", "tronque");
+    messages.push({ role: "assistant", content: m.content });
+    if (m.stop_reason === "pause_turn") continue;
+    if (relances++ >= 2) throw new ErreurIA("Le modèle n’a pas rendu de benchmark.", "format");
+    messages.push({ role: "user", content: `Enregistre maintenant le résultat avec l’outil ${OUTIL}.` });
+  }
+  throw new ErreurIA("La recherche n’a pas abouti.", "api");
+}

@@ -25,6 +25,8 @@ export const NAVIGATION: EntreeNav[] = [
   { href: "/veille", libelle: "Veille", roles: ["admin", "concepteur", "lecteur"], groupe: "Conception" },
   { href: "/idees", libelle: "Idées", roles: ["admin", "concepteur", "lecteur"], groupe: "Conception" },
   { href: "/programmes", libelle: "Formations", roles: ROLES, groupe: "Conception" },
+  // Module e-learning : affiché selon le réglage « elearning.visibilite » (masqué par défaut)
+  { href: "/elearning", libelle: "E-learning", roles: ROLES, groupe: "Conception" },
   { href: "/newsletters", libelle: "Newsletter", roles: ROLES, groupe: "Diffusion et outils" },
   { href: "/import", libelle: "Import", roles: ["admin", "concepteur"], groupe: "Diffusion et outils" },
   { href: "/acces-claude", libelle: "Accès Claude (MCP)", roles: ["admin", "concepteur", "lecteur"], groupe: "Diffusion et outils" },

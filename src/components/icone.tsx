@@ -22,6 +22,7 @@ const TRACES = {
   cloche: "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z M10 20a2 2 0 0 0 4 0",
   coche: "M5 12l5 5 9-10",
   alerte: "M12 3l10 18H2z M12 10v4 M12 17.5h.01",
+  elearning: "M3 5h18v11H3z M8 20h8 M12 16v4 M10 8.5v5l4-2.5z",
   info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 11v6 M12 7.5h.01",
 } as const;
 
@@ -34,6 +35,7 @@ export const ICONES_NAV: Record<string, NomIcone> = {
   "/idees": "idees",
   "/cartographie": "cartographie",
   "/programmes": "formations",
+  "/elearning": "elearning",
   "/newsletters": "newsletter",
   "/import": "import",
   "/acces-claude": "claude",

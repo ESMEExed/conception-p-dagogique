@@ -3,6 +3,8 @@ import { exigerRole } from "@/lib/auth";
 import { supabaseServeur } from "@/lib/supabase/server";
 import { Carte, EnTete } from "@/components/ui";
 import { FormulairePoids } from "./formulaire-poids";
+import { ChoixVisibilite } from "@/components/elearning/visibilite";
+import { lireReglages } from "@/lib/elearning/regles";
 
 export default async function PageReglages() {
   await exigerRole("admin");
@@ -22,6 +24,11 @@ export default async function PageReglages() {
           <FormulairePoids criteres={criteres ?? []} />
         </Carte>
         <div className="space-y-6">
+          <Carte>
+            <h2 className="mb-2 text-lg font-extrabold">Module E-learning</h2>
+            <p className="mb-3 text-sm text-texte">En cours de construction : il reste masqué tant que l’équipe ne l’a pas validé. Le mode « administrateurs » permet de l’essayer sans le montrer aux autres.</p>
+            <ChoixVisibilite valeur={lireReglages(r.elearning).visibilite} />
+          </Carte>
           <Carte>
             <h2 className="mb-2 text-lg font-extrabold">Consignes de l’IA (avancé)</h2>
             <p className="mb-3 text-sm text-texte">Textes que l’IA suit dans la conception guidée en 16 étapes (déroulé détaillé et quiz). À ne modifier que si l’équipe a rédigé ses propres consignes.</p>
