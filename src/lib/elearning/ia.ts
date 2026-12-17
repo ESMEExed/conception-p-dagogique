@@ -11,7 +11,9 @@ import {
   LigneTranspositionIA, RecommandationIA, TranspositionIA,
   type LigneTranspositionIA as LigneIA,
 } from "./regles";
+import { EcransModuleIA, ScenarioIA, verifierEcrans, verifierScenario, type EcranIA, type Storyboard } from "./storyboard";
 import {
+  blocScenario, contexteStoryboard, messageEcransModule, messageScenario, type LigneValidee,
   SYSTEME_BENCHMARK, messageAutreProposition, messageBenchmark, messageRecommandation, messageTransposition,
   systemeElearning, type Cadrage,
 } from "./prompts";
@@ -20,7 +22,8 @@ import { filtrerBenchmark, type FormationConcurrente } from "./benchmark";
 type Source = { titre: string; objectifs: readonly string[]; fiche: Fiche; deroule: Deroule; cadrage: Cadrage };
 
 /** Appel structuré (sortie validée par le schéma zod), en flux pour les réponses longues. */
-async function appelStructure<T extends z.ZodType>(schema: T, modele: string, message: string, effort: "low" | "medium" | "high", maxTokens: number): Promise<{ sortie: z.infer<T>; modele: string }> {
+type Contenu = string | Anthropic.Beta.Messages.BetaTextBlockParam[];
+async function appelStructure<T extends z.ZodType>(schema: T, modele: string, message: Contenu, effort: "low" | "medium" | "high", maxTokens: number): Promise<{ sortie: z.infer<T>; modele: string }> {
   const reponse = await clientIA()
     .beta.messages.stream({
       model: modele,
@@ -55,6 +58,38 @@ export async function autreProposition(s: Source, modele: string, ordre: number,
   const r = await appelStructure(Sortie, modele, messageAutreProposition(s.titre, s.objectifs, s.fiche, s.deroule, s.cadrage, ordre, actuelle, consigne), "medium", 16000);
   if (r.sortie.sequence.ordre !== ordre) r.sortie.sequence.ordre = ordre;
   return { sortie: r.sortie.sequence, modele: r.modele };
+}
+
+/* ------------------------------------------------------------------ storyboard */
+
+export type SourceStoryboard = Source & {
+  lignes: LigneValidee[];
+  bilan: { numero: number; atteignable_distance: boolean; temps_synchrone: string }[];
+};
+
+/** Contexte commun (formation, cadrage, déroulé, transposition), mis en cache entre les appels. */
+const contexte = (s: SourceStoryboard) =>
+  contexteStoryboard({ titre: s.titre, objectifs: s.objectifs, fiche: s.fiche, deroule: s.deroule, cadrage: s.cadrage, lignes: s.lignes, bilan: s.bilan });
+
+/** Scénario d'ensemble : fil rouge, modules, plan d'évaluation (modèle de conception). */
+export async function genererScenario(s: SourceStoryboard, modele: string) {
+  const elearning = s.lignes.filter((l) => l.decision === "elearning").map((l) => l.ordre);
+  const r = await appelStructure(ScenarioIA, modele, [
+    { type: "text", text: contexte(s), cache_control: { type: "ephemeral" } },
+    { type: "text", text: messageScenario(s.objectifs.length, elearning) },
+  ], "high", 32000);
+  return { sortie: verifierScenario(r.sortie, s.lignes, s.objectifs.length), modele: r.modele };
+}
+
+/** Écrans d'un module (modèle de conception). Le scénario fait partie du préfixe mis en cache. */
+export async function genererEcransModule(s: SourceStoryboard, scenario: Storyboard, n: number, modele: string): Promise<{ ecrans: EcranIA[]; modele: string }> {
+  const total = scenario.modules?.length ?? 0;
+  const r = await appelStructure(EcransModuleIA, modele, [
+    { type: "text", text: contexte(s) },
+    { type: "text", text: blocScenario(scenario), cache_control: { type: "ephemeral" } },
+    { type: "text", text: messageEcransModule(n, total, n === total) },
+  ], "medium", 48000);
+  return { ecrans: verifierEcrans(r.sortie.ecrans, s.lignes, s.objectifs.length), modele: r.modele };
 }
 
 /* ------------------------------------------------------------------ benchmark (recherche web) */

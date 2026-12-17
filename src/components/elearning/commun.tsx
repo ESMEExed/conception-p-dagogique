@@ -73,7 +73,7 @@ export function SuiviTache({ libelle, enCours, statut, message }: { libelle: str
   if (enCours) {
     return (
       <div className="mb-6 rounded-2xl border border-bleu/30 bg-white/80 p-4 shadow-sm">
-        <AttenteEsme compact message={`${libelle} en cours…`} detail="Cela prend en général une à trois minutes. Vous pouvez quitter la page : une notification vous préviendra." />
+        <AttenteEsme compact message={`${libelle} en cours…`} detail={`${message ? `${message} ` : ""}Cela prend en général une à trois minutes${message ? " par étape" : ""}. Vous pouvez quitter la page : une notification vous préviendra.`} />
       </div>
     );
   }

@@ -8,7 +8,7 @@ import type { Deroule } from "@/lib/pipeline/schemas";
 import { ETAPES as ETAPES_PIPELINE } from "@/lib/pipeline/etapes";
 import {
   GUIDE_TRANSPOSITION, LIBELLES_ACTIVITE, LIBELLES_FORMAT, TYPES_ACTIVITE, sequencesDuDeroule,
-  type FormatElearning, type Sequence,
+  type Decision, type FormatElearning, type Sequence,
 } from "./regles";
 
 /** Prompt système du concepteur e-learning, repris tel quel (section 11). */
@@ -201,4 +201,101 @@ ${objectifs.map((o, i) => `${i + 1}. ${o}`).join("\n")}
 Public : ${publicCible || "professionnels en activité"}
 
 Trouve au moins 5 formations concurrentes sur ce sujet.`;
+}
+
+/* ------------------------------------------------------------------ storyboard */
+
+/** Une ligne validée de la transposition, telle que le storyboard la reçoit. */
+export type LigneValidee = {
+  ordre: number; bloc_titre: string; objectif: string; bloom: string; decision: Decision;
+  type_activite: string; activite: string; justification: string; duree_elearning_min: number; alerte: string;
+};
+
+function blocTransposition(lignes: LigneValidee[]): string {
+  return `<transposition_validee>
+${lignes.map((l) => `S${l.ordre} — ${l.bloc_titre} | décision : ${l.decision} | Bloom : ${l.bloom || "?"} | activité : ${l.type_activite} — ${l.activite} | durée estimée : ${l.decision === "elearning" ? `${l.duree_elearning_min} min` : "—"}${l.alerte ? ` | alerte : ${l.alerte}` : ""}`).join("\n")}
+</transposition_validee>`;
+}
+
+function blocObjectifsDistance(bilan: { numero: number; atteignable_distance: boolean; temps_synchrone: string }[]): string {
+  if (!bilan.length) return "";
+  return `\n<objectifs_a_distance>
+${bilan.map((o) => `Objectif ${o.numero} : ${o.atteignable_distance ? "atteignable à distance" : `pas atteignable seul à distance (temps synchrone : ${o.temps_synchrone || "à prévoir"})`}`).join("\n")}
+</objectifs_a_distance>`;
+}
+
+const FORMATS_STORYBOARD: Record<FormatElearning, string> = {
+  integral: "100 % e-learning : le parcours entier se suit seul ; un positionnement au début et une évaluation finale à la fin.",
+  mixte: "Mixte : les modules préparent et entraînent ; ce qui demande un groupe reste en synchrone ou en présentiel, et les modules y renvoient sans le simuler.",
+  avant_apres: "Avant / après la session : un module court de préparation avant le présentiel, et un module d’ancrage après (rappels, plan d’action).",
+};
+
+const METHODE_STORYBOARD = `MÉTHODE DU STORYBOARD
+- Modules de 10 à 20 minutes, un seul objectif opérationnel chacun.
+- Mouvement de chaque module : accroche (une situation qui pose problème) → première tentative (l’apprenant essaie avant toute explication) → éclairage (l’expert explique ce qu’il vient de faire) → entraînement guidé (essai, indice, explication) → mise en situation (cas proche du réel) → recul et transfert (ce que je garde, ce que je fais demain).
+- Environ 80 mots par écran ; une action de l’apprenant toutes les 2 à 3 minutes ; jamais plus de deux activités du même type à la suite.
+- Un fil rouge qui avance de module en module ; une entreprise inventée est signalée comme fictive.
+- Dès le deuxième module, un rappel actif du module précédent (l’apprenant se remémore avant qu’on lui redise, Dehaene).
+- Un feedback par réponse : il explique le raisonnement et la conséquence dans le métier ; distracteurs réalistes (les erreurs que commet vraiment ce public).
+- Chaque fait (chiffre, norme, texte) a une source ; sinon il est listé « à vérifier ».
+- Une vidéo ou un audio est décrit comme script et découpage à produire : ne jamais laisser croire qu’il existe déjà.
+- Seules les séquences décidées « elearning » ont des écrans ; les autres sont citées comme temps synchrone ou présentiel, sans être simulées.
+- Plan d’évaluation : positionnement (facultatif), évaluations formatives dans les modules, évaluation finale au niveau de Bloom annoncé par les objectifs.`;
+
+/**
+ * Contexte commun aux appels du storyboard : il ne change pas d'un module à l'autre et est mis
+ * en cache (le scénario s'y ajoute une fois écrit).
+ */
+export function contexteStoryboard(args: {
+  titre: string; objectifs: readonly string[]; fiche: Fiche; deroule: Deroule; cadrage: Cadrage;
+  lignes: LigneValidee[]; bilan: { numero: number; atteignable_distance: boolean; temps_synchrone: string }[];
+}): string {
+  const f = args.cadrage.format ?? "mixte";
+  return `${blocFormation(args.titre, args.objectifs, args.fiche)}
+
+${blocCadrage(args.cadrage)}
+Ce que le format implique : ${FORMATS_STORYBOARD[f]}
+
+${blocSequences(sequencesDuDeroule(args.deroule), args.deroule)}
+
+${blocTransposition(args.lignes)}${blocObjectifsDistance(args.bilan)}
+
+${METHODE_STORYBOARD}`;
+}
+
+export function messageScenario(nbObjectifs: number, sequencesElearning: number[]): string {
+  return `<demande>
+Écris le scénario d’ensemble du module e-learning (sans encore les écrans) :
+- le fil rouge (titre et situation professionnelle qui avance de module en module) ;
+- les modules, dans l’ordre : titre, un objectif opérationnel, les objectifs de la fiche travaillés (numéros 1 à ${nbObjectifs}), les séquences couvertes, la durée visée (10 à 20 minutes), le rappel actif du module précédent (vide pour le premier), la production finale, et le déroulé du module en deux ou trois phrases ;
+- le plan d’évaluation (positionnement, évaluation finale) ;
+- l’ancrage après le module (rappels espacés).
+Chaque séquence décidée « elearning » (${sequencesElearning.map((o) => `S${o}`).join(", ") || "aucune"}) est couverte par un module ; n’en ajoute aucune autre.
+La somme des durées suit ce que les écrans demanderont réellement, pas la durée du présentiel.
+</demande>`;
+}
+
+export function blocScenario(s: { fil_rouge?: { titre: string; situation: string }; modules?: { titre: string; objectif_operationnel: string; objectifs: number[]; sequences: number[]; duree_visee_min: number; rappel_actif: string; production: string; intention: string }[]; evaluation?: { positionnement: string; finale: string } }): string {
+  const modules = (s.modules ?? []).map((m, i) => `Module ${i + 1} — ${m.titre} (${m.duree_visee_min} min visées)
+Objectif opérationnel : ${m.objectif_operationnel}
+Objectifs de la fiche : ${m.objectifs.join(", ")} · Séquences : ${m.sequences.map((o) => `S${o}`).join(", ")}
+Rappel actif : ${m.rappel_actif || "—"}
+Production : ${m.production}
+Déroulé : ${m.intention}`).join("\n\n");
+  return `<scenario>
+Fil rouge : ${s.fil_rouge?.titre ?? ""} — ${s.fil_rouge?.situation ?? ""}
+
+${modules}
+
+Positionnement : ${s.evaluation?.positionnement || "aucun"}
+Évaluation finale : ${s.evaluation?.finale ?? ""}
+</scenario>`;
+}
+
+export function messageEcransModule(n: number, total: number, finale: boolean): string {
+  return `<demande>
+Écris les écrans du module ${n} sur ${total}, et de lui seul, en suivant le scénario et le mouvement du module.
+Pour chaque écran : la séquence (numéro S) et l’objectif (numéro) qu’il sert, le mouvement, un titre, l’intention, le type d’activité, le contenu affiché (environ 80 mots), les réponses avec distracteurs et le principe de chaque feedback, l’évaluation (aucune, positionnement, formative, finale), le média éventuel avec son alternative textuelle, sa durée, les branchements, les sources et les points à vérifier.
+Le module se termine sur une production ou une décision de l’apprenant.${n > 1 ? "\nLe premier écran (ou le deuxième) fait le rappel actif du module précédent." : ""}${finale ? "\nC’est le dernier module : il contient l’évaluation finale prévue au plan d’évaluation." : ""}
+</demande>`;
 }

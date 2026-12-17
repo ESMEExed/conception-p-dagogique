@@ -1,6 +1,6 @@
 -- ESME Forge : schéma complet de la base (fichier généré, ne pas modifier à la main).
 -- À exécuter UNE fois sur un projet Supabase neuf : SQL Editor → New query → coller → Run.
--- Source : supabase/migrations (21 migrations). Regénérer : npm run db:schema-complet
+-- Source : supabase/migrations (22 migrations). Regénérer : npm run db:schema-complet
 begin;
 
 -- ===== 20261214000001_socle.sql =====
@@ -1919,6 +1919,12 @@ drop trigger if exists elearnings_notification on public.elearnings;
 create trigger elearnings_notification after update of generation on public.elearnings
   for each row execute function public.notifier_elearning();
 
+-- ===== 20261231000001_elearning_storyboard.sql =====
+-- E-learning, étape storyboard : scénario d'ensemble (fil rouge, modules, plan d'évaluation).
+-- Les écrans du storyboard sont des lignes de elearning_ecrans (déjà créée).
+-- Migration additive. Retour arrière : supabase/retours/20261231000001_elearning_storyboard_retour.sql
+alter table public.elearnings add column if not exists storyboard jsonb not null default '{}';
+
 -- Migrations marquées comme appliquées : `npx supabase db push` n'appliquera que les suivantes.
 create schema if not exists supabase_migrations;
 create table if not exists supabase_migrations.schema_migrations (version text primary key, statements text[], name text);
@@ -1943,7 +1949,8 @@ insert into supabase_migrations.schema_migrations (version, name) values
   ('20261227000001', 'deroule_modifie'),
   ('20261228000001', 'oauth_mcp'),
   ('20261229000001', 'notifications'),
-  ('20261230000001', 'elearning')
+  ('20261230000001', 'elearning'),
+  ('20261231000001', 'elearning_storyboard')
 on conflict (version) do nothing;
 
 commit;

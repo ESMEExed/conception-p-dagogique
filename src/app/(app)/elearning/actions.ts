@@ -20,6 +20,12 @@ import {
   type Decision, type FormatElearning, type LigneTransposition, type TypeActivite, type Visibilite,
 } from "@/lib/elearning/regles";
 import { urlValide } from "@/lib/veille/regles";
+import { chargerEcrans, reglagesElearning } from "@/lib/elearning/donnees";
+import { storyboardEnArrierePlan } from "@/lib/elearning/storyboard-arriere-plan";
+import {
+  EVALUATIONS, MOUVEMENTS, bloquants, controlesStoryboard, sequencesElearning,
+  type ContenuEcran, type Evaluation, type Mouvement, type PointAVerifier,
+} from "@/lib/elearning/storyboard";
 import { NIVEAUX_BLOOM } from "@/lib/pipeline/schemas";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -281,6 +287,165 @@ export async function rouvrirTransposition(id: string): Promise<Etat> {
     if (error) return { erreur: error.message };
     rafraichir(id);
     return { ok: "Transposition rouverte." };
+  } catch (e) {
+    return erreur(e);
+  }
+}
+
+/* ------------------------------------------------------------------ storyboard */
+
+const texte = (form: FormData, cle: string, max: number) => String(form.get(cle) ?? "").trim().slice(0, max);
+
+/** Lance (ou relance) la rédaction du storyboard en arrière-plan : scénario, puis écrans module par module. */
+export async function lancerStoryboard(id: string): Promise<Etat> {
+  try {
+    if (!iaConfiguree()) return { erreur: "La clé de l’API Claude n’est pas configurée sur ce serveur." };
+    const { supabase, e, lignes, editable, profil } = await contexte(id);
+    if (!editable) return { erreur: "Vous ne pouvez pas modifier ce module." };
+    if (!e.validations.transposition) return { erreur: "Validez d’abord la transposition : elle sert de base au storyboard." };
+    if (e.validations.storyboard) return { erreur: "Le storyboard est validé : rouvrez-le avant de le refaire." };
+    if (!sequencesElearning(lignes).length) return { erreur: "Aucune séquence n’est décidée en e-learning : il n’y a pas d’écrans à concevoir." };
+    if (tacheEnCours(e.generation, Date.now())) return { erreur: `Une tâche est déjà en cours : ${e.generation!.libelle}.` };
+    const debut = new Date().toISOString();
+    const g: Generation = { tache: "storyboard", libelle: "Rédaction du storyboard", statut: "en_cours", par: profil.id, debut, maj: debut, message: "Écriture du scénario…" };
+    const { error } = await supabase.from("elearnings").update({ generation: g }).eq("id", id);
+    if (error) return { erreur: error.message };
+    await storyboardEnArrierePlan(id, debut);
+    rafraichir(id);
+    return { ok: "Storyboard lancé : scénario, puis écrans module par module. Vous serez prévenu(e) dans le centre de notifications." };
+  } catch (e) {
+    return erreur(e);
+  }
+}
+
+/** Garde-fous communs aux corrections du storyboard. */
+async function contexteStoryboard(id: string) {
+  const c = await contexte(id);
+  if (!c.editable) throw new ErreurElearning("Vous ne pouvez pas modifier ce module.");
+  if (c.e.validations.storyboard) throw new ErreurElearning("Le storyboard est validé : rouvrez-le pour le modifier.");
+  if (tacheEnCours(c.e.generation, Date.now())) throw new ErreurElearning("Le storyboard est en cours de rédaction : attendez la fin.");
+  return c;
+}
+
+/** Corrige un écran à la main : il ne sera plus jamais remplacé sans avertissement. */
+export async function modifierEcran(id: string, ecranId: string, _: Etat, form: FormData): Promise<Etat> {
+  try {
+    const { supabase, lignes, e } = await contexteStoryboard(id);
+    const { data: actuel } = await supabase.from("elearning_ecrans").select("contenu").eq("id", ecranId).eq("elearning_id", id).maybeSingle();
+    if (!actuel) return { erreur: "Écran introuvable." };
+    const type = String(form.get("type_activite") ?? "");
+    const mouvement = String(form.get("mouvement") ?? "");
+    const evaluation = String(form.get("evaluation") ?? "");
+    const sequence = Number(form.get("sequence"));
+    const objectif = Number(form.get("objectif"));
+    if (!(TYPES_ACTIVITE as readonly string[]).includes(type)) return { erreur: "Type d’activité inconnu." };
+    if (!(MOUVEMENTS as readonly string[]).includes(mouvement)) return { erreur: "Mouvement inconnu." };
+    if (!(EVALUATIONS as readonly string[]).includes(evaluation)) return { erreur: "Évaluation inconnue." };
+    if (!lignes.some((l) => l.ordre === sequence)) return { erreur: "Séquence inconnue." };
+    if (!(objectif >= 1 && objectif <= e.objectifs.length)) return { erreur: "Objectif inconnu." };
+    const media = Number(form.get("duree_media_min") ?? 0);
+    const contenu: ContenuEcran = {
+      ...(actuel.contenu as ContenuEcran),
+      sequence, objectif,
+      mouvement: mouvement as Mouvement,
+      type_activite: type as TypeActivite,
+      evaluation: evaluation as Evaluation,
+      titre: texte(form, "titre", 300),
+      intention: texte(form, "intention", 1000),
+      contenu: texte(form, "contenu", 4000),
+      reponses: texte(form, "reponses", 6000),
+      medias: texte(form, "medias", 2000),
+      duree_media_min: Number.isFinite(media) ? Math.max(0, Math.min(30, Math.round(media * 2) / 2)) : 0,
+      branchements: texte(form, "branchements", 2000),
+      sources: texte(form, "sources", 3000).split("\n").map((x) => x.trim()).filter(Boolean),
+    };
+    const { error } = await supabase.from("elearning_ecrans").update({ contenu, modifie_main: true }).eq("id", ecranId).eq("elearning_id", id);
+    if (error) return { erreur: error.message };
+    rafraichir(id);
+    return { ok: "Écran enregistré." };
+  } catch (e) {
+    return erreur(e);
+  }
+}
+
+/** Corrige le scénario d'un module (titre, objectif opérationnel, rappel, production, durée visée). */
+export async function modifierModule(id: string, n: number, _: Etat, form: FormData): Promise<Etat> {
+  try {
+    const { supabase, e } = await contexteStoryboard(id);
+    const modules = [...(e.storyboard.modules ?? [])];
+    if (!modules[n - 1]) return { erreur: "Module introuvable." };
+    const duree = Number(form.get("duree_visee_min"));
+    modules[n - 1] = {
+      ...modules[n - 1],
+      titre: texte(form, "titre", 300),
+      objectif_operationnel: texte(form, "objectif_operationnel", 1000),
+      rappel_actif: texte(form, "rappel_actif", 1000),
+      production: texte(form, "production", 1000),
+      duree_visee_min: Number.isFinite(duree) ? Math.max(5, Math.min(30, Math.round(duree))) : modules[n - 1].duree_visee_min,
+    };
+    const { error } = await supabase.from("elearnings").update({ storyboard: { ...e.storyboard, modules } }).eq("id", id);
+    if (error) return { erreur: error.message };
+    rafraichir(id);
+    return { ok: "Module enregistré." };
+  } catch (e) {
+    return erreur(e);
+  }
+}
+
+/** Lève un point « à vérifier » : seule une personne le fait, avec son nom et la date. */
+export async function leverPoint(id: string, ecranId: string, index: number): Promise<Etat> {
+  try {
+    const { supabase, editable, profil } = await contexte(id);
+    if (!editable) return { erreur: "Vous ne pouvez pas modifier ce module." };
+    const { data } = await supabase.from("elearning_ecrans").select("a_verifier").eq("id", ecranId).eq("elearning_id", id).maybeSingle();
+    const points = (data?.a_verifier ?? []) as PointAVerifier[];
+    if (!points[index]) return { erreur: "Point introuvable." };
+    points[index] = { ...points[index], leve_par: profil.nom, leve_le: new Date().toISOString() };
+    const { error } = await supabase.from("elearning_ecrans").update({ a_verifier: points }).eq("id", ecranId);
+    if (error) return { erreur: error.message };
+    rafraichir(id);
+    return { ok: "Point vérifié." };
+  } catch (e) {
+    return erreur(e);
+  }
+}
+
+export async function validerStoryboard(id: string): Promise<Etat> {
+  try {
+    const { supabase, e, lignes, profil, equipe } = await contexte(id);
+    if (!equipe) return { erreur: "Seuls l’administration et les concepteurs valident une étape." };
+    if (!e.validations.transposition) return { erreur: "La transposition n’est plus validée : validez-la d’abord." };
+    if (tacheEnCours(e.generation, Date.now())) return { erreur: "Le storyboard est en cours de rédaction : attendez la fin." };
+    const modules = e.storyboard.modules ?? [];
+    if (!modules.length || (e.storyboard.ecrits ?? 0) < modules.length) return { erreur: "Le storyboard n’est pas complet : relancez sa rédaction." };
+    const reglages = await reglagesElearning(supabase);
+    const controles = controlesStoryboard({
+      objectifs: e.objectifs, bilan: e.bilan.objectifs, lignes, modules, ecrans: await chargerEcrans(supabase, id),
+      motsParMinute: reglages.mots_par_minute, dureeVisee: e.duree_visee_min,
+    });
+    const b = bloquants(controles);
+    if (b.length) return { erreur: `Validation impossible : ${b.length} point(s) bloquant(s). ${b[0].message}` };
+    const validations = { ...e.validations, storyboard: { par: profil.id, nom: profil.nom, le: new Date().toISOString() } };
+    const { error } = await supabase.from("elearnings").update({ validations, etape: "production" }).eq("id", id);
+    if (error) return { erreur: error.message };
+    rafraichir(id);
+    return { ok: "Storyboard validé. Prochaine étape : la production des écrans." };
+  } catch (e) {
+    return erreur(e);
+  }
+}
+
+export async function rouvrirStoryboard(id: string): Promise<Etat> {
+  try {
+    const { supabase, e, equipe } = await contexte(id);
+    if (!equipe) return { erreur: "Seuls l’administration et les concepteurs rouvrent une étape." };
+    const validations = { ...e.validations };
+    delete validations.storyboard;
+    delete validations.controle;
+    const { error } = await supabase.from("elearnings").update({ validations, etape: "storyboard" }).eq("id", id);
+    if (error) return { erreur: error.message };
+    rafraichir(id);
+    return { ok: "Storyboard rouvert." };
   } catch (e) {
     return erreur(e);
   }

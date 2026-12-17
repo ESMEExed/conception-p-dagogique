@@ -9,6 +9,9 @@ import { creerProgramme } from "@/lib/programmes";
 import { derouleDeDepart } from "@/lib/pipeline/deroule-depart";
 import { chargerElearning, creerElearning, ecrireTransposition, listerElearnings } from "@/lib/elearning/donnees";
 import { fusionnerTransposition, lireReglages, sequencesDuDeroule } from "@/lib/elearning/regles";
+import { chargerEcrans } from "@/lib/elearning/donnees";
+import { poursuivreStoryboard, type AppelsStoryboard } from "@/lib/elearning/redaction-storyboard";
+import { storyboardSimule } from "./fixtures/storyboard";
 
 let concepteur: SupabaseClient, lecteur: SupabaseClient, formateur: SupabaseClient;
 let idConcepteur: string, idFormateur: string, programmeId: string, elearningId: string;
@@ -113,5 +116,64 @@ describe("notifications des tâches IA", () => {
       { type: "echec", titre: "Transposition : échec" },
     ]);
     expect(data![1].message).toContain("Délai dépassé");
+  });
+});
+
+describe("storyboard : rédaction relayée module par module", () => {
+  const appels = (appelsEcrans: number[]): AppelsStoryboard => ({
+    scenario: async (src) => ({ sortie: storyboardSimule(src.lignes.map((l) => l.ordre), src.objectifs.length).scenario, modele: "simule" }),
+    ecrans: async (src, _sb, n) => {
+      appelsEcrans.push(n);
+      return { ecrans: storyboardSimule(src.lignes.map((l) => l.ordre), src.objectifs.length).ecrans[n - 1], modele: "simule" };
+    },
+  });
+  const lancer = async () => {
+    const debut = new Date().toISOString();
+    await concepteur.from("elearnings").update({ generation: { tache: "storyboard", libelle: "Rédaction du storyboard", statut: "en_cours", par: idConcepteur, debut } }).eq("id", elearningId);
+    return debut;
+  };
+  const o = (budgetMs: number, n: number[]) => ({ modele: "simule", budgetMs, appels: appels(n), messageErreur: (e: unknown) => String(e) });
+
+  it("scénario, puis un module par appel ; passe la main quand le budget est dépassé ; écrans lisibles par le lecteur", async () => {
+    const n: number[] = [];
+    const lancement = await lancer();
+    expect(await poursuivreStoryboard(concepteur, elearningId, lancement, o(0, n))).toEqual({ reste: true }); // budget épuisé : rien fait
+    expect(await poursuivreStoryboard(concepteur, elearningId, lancement, o(60_000, n))).toEqual({ reste: false });
+    expect(n).toEqual([1, 2]);
+    const c = (await chargerElearning(concepteur, elearningId))!;
+    expect(c.e.storyboard).toMatchObject({ lancement, ecrits: 2, modele: "simule", fil_rouge: { titre: "Le marché de la métropole (cas fictif)" } });
+    expect(c.e.generation).toMatchObject({ statut: "pret", tache: "storyboard" });
+    const ecrans = await chargerEcrans(lecteur, elearningId);
+    expect(ecrans.length).toBeGreaterThan(8);
+    expect(ecrans[0]).toMatchObject({ module: 1, ordre: 1, modifie_main: false, a_verifier: [{ texte: "Délai légal minimal de remise des offres" }] });
+    const { data } = await lecteur.from("elearning_ecrans").update({ modifie_main: true }).eq("elearning_id", elearningId).select("id");
+    expect(data).toHaveLength(0);
+    const { data: notif } = await concepteur.from("notifications").select("titre").gte("created_at", debut).eq("titre", "Rédaction du storyboard prête");
+    expect(notif).toHaveLength(1);
+  });
+
+  it("une relance remplace tout ; un relais d'un ancien lancement s'arrête sans rien écrire", async () => {
+    const avant = await chargerEcrans(concepteur, elearningId);
+    const ancien = (await chargerElearning(concepteur, elearningId))!.e.storyboard.lancement!;
+    const n: number[] = [];
+    const lancement = await lancer();
+    expect(await poursuivreStoryboard(concepteur, elearningId, ancien, o(60_000, n))).toEqual({ reste: false });
+    expect(n).toEqual([]);
+    await poursuivreStoryboard(concepteur, elearningId, lancement, o(60_000, n));
+    const apres = await chargerEcrans(concepteur, elearningId);
+    expect(apres).toHaveLength(avant.length);
+    expect(apres.some((e) => avant.some((a) => a.id === e.id))).toBe(false);
+  });
+
+  it("un échec de l'IA est enregistré (et notifié), sans relais", async () => {
+    const lancement = await lancer();
+    const r = await poursuivreStoryboard(concepteur, elearningId, lancement, {
+      ...o(60_000, []),
+      appels: { scenario: async () => { throw new Error("Délai dépassé"); }, ecrans: async () => ({ ecrans: [], modele: "" }) },
+    });
+    expect(r).toEqual({ reste: false });
+    const g = (await chargerElearning(concepteur, elearningId))!.e.generation!;
+    expect(g).toMatchObject({ statut: "echec" });
+    expect(g.message).toContain("Délai dépassé");
   });
 });

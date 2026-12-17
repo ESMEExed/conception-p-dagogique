@@ -10,6 +10,7 @@ import {
 } from "./regles";
 import type { FormationConcurrente } from "./benchmark";
 import type { Cadrage } from "./prompts";
+import type { Ecran, Storyboard } from "./storyboard";
 
 export async function reglagesElearning(supabase: SupabaseClient): Promise<ReglagesElearning> {
   const { data } = await supabase.from("reglages").select("valeur").eq("cle", "elearning").maybeSingle();
@@ -17,19 +18,21 @@ export async function reglagesElearning(supabase: SupabaseClient): Promise<Regla
 }
 
 export type Generation = {
-  tache: "recommandation" | "benchmark" | "transposition" | "proposition";
+  tache: "recommandation" | "benchmark" | "transposition" | "proposition" | "storyboard";
   libelle: string;
   statut: "en_cours" | "pret" | "echec";
   message?: string;
   par?: string;
   debut: string;
+  /** Dernier signe de vie d'une tâche longue (rédaction relayée module par module). */
+  maj?: string;
   fin?: string;
 };
 
-/** Une tâche « en cours » depuis plus de 8 minutes a été interrompue (fonction arrêtée). */
+/** Une tâche sans signe de vie depuis plus de 8 minutes a été interrompue (fonction arrêtée). */
 export const DUREE_MAX_TACHE_MS = 8 * 60 * 1000;
 export function tacheEnCours(g: Generation | null, maintenant: number): boolean {
-  return Boolean(g && g.statut === "en_cours" && maintenant - new Date(g.debut).getTime() < DUREE_MAX_TACHE_MS);
+  return Boolean(g && g.statut === "en_cours" && maintenant - new Date(g.maj ?? g.debut).getTime() < DUREE_MAX_TACHE_MS);
 }
 
 export type Validation = { par: string; nom: string; le: string };
@@ -50,6 +53,7 @@ export type Elearning = {
   recommandation: { format: FormatElearning; raisons: string[]; modele: string } | null;
   benchmark: FormationConcurrente[];
   bilan: { objectifs?: ObjectifDistanceIA[]; synthese?: string; modele?: string };
+  storyboard: Storyboard;
   etape: EtapeElearning;
   statut: StatutElearning;
   validations: Partial<Record<"transposition" | "storyboard" | "controle", Validation>>;
@@ -143,4 +147,10 @@ export function versLigneBase(l: LigneTransposition): LigneTransposition {
     decision: l.decision, type_activite: l.type_activite, activite: l.activite, justification: l.justification,
     duree_presentiel_min: l.duree_presentiel_min, duree_elearning_min: l.duree_elearning_min, alerte: l.alerte, modifie_main: l.modifie_main,
   };
+}
+
+/** Les écrans du storyboard, dans l'ordre (module, puis ordre dans le module). */
+export async function chargerEcrans(supabase: SupabaseClient, id: string): Promise<Ecran[]> {
+  const { data } = await supabase.from("elearning_ecrans").select("id, module, ordre, contenu, a_verifier, modifie_main").eq("elearning_id", id);
+  return ((data ?? []) as Ecran[]).sort((a, b) => a.module - b.module || a.ordre - b.ordre);
 }
