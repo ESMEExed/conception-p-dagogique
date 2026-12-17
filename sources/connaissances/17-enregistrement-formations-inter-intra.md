@@ -11,7 +11,15 @@ Une formation reprise telle quelle du catalogue, sans adaptation, garde son code
 
 ## Lien avec ESME Forge
 
-Dans ESME Forge, la référence d’une formation est attribuée automatiquement au format catalogue (pas de 10 après la plus haute de la thématique, par exemple IA 430). Forge ne gère pas les codes spécifiques en « X » : à l’import, une réf. comme « IA 100X2 » est remplacée par la prochaine réf. catalogue libre de la thématique. **Le code ESME d’une formation spécifique s’attribue et s’enregistre donc dans le Tableau de suivi des références, hors de Forge**, selon ce process. La fiche programme peut être conçue dans Forge (Nouvelle formation, choix Inter ou Intra), puis le code ESME est reporté sur la fiche (étape 7).
+ESME Forge applique ce process aux formations en conception et à toutes les nouvelles formations. **Les formations publiées gardent leur référence** : Forge ne la modifie jamais.
+
+- **Nouvelle formation** (`/programmes/nouveau`) : renseigner le **Client** et le **Code de base du code ESME** indiqué dans la demande (étape 2). Forge attribue alors le code ESME (code de base + X + prochain numéro, étape 3) dès la création. Si le code de base est laissé vide, Forge propose la formation du catalogue la plus proche par l'intitulé : le code est marqué **« code de base à valider »** sur la page de la formation, à valider ou à changer.
+- **Carte « Code ESME »** sur la page d'une formation : code, code de base, type, client, parcours. Boutons « Changer le code de base » (un nouveau code est attribué ; l'ancien reste au registre avec l'observation « Abandonné : remplacé par… », jamais réutilisé), « Client, code client, parcours » et **« Copier la ligne pour le Tableau de suivi »** (les 11 colonnes du process, datées du jour, à coller dans l'onglet Formations : étape 5).
+- **Codification ESME** (`/reglages/codes`, admin et concepteurs, aussi depuis la page Formations) : liste des formations en conception qui n'ont pas encore de code ESME, avec un code de base proposé modifiable, et bouton « Attribuer les codes ESME aux formations cochées ». On y **note les codes déjà pris dans le Tableau de suivi** (Forge ne lit pas le Tableau) : Forge ne les attribuera jamais et numérote après le plus grand. Le **registre des codes** liste tous les codes attribués, avec leur origine et leurs observations.
+- **Vérifications faites par Forge** : pas de doublon (deux personnes en même temps obtiennent deux numéros différents), pas de réutilisation, toujours un numéro après le X, code client distinct du code ESME.
+- **Exports** : les fichiers PDF, Word et PowerPoint de la fiche sont nommés selon la convention (CODE - Intitulé court - NOM CLIENT Inter|Intra - AAAA-MM-JJ) et le code ESME figure sur la fiche (étapes 7 et 8).
+- **Import** : une réf. « IA 100X2 » est conservée ; « IA 100X » (sans numéro) devient le code de base, et Forge attribue le numéro.
+- **Restent hors de Forge** : la saisie et le rangement de la ligne dans le Tableau de suivi (étapes 5, 6 et 9), le classement du fichier dans le dossier Spécifiques (étape 8) et le mail de confirmation (étape 10).
 
 ## Inter ou Intra : ce qui change
 

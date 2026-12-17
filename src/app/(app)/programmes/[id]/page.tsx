@@ -15,6 +15,8 @@ import { SECTIONS } from "@/lib/fiche/schema";
 import { LIBELLES_SECTIONS } from "@/lib/fiche/texte";
 import { Visionneuse } from "@/components/visionneuse";
 import { CarteElearning } from "@/components/elearning/carte-formation";
+import { codification } from "@/lib/codes-esme";
+import { CarteCodeEsme } from "./code-esme";
 
 const bouton = "rounded-xl px-4 py-2.5 text-sm font-bold";
 const exportBtn = "rounded-lg px-3 py-1.5 text-sm font-bold text-nuit hover:bg-bleu hover:text-white";
@@ -27,12 +29,14 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
   if (!p) notFound();
 
   const equipe = estEquipe(profil.role);
-  const [editable, { data: attributions }, { data: formateurs }, { count: commentairesOuverts }, fichiers] = await Promise.all([
+  const [editable, { data: attributions }, { data: formateurs }, { count: commentairesOuverts }, fichiers, code, { data: catalogue }] = await Promise.all([
     peutEditer(supabase, id),
     supabase.from("programme_formateurs").select("profils(id, nom, email)").eq("programme_id", id),
     equipe ? supabase.from("profils").select("id, nom, email").eq("role", "formateur").eq("actif", true).order("nom") : Promise.resolve({ data: [] }),
     supabase.from("commentaires").select("*", { count: "exact", head: true }).eq("programme_id", id).eq("resolu", false),
     fichiersDeposes(supabase, id, "fiche"),
+    codification(supabase, id),
+    supabase.from("catalogue_existant").select("ref, titre").eq("thematique", p.thematique ?? "").order("ref"),
   ]);
   const attribues = (attributions ?? []).map((a) => a.profils as unknown as { id: string; nom: string; email: string });
   const disponibles = (formateurs ?? []).filter((f) => !attribues.some((a) => a.id === f.id));
@@ -95,7 +99,10 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
       )}
 
       {!p.fiche ? (
-        <Carte><p>Ce programme n’a pas encore de fiche rédigée.</p></Carte>
+        <div className="space-y-6">
+          <Carte><p>Ce programme n’a pas encore de fiche rédigée.</p></Carte>
+          {code && <Carte className={code.aValider || (!code.estCodeEsme && !code.refCatalogue && code.statut !== "publie") ? "border-l-8 border-framboise" : ""}><CarteCodeEsme c={code} equipe={equipe} catalogue={catalogue ?? []} /></Carte>}
+        </div>
       ) : (
         <div className="grid gap-6 2xl:grid-cols-[820px_1fr]">
           <div className="overflow-x-auto rounded-2xl bg-gris/50 p-3">
@@ -111,6 +118,7 @@ export default async function PageProgramme({ params }: PageProps<"/programmes/[
                 <Formateurs programmeId={p.id} attribues={attribues} disponibles={disponibles} />
               </Carte>
             )}
+            {code && <Carte className={code.aValider || (!code.estCodeEsme && !code.refCatalogue && code.statut !== "publie") ? "border-l-8 border-framboise" : ""}><CarteCodeEsme c={code} equipe={equipe} catalogue={catalogue ?? []} /></Carte>}
             <CarteElearning supabase={supabase} programmeId={p.id} role={profil.role} />
             <Carte className={bloquantes.length ? "border-l-8 border-framboise-fonce" : "border-l-8 border-bleu"}>
                 <h2 className="text-lg font-extrabold text-bleu">Contrôle des règles ESME</h2>

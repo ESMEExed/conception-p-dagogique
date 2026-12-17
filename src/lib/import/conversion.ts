@@ -12,16 +12,25 @@ export type Defauts = { thematique: string; catalogue: "socle" | "niche"; modali
 export type ContexteConversion = { thematiques: { code: string; libelle: string }[]; defauts: Defauts };
 
 export type Conversion =
-  | { statut: "pret"; fiche: Fiche; ref: string | null; avertissements: string[] }
+  | { statut: "pret"; fiche: Fiche; ref: string | null; codeBase?: string; avertissements: string[] }
   | { statut: "ignoree"; message: string }
   | { statut: "erreur"; message: string };
 
-/** « IA300 », « ia-300 », « Réf. : IA 300 » → « IA 300 » ; null si ce n'est pas une référence. */
+/**
+ * « IA300 », « ia-300 », « Réf. : IA 300 » → « IA 300 » ; code ESME d'une formation spécifique :
+ * « IA 100 X2 », « ia100x2 » → « IA 100X2 ». Null si ce n'est pas une référence.
+ */
 export function normaliserRef(brute: string): string | null {
   const m = brute
     .replace(/^r[ée]f\.?\s*:?\s*/i, "")
     .trim()
-    .match(/^([a-z]{2,6})\s*[- ]?\s*(\d{3})$/i);
+    .match(/^([a-z]{2,6})\s*[- ]?\s*(\d{3})(?:\s*-?\s*x\s*0*([1-9]\d*))?$/i);
+  return m ? `${m[1].toUpperCase()} ${m[2]}${m[3] ? `X${m[3]}` : ""}` : null;
+}
+
+/** « IA 100X » (sans numéro) → « IA 100 » : le code de base, le numéro reste à attribuer. */
+function codeBaseSansNumero(brute: string): string | null {
+  const m = brute.replace(/^r[ée]f\.?\s*:?\s*/i, "").trim().match(/^([a-z]{2,6})\s*[- ]?\s*(\d{3})\s*x$/i);
   return m ? `${m[1].toUpperCase()} ${m[2]}` : null;
 }
 
@@ -129,17 +138,21 @@ export function convertirLigne(
 
   const avertissements: string[] = [];
   let ref: string | null = null;
+  let codeBase: string | null = null;
   if (valeurs.ref) {
     ref = normaliserRef(valeurs.ref);
-    if (!ref) avertissements.push(`Référence « ${valeurs.ref} » illisible : une nouvelle référence sera attribuée.`);
+    codeBase = ref ? null : codeBaseSansNumero(valeurs.ref);
+    if (codeBase) avertissements.push(`Code « ${codeBase}X » sans numéro : le prochain code libre de ${codeBase} sera attribué.`);
+    else if (!ref) avertissements.push(`Référence « ${valeurs.ref} » illisible : un code ESME sera attribué.`);
   }
 
-  const code = thematique(valeurs, ref, ctx);
+  const code = thematique(valeurs, ref ?? codeBase, ctx);
   if (!code) return { statut: "erreur", message: "Thématique introuvable : choisissez une thématique par défaut." };
   if (ref && ref.split(" ")[0] !== code) {
-    avertissements.push(`Le préfixe de « ${ref} » ne correspond pas à la thématique ${code} : une nouvelle référence sera attribuée.`);
+    avertissements.push(`Le préfixe de « ${ref} » ne correspond pas à la thématique ${code} : un code ESME sera attribué.`);
     ref = null;
   }
+  if (codeBase && codeBase.split(" ")[0] !== code) codeBase = null;
 
   let duree = valeurs.duree ? lireDuree(valeurs.duree) : null;
   if (duree === null && valeurs.duree_heures) duree = jourDepuisHeures(valeurs.duree_heures);
@@ -188,5 +201,5 @@ export function convertirLigne(
   if (manquantes.length) {
     avertissements.push(`À compléter : ${manquantes.map((s) => LIBELLES_SECTIONS[s].toLowerCase()).join(", ")}.`);
   }
-  return { statut: "pret", fiche, ref, avertissements };
+  return { statut: "pret", fiche, ref, ...(codeBase && { codeBase }), avertissements };
 }

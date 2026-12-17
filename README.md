@@ -58,7 +58,7 @@ Le plan complet (architecture, modèle de données, étapes) est dans [`docs/PLA
 - **Mise en cache du prompt** : règles ESME, signature pédagogique intégrale, liste des 48 formations du catalogue et fiche exemple IA 300 forment un préfixe stable avec un point de cache ; seule l'idée change d'une génération à l'autre. Les jetons relus depuis le cache sont affichés sur chaque programme.
 - **Repli côté serveur** (`fallbacks: "default"`) : si le modèle décline une demande, l'API la rejoue sur un modèle de repli au lieu d'échouer ; les refus et les réponses tronquées sont détectés et expliqués.
 - **Règles ESME appliquées après génération**, de façon déterministe : prérequis terminés par « Auto-positionnement individuel initial. », méthodes introduites par « Une pédagogie active et expérientielle combinant : », ligne « Évaluation individuelle finale des acquis », durée à la demi-journée. Alertes **à corriger** (« argent public », thématique exclue, plateau technique sans « via partenaire / site employeur », sauf fabrication additive) et **à vérifier** (titre non impératif, nombre d'objectifs…).
-- **Référence attribuée automatiquement** (pas de 10 après la plus haute de la thématique, catalogue imprimé compris : la prochaine en IA est IA 430).
+- **Référence attribuée automatiquement** (depuis la codification ESME : code ESME en X, voir « Codification ESME » plus bas).
 - **Rendu au format catalogue** : bandeau à la couleur de la famille, cartouches durée/modalité et réf., colonne crème, encart « Les + », programme séquencé, contact, mentions handicap et NDA.
 - **Exports** : PDF A4 (Chromium, police Kumbh Sans embarquée, une page) et Word `.docx` (même structure et mêmes couleurs ; installer la police Kumbh Sans pour une typographie identique). Chaque export est journalisé.
 - **Traçabilité** : version 1 enregistrée, étape « generation_fiche » (idée, contraintes, modèle, alertes, jetons) et entrée de journal.
@@ -264,6 +264,29 @@ Déclinaison d'une formation en module e-learning interactif, exportable en SCOR
   - Toutes les modifications sont journalisées. **Aucune migration de base** : les tables des versions, propositions, commentaires et aperçus existaient depuis l'étape 1.
 - Captures : [`elearning-cadrage.png`](docs/captures/elearning-cadrage.png), [`elearning-transposition.png`](docs/captures/elearning-transposition.png), [`elearning-storyboard-couverture.png`](docs/captures/elearning-storyboard-couverture.png), [`elearning-storyboard.png`](docs/captures/elearning-storyboard.png), [`elearning-production.png`](docs/captures/elearning-production.png), [`elearning-lecteur.png`](docs/captures/elearning-lecteur.png), [`elearning-lecteur-mobile.png`](docs/captures/elearning-lecteur-mobile.png), [`elearning-export.png`](docs/captures/elearning-export.png), [`elearning-editeur.png`](docs/captures/elearning-editeur.png), [`elearning-graphe.png`](docs/captures/elearning-graphe.png).
 - **Pas encore testé avec la vraie API** : la transposition, la recommandation de format, l'autre proposition, le benchmark, le storyboard, la production des activités et la réécriture d'un écran sont vérifiés avec des réponses simulées (pas de clé API en local).
+
+### Codification ESME (process d'enregistrement des formations Inter et Intra)
+
+Appliquée aux formations en conception et à toutes les nouvelles. **Les formations publiées ne sont pas touchées** : leur référence est protégée par la base (fonctions et déclencheur), même pour un admin.
+
+- **Code ESME** = code de base + X + numéro d'ordre (IA 100X2). Le numéro est séquentiel par code de base, tous clients confondus (plus grand numéro connu + 1). Il n'est jamais réutilisé, même après suppression ou changement de code. Il n'y a jamais de X seul. L'attribution est verrouillée en base : deux créations simultanées obtiennent deux numéros différents.
+- **Nouvelle formation** : nouveaux champs **Client** et **Code de base du code ESME** (celui de la demande, liste des formations du catalogue).
+  - Laissé vide, Forge propose la formation du catalogue la plus proche par l'intitulé dans la thématique. Le code est alors marqué « code de base à valider ».
+  - L'import (une réf. `IA 100X2` est conservée ; `IA 100X` devient le code de base) et le connecteur Claude suivent la même règle.
+- **Carte « Code ESME »** sur la page d'une formation :
+  - code, code de base, type, client, parcours ;
+  - valider ou changer le code de base (l'ancien code reste au registre avec « Abandonné : remplacé par… ») ;
+  - client, code client (refusé s'il est identique au code ESME), parcours / ordre ;
+  - **Copier la ligne pour le Tableau de suivi** : les 11 colonnes du process, séparées par des tabulations, prêtes à coller.
+- **Page Codification ESME** (`/reglages/codes`, admin et concepteurs, lien depuis Formations et Réglages) :
+  - formations en conception sans code ESME, avec un code de base proposé modifiable, et **attribution en lot** (l'ancienne réf. figure en observation et au journal) ;
+  - **saisie des codes déjà pris dans le Tableau de suivi** (Forge ne le lit pas) : ils ne seront jamais attribués ;
+  - **registre** de tous les codes.
+- **Exports PDF, Word et PowerPoint** nommés selon la convention : `CODE - Intitulé court - CLIENT Inter|Intra - AAAA-MM-JJ`.
+- **Base** : migration `20270101000001_codes_esme.sql` (table `codes_esme`, 5 colonnes ajoutées à `programmes`, fonctions `reserver_code_esme`, `attribuer_code_esme`, `enregistrer_code_impose`, `noter_codes_tableau`, `valider_code_base`, déclencheur de protection des formations publiées).
+  - **Réversible** : [`supabase/retours/20270101000001_codes_esme_retour.sql`](supabase/retours/20270101000001_codes_esme_retour.sql). Testée en local : application, retour, réapplication.
+  - **En production, avant de déployer**, exécuter la migration dans le SQL Editor de Supabase. Ensuite, sur `/reglages/codes`, noter les codes déjà pris dans le Tableau de suivi, puis attribuer les codes aux formations en conception.
+- Tests : `tests/codes-esme.test.ts` (règles, nom de fichier, ligne du Tableau) et `tests/codes-esme-db.test.ts` (séquence, attributions simultanées, non-réutilisation, codes du Tableau, code imposé et doublon, formations publiées protégées, droits). Base de connaissances de l'assistant mise à jour (`17-enregistrement-formations-inter-intra.md`, `01-guide-plateforme.md`). Capture : [`codes-esme.png`](docs/captures/codes-esme.png).
 
 ## Démarrer en local
 

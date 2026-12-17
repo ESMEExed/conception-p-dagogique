@@ -151,7 +151,7 @@ export async function createProgrammeFromTable(supabase: SupabaseClient, id: Ide
       note_conception: [conversion.fiche.note_conception, `Créé depuis Claude (serveur MCP) par ${id.nom || "un utilisateur"}, ligne ${numero} du tableau.`].filter(Boolean).join("\n"),
     };
     try {
-      const nouvelId = await creerProgramme(supabase, fiche, { auteur: id.profilId, origine: "mcp", motif: "Création depuis Claude (MCP)", ref: conversion.ref });
+      const nouvelId = await creerProgramme(supabase, fiche, { auteur: id.profilId, origine: "mcp", motif: "Création depuis Claude (MCP)", ref: conversion.ref, codeBase: conversion.codeBase });
       const { data: cree } = await supabase.from("programmes").select("ref").eq("id", nouvelId).single();
       titres.add(t);
       lignes.push({ ligne: numero, statut: "cree", id: nouvelId, ref: cree?.ref ?? null, titre: fiche.titre, lien: lien(`/programmes/${nouvelId}`), avertissements: conversion.avertissements });

@@ -46,6 +46,10 @@ describe("utilitaires de conversion", () => {
     expect(normaliserRef("IA300")).toBe("IA 300");
     expect(normaliserRef("Réf. : proj-210")).toBe("PROJ 210");
     expect(normaliserRef("N° 12")).toBeNull();
+    // Codes ESME des formations spécifiques
+    expect(normaliserRef("ia100x2")).toBe("IA 100X2");
+    expect(normaliserRef("Réf. : CYB 100 X 1")).toBe("CYB 100X1");
+    expect(normaliserRef("IA 100X")).toBeNull(); // sans numéro : le numéro reste à attribuer
   });
 
   it("reconnaît les dispositifs", () => {
@@ -261,13 +265,13 @@ describe("fiches individuelles « Fiche Prog » (PDF, gabarit antérieur)", () =
     expect(f.programme.every((s) => !/\b\p{L} \p{L} \p{L}\b/u.test(s.titre))).toBe(true);
   });
 
-  it("CYB 100X1 : réf. hors format remplacée, thématique déduite du préfixe, séquences numérotées", async () => {
+  it("CYB 100X1 : code ESME conservé, thématique déduite du préfixe, séquences numérotées", async () => {
     const r = await lire("Fiche_Prog_CYB_100X1.pdf");
-    expect(r.ref).toBeNull();
+    expect(r.ref).toBe("CYB 100X1");
     expect(r.fiche.thematique).toBe("CYB");
     expect(r.fiche.titre).toBe("Les règles de base en matière de cybersécurité");
     expect(r.fiche.programme[0].titre).toBe("Historique et définitions (1h)");
-    expect(r.avertissements.join(" ")).toMatch(/CYB 100X1/);
+    expect(r.avertissements.join(" ")).not.toMatch(/CYB 100X1/);
   });
 
   it("PV 250 : titres de séquences en lettres espacées recomposés, « L E S + : » reconnu", async () => {

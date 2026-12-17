@@ -1,6 +1,6 @@
 import { profilCourant } from "@/lib/auth";
 import { supabaseServeur } from "@/lib/supabase/server";
-import { chargerFiche } from "@/lib/programmes";
+import { chargerFiche, nomExportFiche } from "@/lib/programmes";
 import { ficheVersPptx } from "@/lib/export/pptx";
 import { enTeteTelechargement } from "@/lib/export/nom-fichier";
 
@@ -17,7 +17,7 @@ export async function GET(_: Request, { params }: RouteContext<"/api/programmes/
   return new Response(new Uint8Array(pptx), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-      "Content-Disposition": enTeteTelechargement(`${p.ref ?? "Fiche"} - ${p.fiche.titre}`, "pptx"),
+      "Content-Disposition": enTeteTelechargement(nomExportFiche({ ...p, fiche: p.fiche }), "pptx"),
       "Cache-Control": "no-store",
     },
   });

@@ -68,7 +68,7 @@ describe("import de programmes", () => {
       .eq("id", creee.objetId!)
       .single();
     expect(p).toMatchObject({ statut: "brouillon", origine: "import", catalogue: "niche", duree_jours: 2, version_courante: 1 });
-    expect(p!.ref).toMatch(/^IA \d{3}$/);
+    expect(p!.ref).toMatch(/^IA \d{3}X\d+$/); // code ESME : code de base + X + numéro
     expect(p!.versions).toHaveLength(1);
     const prog = p!.programme_sections.find((s: { type: string }) => s.type === "programme")!.contenu as { valeur: { points: unknown[] }[] };
     expect(prog.valeur[0].points).toHaveLength(2);

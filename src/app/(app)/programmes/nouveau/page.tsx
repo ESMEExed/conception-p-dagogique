@@ -13,7 +13,10 @@ export default async function PageNouveauProgramme({ searchParams }: PageProps<"
   await exigerRole("admin", "concepteur");
   const { idee: ideeId } = await searchParams;
   const supabase = await supabaseServeur();
-  const { data: thematiques } = await supabase.from("thematiques").select("code, libelle, famille").order("ordre");
+  const [{ data: thematiques }, { data: catalogue }] = await Promise.all([
+    supabase.from("thematiques").select("code, libelle, famille").order("ordre"),
+    supabase.from("catalogue_existant").select("ref, titre").order("ref"),
+  ]);
   const iaDisponible = iaConfiguree();
   // « Développer en programme » depuis une idée : l'idée et ses choix préremplissent la demande
   const idee = typeof ideeId === "string" ? await chargerIdee(supabase, ideeId) : null;
@@ -40,7 +43,7 @@ export default async function PageNouveauProgramme({ searchParams }: PageProps<"
         </Carte>
       )}
       <Carte>
-        <FormulaireGeneration thematiques={thematiques ?? []} iaDisponible={iaDisponible} depart={depart} />
+        <FormulaireGeneration thematiques={thematiques ?? []} iaDisponible={iaDisponible} depart={depart} catalogue={catalogue ?? []} />
       </Carte>
     </>
   );
