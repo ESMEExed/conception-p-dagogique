@@ -119,20 +119,40 @@ function outils(supabase: SupabaseClient, role: Role) {
 /** Dossier de la base de connaissances : chaque fichier .md est donné à l'assistant, dans l'ordre des noms. */
 export const DOSSIER_CONNAISSANCES = path.join(process.cwd(), "sources", "connaissances");
 
-let connaissances: Promise<string> | null = null;
-/** Base de connaissances (guide de la plateforme, process ESME), lue une fois par instance du serveur. */
-export function baseConnaissances(dossier = DOSSIER_CONNAISSANCES): Promise<string> {
-  const lire = async () => {
-    const fichiers = (await readdir(dossier)).filter((f) => f.endsWith(".md")).sort();
-    const textes = await Promise.all(fichiers.map(async (f) => `<document nom="${f}">\n${(await readFile(path.join(dossier, f), "utf8")).trim()}\n</document>`));
-    return textes.join("\n\n");
-  };
-  if (dossier !== DOSSIER_CONNAISSANCES) return lire();
-  connaissances ??= lire().catch((e) => {
-    connaissances = null;
-    throw e;
-  });
-  return connaissances;
+type DocumentConnaissance = { nom: string; texte: string; visible: Role[] | null };
+
+/** En-tête facultatif d'un document : « visible: admin, concepteur » limite les rôles qui le reçoivent. */
+export function lireDocument(nom: string, brut: string): DocumentConnaissance {
+  const entete = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(brut);
+  const ligne = entete && /^visible:\s*(.*)$/m.exec(entete[1]);
+  const visible = ligne ? (ligne[1].split(",").map((r) => r.trim()).filter(Boolean) as Role[]) : null;
+  return { nom, texte: (entete ? brut.slice(entete[0].length) : brut).trim(), visible };
+}
+
+let documents: Promise<DocumentConnaissance[]> | null = null;
+async function lireDossier(dossier: string): Promise<DocumentConnaissance[]> {
+  const fichiers = (await readdir(dossier)).filter((f) => f.endsWith(".md")).sort();
+  return Promise.all(fichiers.map(async (f) => lireDocument(f, await readFile(path.join(dossier, f), "utf8"))));
+}
+
+/**
+ * Base de connaissances (guide de la plateforme, process ESME) pour un rôle : les documents
+ * réservés à d'autres rôles sont écartés. Le dossier est lu une fois par instance du serveur.
+ */
+export async function baseConnaissances(role: Role, dossier = DOSSIER_CONNAISSANCES): Promise<string> {
+  let docs: DocumentConnaissance[];
+  if (dossier !== DOSSIER_CONNAISSANCES) docs = await lireDossier(dossier);
+  else {
+    documents ??= lireDossier(dossier).catch((e) => {
+      documents = null;
+      throw e;
+    });
+    docs = await documents;
+  }
+  return docs
+    .filter((d) => !d.visible || d.visible.includes(role))
+    .map((d) => `<document nom="${d.nom}">\n${d.texte}\n</document>`)
+    .join("\n\n");
 }
 
 const CONSIGNES = `Tu es l’assistant d’ESME Forge, la plateforme de conception pédagogique d’ESME Executive Education (formation continue des ingénieurs et cadres de l’industrie et de l’énergie).
@@ -153,7 +173,7 @@ async function blocsSysteme(nom: string, role: Role, page: string) {
   return [
     { type: "text" as const, text: CONSIGNES },
     // Préfixe stable (consignes + base) mis en cache ; seul le contexte de la personne change
-    { type: "text" as const, text: `<base_de_connaissances>\n${await baseConnaissances()}\n</base_de_connaissances>`, cache_control: { type: "ephemeral" as const } },
+    { type: "text" as const, text: `<base_de_connaissances>\n${await baseConnaissances(role)}\n</base_de_connaissances>`, cache_control: { type: "ephemeral" as const } },
     {
       type: "text" as const,
       text: `Personne connectée : ${nom || "membre de l’équipe"} (${LIBELLES_ROLES[role]}). Page affichée : ${page || "/"}.\nPages du menu accessibles à ce rôle :\n${pages}`,

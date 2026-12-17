@@ -12,11 +12,26 @@ describe("base de connaissances de l'assistant", () => {
     await writeFile(path.join(dossier, "02-process.md"), "Process B");
     await writeFile(path.join(dossier, "01-guide.md"), "Guide A\n");
     await writeFile(path.join(dossier, "notes.txt"), "ignoré");
-    expect(await baseConnaissances(dossier)).toBe('<document nom="01-guide.md">\nGuide A\n</document>\n\n<document nom="02-process.md">\nProcess B\n</document>');
+    expect(await baseConnaissances("admin", dossier)).toBe('<document nom="01-guide.md">\nGuide A\n</document>\n\n<document nom="02-process.md">\nProcess B\n</document>');
   });
 
-  it("contient le guide de la plateforme livré avec le dépôt", async () => {
-    const base = await baseConnaissances();
+  it("écarte les documents réservés à d'autres rôles", async () => {
+    const dossier = await mkdtemp(path.join(tmpdir(), "connaissances-"));
+    await writeFile(path.join(dossier, "01-tous.md"), "Pour tous");
+    await writeFile(path.join(dossier, "02-equipe.md"), "---\nvisible: admin, concepteur\n---\n# Interne\n");
+    expect(await baseConnaissances("formateur", dossier)).toBe('<document nom="01-tous.md">\nPour tous\n</document>');
+    expect(await baseConnaissances("concepteur", dossier)).toContain('<document nom="02-equipe.md">\n# Interne\n</document>');
+  });
+
+  it("contient le guide et, pour l'équipe seulement, les process ESME", async () => {
+    const formateur = await baseConnaissances("formateur");
+    expect(formateur).toContain("Nouvelle formation");
+    expect(formateur).not.toContain("FPR-02");
+    const base = await baseConnaissances("concepteur");
+    expect(base).toContain("FPR-02 · Fiche processus Gestion d’une commande inter-entreprises");
+    expect(base).toContain("IA 100X2");
+    expect(base).not.toContain("visible:");
+    expect(base).not.toContain("docs.google");
     expect(base).toContain('<document nom="01-guide-plateforme.md">');
     expect(base).toContain("Nouvelle formation");
   });
