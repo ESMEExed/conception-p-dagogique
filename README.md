@@ -31,9 +31,11 @@ Le plan complet (architecture, modèle de données, étapes) est dans [`docs/PLA
 
 ### Assistant conversationnel
 
-- **Bouton « Assistant »** en bas à droite de chaque page de l'application : un panneau de discussion avec Claude (modèle « courant » des réglages, `claude-sonnet-5-5` par défaut), réponse affichée au fil de l'eau, bouton **Arrêter**, **Nouvelle discussion**, suggestions de questions. La discussion est gardée pendant la session de l'onglet (navigation et rechargement compris).
-- **Il lit Forge avec les droits de la personne connectée** (RLS) : liste et fiche complète des formations (par réf. ou titre), notes de veille sourcées et idées (pour les rôles qui voient ces pages). Il indique ce qu'il consulte (« Lecture de la fiche… ») et renvoie des liens vers les pages.
-- **Lecture seule** : il ne crée ni ne modifie rien, il indique la page à utiliser. Il connaît la page affichée, le rôle de la personne et les règles ESME.
+- **Assistant d'aide aux process ESME et à l'utilisation de la plateforme** : bouton « Assistant » en bas à droite de chaque page, panneau de discussion avec Claude (modèle « courant » des réglages, `claude-sonnet-5-5` par défaut), réponse affichée au fil de l'eau, bouton **Arrêter**, **Nouvelle discussion**, suggestions de questions. La discussion est gardée pendant la session de l'onglet (navigation et rechargement compris).
+- **Base de connaissances** : tous les fichiers `.md` du dossier [`sources/connaissances/`](sources/connaissances), dans l'ordre de leur nom, sont donnés à l'assistant (préfixe mis en cache). `01-guide-plateforme.md` décrit les pages, boutons, rôles et règles de Forge. **Pour ajouter ou mettre à jour un process ESME** : déposer un fichier Markdown dans ce dossier (par exemple `10-process-validation.md`) et redéployer. Pour un process, l'assistant répond uniquement à partir de cette base et dit quand elle ne couvre pas la question.
+- **Il tient compte de la personne et de la page** : rôle (il ne propose que ce qu'elle a le droit de faire, sinon il dit qui peut le faire) et page affichée (« que puis-je faire ici ? »). Il donne les étapes avec le nom exact des boutons et des liens vers les pages.
+- **Il lit Forge avec les droits de la personne connectée** (RLS) : liste et fiche complète des formations (par réf. ou titre), notes de veille et idées (pour les rôles qui voient ces pages). Il indique ce qu'il consulte (« Lecture de la fiche… »).
+- **Lecture seule** : il ne crée ni ne modifie rien, il explique comment faire.
 - Route `POST /api/assistant` (réponse en lignes JSON) ; code dans `src/lib/ia/assistant.ts` et `src/components/assistant.tsx`. Tests : `tests/assistant.test.ts` (API simulée). Capture : [`assistant.png`](docs/captures/assistant.png) (réponse simulée).
 
 ### Étape 1 : ce qui fonctionne

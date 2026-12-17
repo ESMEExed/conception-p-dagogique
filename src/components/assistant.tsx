@@ -9,10 +9,10 @@ type Evenement = { t: "texte"; v: string } | { t: "outil"; v: string } | { t: "e
 
 const CLE_STOCKAGE = "forge-assistant";
 const SUGGESTIONS = [
+  "Que puis-je faire sur cette page ?",
+  "Comment créer une nouvelle formation, de l’idée à la publication ?",
+  "Comment générer le support de cours d’une formation ?",
   "Quelles formations en IA sont en brouillon ?",
-  "Résume la fiche IA 300",
-  "Propose des objectifs opérationnels pour une formation cybersécurité OT",
-  "Comment importer un catalogue Excel ?",
 ];
 
 /** Gras et liens Markdown d'une ligne, sans HTML injecté. */
@@ -181,7 +181,7 @@ export function Assistant({ iaPrete }: { iaPrete: boolean }) {
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-bleu/10 text-bleu"><Icone nom="etincelle" className="h-4 w-4" /></span>
             <div className="min-w-0 flex-1">
               <h2 className="text-sm font-bold text-nuit">Assistant Forge</h2>
-              <p className="text-xs text-texte">Lit les formations, idées et notes de veille auxquelles vous avez accès.</p>
+              <p className="text-xs text-texte">Aide sur les process ESME et l’utilisation de la plateforme.</p>
             </div>
             {messages.length > 0 && !enCours && (
               <button type="button" onClick={() => setMessages([])} className="rounded-lg px-2 py-1 text-xs font-semibold text-bleu hover:bg-bleu/10">
@@ -195,7 +195,7 @@ export function Assistant({ iaPrete }: { iaPrete: boolean }) {
               <p className="rounded-xl bg-rose/40 p-3 text-framboise-fonce">La clé API Claude n’est pas configurée sur ce serveur : l’assistant est indisponible.</p>
             ) : messages.length === 0 ? (
               <div className="space-y-2">
-                <p className="text-texte">Posez une question sur vos formations, la veille ou la conception pédagogique. Par exemple :</p>
+                <p className="text-texte">Posez une question sur un process ESME, sur la façon d’utiliser la plateforme ou sur vos formations. Par exemple :</p>
                 {SUGGESTIONS.map((s) => (
                   <button key={s} type="button" onClick={() => envoyer(s)} className="block w-full rounded-xl border border-white/80 bg-white/70 px-3 py-2 text-left text-nuit hover:border-bleu/40 hover:bg-white">
                     {s}

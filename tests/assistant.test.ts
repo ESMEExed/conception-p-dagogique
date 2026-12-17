@@ -1,7 +1,26 @@
 import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { nettoyerConversation, repondre, type EvenementAssistant } from "@/lib/ia/assistant";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { baseConnaissances, nettoyerConversation, repondre, type EvenementAssistant } from "@/lib/ia/assistant";
+
+describe("base de connaissances de l'assistant", () => {
+  it("réunit les fichiers .md dans l'ordre de leur nom, et eux seuls", async () => {
+    const dossier = await mkdtemp(path.join(tmpdir(), "connaissances-"));
+    await writeFile(path.join(dossier, "02-process.md"), "Process B");
+    await writeFile(path.join(dossier, "01-guide.md"), "Guide A\n");
+    await writeFile(path.join(dossier, "notes.txt"), "ignoré");
+    expect(await baseConnaissances(dossier)).toBe('<document nom="01-guide.md">\nGuide A\n</document>\n\n<document nom="02-process.md">\nProcess B\n</document>');
+  });
+
+  it("contient le guide de la plateforme livré avec le dépôt", async () => {
+    const base = await baseConnaissances();
+    expect(base).toContain('<document nom="01-guide-plateforme.md">');
+    expect(base).toContain("Nouvelle formation");
+  });
+});
 
 describe("conversation envoyée à l'assistant", () => {
   it("écarte les messages invalides et commence par la personne", () => {
@@ -39,7 +58,7 @@ const debut = (id: string) => ({ type: "message_start", message: { id, type: "me
 const finMsg = (raison: string) => [{ type: "message_delta", delta: { stop_reason: raison, stop_sequence: null }, usage: { output_tokens: 5 } }, { type: "message_stop" }];
 
 let serveur: Server;
-const requetes: { messages: { role: string; content: unknown }[]; tools: { name: string }[] }[] = [];
+const requetes: { messages: { role: string; content: unknown }[]; tools: { name: string }[]; system: { text: string; cache_control?: unknown }[] }[] = [];
 
 beforeAll(async () => {
   serveur = createServer((req, res) => {
@@ -90,6 +109,13 @@ describe("réponse de l'assistant (API simulée)", () => {
       { t: "fin" },
     ]);
     expect(requetes).toHaveLength(2);
+    // Consignes et base de connaissances en préfixe mis en cache, contexte de la personne ensuite
+    const [consignes, base, contexte] = requetes[0].system;
+    expect(consignes.text).toContain("process d’ESME");
+    expect(base.text).toContain("<base_de_connaissances>");
+    expect(base.cache_control).toEqual({ type: "ephemeral" });
+    expect(contexte.text).toContain("Page affichée : /programmes");
+    expect(contexte.text).not.toContain("/utilisateurs");
     // Un formateur n'a ni la veille ni les idées
     expect(requetes[0].tools.map((t) => t.name)).toEqual(["lister_formations", "lire_formation"]);
     const resultat = JSON.stringify(requetes[1].messages.at(-1));

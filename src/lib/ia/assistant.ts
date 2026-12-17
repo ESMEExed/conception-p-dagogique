@@ -1,4 +1,6 @@
 import "server-only";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
 import * as z from "zod/v4";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
@@ -114,22 +116,49 @@ function outils(supabase: SupabaseClient, role: Role) {
   return liste;
 }
 
-function consignes(nom: string, role: Role, page: string): string {
-  const pages = NAVIGATION.filter((n) => n.roles.includes(role)).map((n) => `- ${n.libelle} : ${n.href}`).join("\n");
-  return `Tu es l’assistant d’ESME Forge, l’atelier de conception pédagogique d’ESME Executive Education (formation continue des ingénieurs et cadres de l’industrie et de l’énergie).
+/** Dossier de la base de connaissances : chaque fichier .md est donné à l'assistant, dans l'ordre des noms. */
+export const DOSSIER_CONNAISSANCES = path.join(process.cwd(), "sources", "connaissances");
 
-Tu aides l’équipe à : trouver et comprendre les formations, idées et notes de veille ; concevoir (objectifs opérationnels, séquençage, méthodes actives, évaluation) ; reformuler ; s’orienter dans l’application.
+let connaissances: Promise<string> | null = null;
+/** Base de connaissances (guide de la plateforme, process ESME), lue une fois par instance du serveur. */
+export function baseConnaissances(dossier = DOSSIER_CONNAISSANCES): Promise<string> {
+  const lire = async () => {
+    const fichiers = (await readdir(dossier)).filter((f) => f.endsWith(".md")).sort();
+    const textes = await Promise.all(fichiers.map(async (f) => `<document nom="${f}">\n${(await readFile(path.join(dossier, f), "utf8")).trim()}\n</document>`));
+    return textes.join("\n\n");
+  };
+  if (dossier !== DOSSIER_CONNAISSANCES) return lire();
+  connaissances ??= lire().catch((e) => {
+    connaissances = null;
+    throw e;
+  });
+  return connaissances;
+}
+
+const CONSIGNES = `Tu es l’assistant d’ESME Forge, la plateforme de conception pédagogique d’ESME Executive Education (formation continue des ingénieurs et cadres de l’industrie et de l’énergie).
+
+Ta mission : aider chaque utilisateur à **appliquer les process d’ESME** et à **naviguer et utiliser la plateforme** : où aller, quel bouton utiliser, dans quel ordre, qui peut le faire, quelle règle s’applique. Tu aides aussi à trouver et comprendre les formations, idées et notes de veille, et à concevoir (objectifs, séquençage, méthodes, évaluation).
 
 Règles :
-- Réponds en français, de façon concise et concrète. Markdown simple seulement : paragraphes, listes à puces, **gras**, liens.
-- Pour toute question sur le contenu de Forge, appelle les outils au lieu de deviner. N’invente jamais une formation, une référence, un chiffre ni une source.
-- Donne les liens vers les pages de l’application sous la forme [Titre](/chemin) (chemins relatifs).
-- Tu ne modifies rien : pour créer ou changer une fiche, indique la page à utiliser (éditeur, nouvelle formation, import…).
-- Règles ESME à rappeler si utile : titre à l’impératif ; prérequis terminés par « Auto-positionnement individuel initial. » ; jamais « argent public » ; pas de plateau technique chez ESME hors fabrication additive (« via partenaire / site employeur »).
+- Appuie-toi d’abord sur la base de connaissances ci-dessous. Pour un process ESME, réponds uniquement à partir de cette base ; si elle ne couvre pas la question, dis-le clairement et propose de s’adresser à l’administration de la plateforme. N’invente jamais une étape, un délai, un interlocuteur ou une règle.
+- Pour une question « comment faire », donne les étapes numérotées, avec le nom exact des pages et des boutons et un lien vers la page sous la forme [Nom de la page](/chemin) (chemins relatifs). Pour une page propre à une formation (/programmes/[id]/…), cherche d’abord la formation avec les outils pour donner le bon lien.
+- Tiens compte du rôle de la personne : si elle n’a pas le droit de faire quelque chose, dis-le et indique qui peut le faire. Ne propose que des pages auxquelles elle a accès.
+- Tiens compte de la page affichée : « ici », « cette page », « cette formation » désignent cette page.
+- Pour toute question sur le contenu de Forge (formations, idées, veille), appelle les outils au lieu de deviner. N’invente jamais une formation, une référence, un chiffre ni une source.
+- Tu ne modifies rien toi-même : tu expliques comment faire dans la plateforme.
+- Réponds en français, de façon concise et concrète. Markdown simple seulement : paragraphes, listes, **gras**, liens.`;
 
-Personne connectée : ${nom || "membre de l’équipe"} (${LIBELLES_ROLES[role]}). Page affichée : ${page || "/"}.
-Pages accessibles :
-${pages}`;
+async function blocsSysteme(nom: string, role: Role, page: string) {
+  const pages = NAVIGATION.filter((n) => n.roles.includes(role)).map((n) => `- ${n.libelle} : ${n.href}`).join("\n");
+  return [
+    { type: "text" as const, text: CONSIGNES },
+    // Préfixe stable (consignes + base) mis en cache ; seul le contexte de la personne change
+    { type: "text" as const, text: `<base_de_connaissances>\n${await baseConnaissances()}\n</base_de_connaissances>`, cache_control: { type: "ephemeral" as const } },
+    {
+      type: "text" as const,
+      text: `Personne connectée : ${nom || "membre de l’équipe"} (${LIBELLES_ROLES[role]}). Page affichée : ${page || "/"}.\nPages du menu accessibles à ce rôle :\n${pages}`,
+    },
+  ];
 }
 
 /** Fait tourner la conversation et émet le texte au fil de l'eau. */
@@ -150,7 +179,7 @@ export async function* repondre(
         ...optionsRepli(modele),
         thinking: { type: "adaptive" },
         output_config: { effort: "low" },
-        system: [{ type: "text", text: consignes(profil.nom, profil.role, page), cache_control: { type: "ephemeral" } }],
+        system: await blocsSysteme(profil.nom, profil.role, page),
         tools: outils(supabase, profil.role),
         messages: conversation as BetaMessageParam[],
         stream: true,

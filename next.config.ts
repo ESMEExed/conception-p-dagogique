@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
   },
   outputFileTracingIncludes: {
     "/**": ["./sources/signature-pedagogique.md"],
+    // Assistant : base de connaissances (guide de la plateforme, process ESME), lue à l'exécution
+    "/api/assistant": ["./sources/connaissances/**"],
     // Export PDF sur Vercel : Chromium allégé (lu à l'exécution, invisible pour le traçage)
     // et playwright-core, dont browsers.json est lu à l'exécution (absent sinon : export en échec).
     "/api/programmes/\\[id\\]/pdf": [
