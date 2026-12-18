@@ -147,7 +147,7 @@ export function capsulesAncrage(sb: Storyboard, ecrans: EcranDocument[]): Capsul
 
   const j3 = modules.map((m, i) => {
     const retenir = activites(i + 1).flatMap((a) =>
-      a.genre === "information" ? [a.a_retenir].filter(Boolean) : a.genre === "synthese" ? a.carte.map((c) => `${c.notion} : ${c.lien}`) : [],
+      a.genre === "information" || a.genre === "cours" ? [a.a_retenir].filter(Boolean) : a.genre === "synthese" ? a.carte.map((c) => `${c.notion} : ${c.lien}`) : [],
     );
     return {
       titre: `Module ${i + 1} · ${m.titre}`,

@@ -105,12 +105,15 @@ describe("outils MCP (client MCP réel)", () => {
     client = await clientMcp(jetons.concepteur);
   });
 
-  it("expose les onze outils avec leurs schémas", async () => {
+  it("expose les quinze outils avec leurs schémas", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
-      "add_idee", "create_programme_from_table", "enregistrer_partie_livrable", "get_programme", "lire_deroule", "lire_rubriques_fiche",
-      "list_programmes", "modifier_deroule", "modifier_rubrique_fiche", "preparer_redaction_livrable", "search_veille",
+      "add_idee", "check_elearning_quality", "create_elearning_from_programme", "create_programme_from_table", "enregistrer_partie_livrable",
+      "get_elearning", "get_programme", "lire_deroule", "lire_rubriques_fiche", "list_programmes", "modifier_deroule", "modifier_rubrique_fiche",
+      "preparer_redaction_livrable", "search_veille", "update_elearning_screen",
     ]);
+    expect(tools.find((t) => t.name === "update_elearning_screen")!.inputSchema.required).toEqual(["id", "ecran"]);
+    expect(tools.find((t) => t.name === "check_elearning_quality")!.annotations?.readOnlyHint).toBe(true);
     const add = tools.find((t) => t.name === "add_idee")!;
     expect(add.inputSchema.required).toEqual(expect.arrayContaining(["titre", "catalogue", "enjeu", "secteur"]));
     expect(tools.find((t) => t.name === "search_veille")!.annotations?.readOnlyHint).toBe(true);

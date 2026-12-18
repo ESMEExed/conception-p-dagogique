@@ -5,8 +5,8 @@
  * Familles : scénario à embranchements, cas à décisions avec dossier, recherche d'erreurs,
  * tri / ordre, QCM et texte à trous, production avec grille d'auto-évaluation, zones à
  * explorer, curseur d'estimation, démonstration puis à refaire, question de recul avec carte
- * de synthèse et plan d'action, média (audio ou vidéo avec sous-titres et transcription), et
- * un écran d'information.
+ * de synthèse et plan d'action, média (audio ou vidéo avec sous-titres et transcription), un
+ * écran d'information, et la partie de cours (texte structuré, exemple, à retenir, schéma dessiné).
  */
 import * as z from "zod/v4";
 import type { TypeActivite } from "./regles";
@@ -117,6 +117,44 @@ export const InformationIA = z.object({
   a_retenir: z.string(),
 });
 
+/** Formes de schéma que le lecteur dessine (HTML et CSS, aux couleurs ESME, sans image). */
+export const FORMES_SCHEMA = ["etapes", "cycle", "comparaison", "hierarchie", "central"] as const;
+export type FormeSchema = (typeof FORMES_SCHEMA)[number];
+export const LIBELLES_FORME_SCHEMA: Record<FormeSchema, string> = {
+  etapes: "Étapes d’un processus",
+  cycle: "Cycle",
+  comparaison: "Comparaison en colonnes",
+  hierarchie: "Hiérarchie",
+  central: "Notion centrale et ses branches",
+};
+
+export const SchemaIA = z.object({
+  forme: z.enum(FORMES_SCHEMA).describe(
+    "etapes : processus dans l'ordre ; cycle : étapes qui reviennent au début ; comparaison : 2 ou 3 colonnes ; " +
+    "hierarchie : le premier élément est la racine, les autres en dessous ; central : le premier élément est la notion centrale, les autres ses branches",
+  ),
+  titre: z.string().describe("Titre du schéma"),
+  items: z.array(z.object({
+    libelle: z.string().describe("Six mots au plus"),
+    detail: z.string().describe("Vingt mots au plus ; chaîne vide si inutile"),
+    groupe: z.string().describe("comparaison : nom de la colonne ; hierarchie : libellé exact du parent (vide pour la racine et ses enfants directs) ; sinon chaîne vide"),
+  })).describe("3 à 8 éléments"),
+  alternative: z.string().describe("Ce que montre le schéma, en une ou deux phrases, pour qui ne le voit pas"),
+});
+export type Schema = z.infer<typeof SchemaIA>;
+
+export const CoursIA = z.object({
+  genre: z.literal("cours"),
+  introduction: z.string().describe("Une ou deux phrases qui disent à quoi sert ce qui suit dans le métier"),
+  sections: z.array(z.object({
+    intertitre: z.string(),
+    texte: z.string().describe("Le contenu du cours, en paragraphes courts (un paragraphe par ligne)"),
+  })).describe("2 à 4 parties"),
+  exemple: z.string().describe("Un exemple concret du métier qui illustre la notion ; chaîne vide si aucun"),
+  a_retenir: z.string().describe("La phrase à retenir"),
+  schemas: z.array(SchemaIA).describe("0 ou 1 schéma qui résume la notion, dessiné automatiquement"),
+});
+
 const QuestionIA = z.object({
   type: z.enum(["unique", "multiple"]),
   enonce: z.string(),
@@ -189,7 +227,7 @@ export const MediaIA = z.object({
   fichier: z.string().describe("Fichier déposé par l'équipe ; toujours chaîne vide dans une proposition de l'IA"),
 });
 
-export const ActiviteIA = z.discriminatedUnion("genre", [QcmIA, TrousIA, BranchesIA, DecisionsIA, ErreursIA, TriIA, ProductionIA, InformationIA, ZonesIA, CurseurIA, DemonstrationIA, SyntheseIA, MediaIA]);
+export const ActiviteIA = z.discriminatedUnion("genre", [CoursIA, QcmIA, TrousIA, BranchesIA, DecisionsIA, ErreursIA, TriIA, ProductionIA, InformationIA, ZonesIA, CurseurIA, DemonstrationIA, SyntheseIA, MediaIA]);
 export type Activite = z.infer<typeof ActiviteIA>;
 export type Genre = Activite["genre"];
 
@@ -201,6 +239,7 @@ export const ProductionModuleIA = z.object({
 });
 
 export const LIBELLES_GENRE: Record<Genre, string> = {
+  cours: "Partie de cours",
   qcm: "QCM",
   trous: "Texte à trous",
   branches: "Scénario à embranchements",
@@ -218,8 +257,9 @@ export const LIBELLES_GENRE: Record<Genre, string> = {
 
 /** Formes jouables possibles pour chaque type d'activité du storyboard (la première est la forme attendue). */
 export const GENRES_POSSIBLES: Record<TypeActivite, readonly Genre[]> = {
+  cours: ["cours", "information"],
   situation_pari: ["qcm"],
-  apport_explorable: ["zones", "information", "qcm"],
+  apport_explorable: ["cours", "zones", "information"],
   demonstration_a_refaire: ["demonstration", "tri"],
   enquete_dossier: ["decisions"],
   cas_decisions: ["decisions"],
@@ -241,12 +281,12 @@ export const GENRES_POSSIBLES: Record<TypeActivite, readonly Genre[]> = {
 
 /**
  * L'activité donne-t-elle un score ? La production et la synthèse sont auto-évaluées,
- * l'information et le média ne se notent pas, les zones seulement si une question les suit.
+ * le cours, l'information et le média ne se notent pas, les zones seulement si une question les suit.
  */
 export function estNotee(a: Genre | Activite): boolean {
   const g = typeof a === "string" ? a : a.genre;
   if (g === "zones") return typeof a !== "string" && a.genre === "zones" && a.questions.length > 0;
-  return !["production", "information", "synthese", "media"].includes(g);
+  return !["cours", "production", "information", "synthese", "media"].includes(g);
 }
 
 /* ------------------------------------------------------------------ vérifications */
@@ -292,6 +332,12 @@ export function problemesActivite(a: Activite): string[] {
   const p: string[] = [];
   const sansFeedback = (choix: { feedback: string }[]) => choix.some((c) => !c.feedback.trim());
   switch (a.genre) {
+    case "cours":
+      if (!a.sections.some((x) => x.texte.trim())) p.push("La partie de cours n’a aucun texte.");
+      if (a.sections.some((x) => !x.intertitre.trim() && x.texte.trim())) p.push("Une partie du cours n’a pas d’intertitre.");
+      if (!a.a_retenir.trim()) p.push("Pas de phrase à retenir.");
+      for (const sc of a.schemas) p.push(...problemesSchema(sc));
+      break;
     case "qcm":
       if (!a.questions.length) p.push("Aucune question.");
       a.questions.forEach((q, i) => {
@@ -389,9 +435,27 @@ export function problemesActivite(a: Activite): string[] {
   return p;
 }
 
+/** Problèmes d'un schéma : trop peu d'éléments, colonnes ou parents manquants, alternative absente. */
+export function problemesSchema(sc: Schema): string[] {
+  const p: string[] = [];
+  const nom = sc.titre.trim() ? `Schéma « ${sc.titre.trim()} »` : "Schéma";
+  const items = sc.items.filter((x) => x.libelle.trim());
+  if (items.length < 2) p.push(`${nom} : moins de deux éléments.`);
+  if (items.length > 10) p.push(`${nom} : plus de dix éléments, illisible à l’écran.`);
+  if (!sc.alternative.trim()) p.push(`${nom} : pas d’alternative textuelle.`);
+  if (sc.forme === "comparaison" && new Set(items.map((x) => x.groupe.trim()).filter(Boolean)).size < 2) p.push(`${nom} : une comparaison demande au moins deux colonnes (champ « groupe »).`);
+  if (sc.forme === "hierarchie") {
+    const libelles = new Set(items.map((x) => x.libelle.trim()));
+    const inconnus = items.filter((x) => x.groupe.trim() && !libelles.has(x.groupe.trim()));
+    if (inconnus.length) p.push(`${nom} : parent introuvable pour ${inconnus.map((x) => `« ${x.libelle} »`).join(", ")}.`);
+  }
+  return p;
+}
+
 /** Résumé court d'une activité pour les listes (« 3 questions », « 6 nœuds, 3 fins »…). */
 export function resumeActivite(a: Activite): string {
   switch (a.genre) {
+    case "cours": return `${a.sections.length} partie(s)${a.schemas.length ? ", avec schéma" : ""}`;
     case "qcm": return `${a.questions.length} question(s)`;
     case "trous": return `${a.trous.length} trou(s)`;
     case "branches": return `${a.noeuds.length} situation(s), ${a.fins.length} fin(s)`;

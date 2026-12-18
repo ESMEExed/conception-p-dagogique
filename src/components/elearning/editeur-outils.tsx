@@ -6,7 +6,7 @@ import { changerForme, creerApercu, proposerReecriture } from "@/app/(app)/elear
 import { LIBELLES_GENRE, type Genre } from "@/lib/elearning/activites";
 import { DUREES_APERCU } from "@/lib/elearning/editeur";
 import { AttenteEsme } from "@/components/attente-esme";
-import { Message } from "./commun";
+import { Message, useEtatGarde } from "./commun";
 import { boutonPrincipal, boutonSecondaire, champ } from "./styles";
 
 /** Bouton du plan : après un ajout ou une duplication, l'écran créé est ouvert. */
@@ -44,7 +44,7 @@ export function BoutonPlan({ action, children, className, confirmer, libelle }: 
 export function ChangerForme({ id, ecranId, actuelle }: { id: string; ecranId: string; actuelle: Genre | null }) {
   const [genre, setGenre] = useState<Genre>(actuelle ?? "qcm");
   const [enCours, demarrer] = useTransition();
-  const [etat, setEtat] = useState<Etat>();
+  const [etat, setEtat] = useEtatGarde(`forme:${ecranId}`);
   const router = useRouter();
   return (
     <div>

@@ -232,15 +232,23 @@ const FORMATS_STORYBOARD: Record<FormatElearning, string> = {
 
 const METHODE_STORYBOARD = `MÉTHODE DU STORYBOARD
 - Modules de 10 à 20 minutes, un seul objectif opérationnel chacun.
-- Mouvement de chaque module : accroche (une situation qui pose problème) → première tentative (l’apprenant essaie avant toute explication) → éclairage (l’expert explique ce qu’il vient de faire) → entraînement guidé (essai, indice, explication) → mise en situation (cas proche du réel) → recul et transfert (ce que je garde, ce que je fais demain).
-- Environ 80 mots par écran ; une action de l’apprenant toutes les 2 à 3 minutes ; jamais plus de deux activités du même type à la suite.
+- Le module est d’abord un cours : on explique, puis on fait pratiquer. On n’interroge jamais l’apprenant sur une notion qui n’a pas encore été expliquée (seule exception : un positionnement initial au premier module, annoncé comme tel et sans note).
+- Mouvement de chaque module, dans cet ordre :
+  1. accroche : un seul écran court, une situation du métier qui montre l’enjeu (sans question notée) ;
+  2. cours : 2 à 4 écrans de type « cours », chacun de 150 à 250 mots : la notion expliquée clairement, structurée, avec un exemple concret du métier et ce qu’il faut retenir ; un schéma dès qu’une notion s’y prête (processus, cycle, comparaison, hiérarchie, notion centrale) ;
+  3. entraînement guidé : des questions et exercices courts sur ce qui vient d’être expliqué, avec indice et explication ;
+  4. mise en situation : un cas proche du réel qui mobilise le cours ;
+  5. recul et transfert : ce que je garde, ce que je fais demain.
+- Les écrans de cours portent le vrai contenu de la formation : définitions, règles, méthodes, chiffres sourcés, erreurs fréquentes. L’apprenant doit pouvoir apprendre en les lisant, sans formateur.
+- Les autres écrans font environ 80 mots ; une action de l’apprenant toutes les 2 à 3 minutes après le cours ; jamais plus de deux exercices du même type à la suite.
+- Images : seuls des schémas dessinés automatiquement (étapes, cycle, comparaison, hiérarchie, notion centrale). Pour un schéma, indique dans « medias » sa forme et ses éléments. Pas de photo ni d’illustration décorative.
 - Un fil rouge qui avance de module en module ; une entreprise inventée est signalée comme fictive.
-- Dès le deuxième module, un rappel actif du module précédent (l’apprenant se remémore avant qu’on lui redise, Dehaene).
+- Dès le deuxième module, un rappel actif du module précédent (l’apprenant se remémore avant qu’on lui redise, Dehaene), juste avant le cours.
 - Un feedback par réponse : il explique le raisonnement et la conséquence dans le métier ; distracteurs réalistes (les erreurs que commet vraiment ce public).
 - Chaque fait (chiffre, norme, texte) a une source ; sinon il est listé « à vérifier ».
 - Une vidéo ou un audio est décrit comme script et découpage à produire : ne jamais laisser croire qu’il existe déjà.
 - Seules les séquences décidées « elearning » ont des écrans ; les autres sont citées comme temps synchrone ou présentiel, sans être simulées.
-- Plan d’évaluation : positionnement (facultatif), évaluations formatives dans les modules, évaluation finale au niveau de Bloom annoncé par les objectifs.`;
+- Plan d’évaluation : positionnement (facultatif), évaluations formatives dans les modules après le cours, évaluation finale au niveau de Bloom annoncé par les objectifs.`;
 
 /**
  * Contexte commun aux appels du storyboard : il ne change pas d'un module à l'autre et est mis
@@ -295,8 +303,9 @@ Positionnement : ${s.evaluation?.positionnement || "aucun"}
 export function messageEcransModule(n: number, total: number, finale: boolean): string {
   return `<demande>
 Écris les écrans du module ${n} sur ${total}, et de lui seul, en suivant le scénario et le mouvement du module.
-Pour chaque écran : la séquence (numéro S) et l’objectif (numéro) qu’il sert, le mouvement, un titre, l’intention, le type d’activité, le contenu affiché (environ 80 mots), les réponses avec distracteurs et le principe de chaque feedback, l’évaluation (aucune, positionnement, formative, finale), le média éventuel avec son alternative textuelle, sa durée, les branchements, les sources et les points à vérifier.
-Le module se termine sur une production ou une décision de l’apprenant.${n > 1 ? "\nLe premier écran (ou le deuxième) fait le rappel actif du module précédent." : ""}${finale ? "\nC’est le dernier module : il contient l’évaluation finale prévue au plan d’évaluation." : ""}
+Le module suit le mouvement : accroche, puis 2 à 4 écrans de cours (type « cours »), puis entraînement guidé, mise en situation, recul et transfert. Aucun exercice noté avant le cours.
+Pour chaque écran : la séquence (numéro S) et l’objectif (numéro) qu’il sert, le mouvement, un titre, l’intention, le type d’activité, le contenu affiché (pour un écran de cours : le texte complet du cours, 150 à 250 mots, avec un exemple concret ; sinon environ 80 mots), les réponses avec distracteurs et le principe de chaque feedback, l’évaluation (aucune, positionnement, formative, finale), le média éventuel avec son alternative textuelle, sa durée, les branchements, les sources et les points à vérifier.
+Le module se termine sur une production ou une décision de l’apprenant.${n > 1 ? "\nAvant le cours, un écran fait le rappel actif du module précédent." : ""}${finale ? "\nC’est le dernier module : il contient l’évaluation finale prévue au plan d’évaluation." : ""}
 </demande>`;
 }
 
@@ -304,6 +313,7 @@ Le module se termine sur une production ou une décision de l’apprenant.${n > 
 
 export const METHODE_PRODUCTION = `MÉTHODE DE PRODUCTION DES ACTIVITÉS
 Chaque écran du storyboard devient une activité jouable, sous la forme indiquée pour lui :
+- cours : le cours prévu au storyboard, mis en forme pour être lu à l’écran : une introduction d’une ou deux phrases, 2 à 4 parties avec un intertitre et des paragraphes courts, un exemple concret du métier, la phrase à retenir, et 0 ou 1 schéma (schemas) qui résume la notion. Reprends fidèlement le texte du storyboard et développe-le si besoin, sans ajouter de fait non sourcé. Schéma : forme etapes (processus dans l’ordre), cycle, comparaison (2 ou 3 colonnes : « groupe » = nom de la colonne), hierarchie (le premier élément est la racine ; « groupe » = libellé exact du parent, vide pour les enfants directs de la racine) ou central (le premier élément est la notion centrale) ; 3 à 8 éléments, libellés de six mots au plus, détails de vingt mots au plus ; une alternative textuelle.
 - qcm : questions à choix unique ou multiple ; 3 à 5 choix ; distracteurs réalistes (les erreurs que commet vraiment ce public) ; un indice après la première erreur ; une explication complète.
 - trous : un texte métier avec des trous [1], [2]… dans l’ordre, les réponses acceptées (variantes d’écriture comprises), un indice par trou.
 - branches : scénario à embranchements ; des nœuds (n1, n2…) où un personnage parle ou agit, 2 ou 3 choix par nœud qui mènent à un nœud ou à une fin (f1, f2…) ; aucune impasse ; au moins une fin réussie et une fin qui montre la conséquence d’une erreur ; le parcours est rejouable.

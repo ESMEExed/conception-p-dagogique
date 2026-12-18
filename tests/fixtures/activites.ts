@@ -3,6 +3,29 @@
 import type { Activite, Genre } from "@/lib/elearning/activites";
 
 export const ACTIVITES: Record<Genre, Activite> = {
+  cours: {
+    genre: "cours",
+    introduction: "Avant de répondre à un appel d’offres, il faut savoir lire le dossier de consultation : c’est lui qui dit comment l’acheteur choisira.",
+    sections: [
+      { intertitre: "Les pièces du dossier", texte: "Le règlement de la consultation fixe les règles du jeu : délais, pièces à fournir, critères de jugement.\nLe cahier des charges décrit le besoin ; le bordereau de prix, la forme du chiffrage." },
+      { intertitre: "Les critères de jugement", texte: "Chaque critère a un poids. Un critère technique à 60 % demande un mémoire travaillé ; un prix à 70 % pousse à optimiser le chiffrage." },
+    ],
+    exemple: "Un acheteur public pondère prix 40 %, valeur technique 50 %, délai 10 % : le mémoire technique pèse plus que le prix.",
+    a_retenir: "Lire le règlement et ses critères avant le cahier des charges : ils disent où mettre l’effort.",
+    schemas: [
+      {
+        forme: "etapes",
+        titre: "Lire un dossier de consultation",
+        items: [
+          { libelle: "Règlement de la consultation", detail: "Délais, pièces, critères", groupe: "" },
+          { libelle: "Critères et pondération", detail: "Où se gagne l’offre", groupe: "" },
+          { libelle: "Cahier des charges", detail: "Le besoin à couvrir", groupe: "" },
+          { libelle: "Décision go / no-go", detail: "Répondre ou non", groupe: "" },
+        ],
+        alternative: "Quatre étapes dans l’ordre : règlement, critères, cahier des charges, puis décision de répondre ou non.",
+      },
+    ],
+  },
   qcm: {
     genre: "qcm",
     questions: [

@@ -6,6 +6,20 @@ import type { Etat } from "@/app/(app)/elearning/actions";
 import { boutonPrincipal } from "./styles";
 
 
+/**
+ * Message gardé quelques secondes au-delà d'un rafraîchissement : un composant remonté après
+ * l'enregistrement (sa clé change avec le contenu) affiche encore « Activité enregistrée. ».
+ */
+const memoire = new Map<string, { etat: Etat; quand: number }>();
+export function useEtatGarde(cle: string): [Etat | undefined, (e: Etat | undefined) => void] {
+  const [etat, setEtat] = useState<Etat | undefined>(() => {
+    const m = memoire.get(cle);
+    memoire.delete(cle);
+    return m && Date.now() - m.quand < 5000 ? m.etat : undefined;
+  });
+  return [etat, (e) => { if (e) memoire.set(cle, { etat: e, quand: Date.now() }); else memoire.delete(cle); setEtat(e); }];
+}
+
 export function Message({ etat }: { etat: Etat | undefined }) {
   if (!etat?.ok && !etat?.erreur) return null;
   return (

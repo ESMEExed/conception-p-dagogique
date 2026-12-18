@@ -13,6 +13,12 @@ type ChoixLibre = { texte: string; correct: boolean; feedback: string };
 /** Ce qu'une activité contient, quelle que soit sa forme : consigne, choix, autres textes. */
 export function matiere(a: Activite): { consigne: string; choix: ChoixLibre[]; points: string[] } {
   switch (a.genre) {
+    case "cours":
+      return {
+        consigne: a.a_retenir,
+        choix: [],
+        points: [a.introduction, ...a.sections.map((x) => (x.intertitre ? `${x.intertitre} : ${x.texte}` : x.texte)), a.exemple].filter((t) => t.trim()),
+      };
     case "qcm":
       return {
         consigne: a.questions[0]?.enonce ?? "",
@@ -86,6 +92,17 @@ export function convertirActivite(a: Activite, genre: Genre): Activite {
   const { consigne, choix, points } = matiere(a);
   const textes = choix.length ? choix.map((c) => c.texte) : points;
   switch (genre) {
+    case "cours":
+      return {
+        genre, introduction: "",
+        sections: points.length
+          ? points.map((t) => {
+            const i = t.indexOf(" : ");
+            return i > 0 && i < 80 ? { intertitre: t.slice(0, i), texte: t.slice(i + 3) } : { intertitre: "", texte: t };
+          })
+          : [{ intertitre: "", texte: "" }],
+        exemple: "", a_retenir: consigne, schemas: [],
+      };
     case "qcm":
       return {
         genre, questions: [{
@@ -190,6 +207,9 @@ export function modeleElement(liste: string, genre?: string): unknown {
     case "carte": return { notion: "", lien: "" };
     case "plan_action": return { rubrique: "", aide: "" };
     case "decoupage": return { debut: 0, fin: 0, texte: "" };
+    case "sections": return { intertitre: "", texte: "" };
+    case "schemas": return { forme: "etapes", titre: "", items: [{ libelle: "", detail: "", groupe: "" }], alternative: "" };
+    case "items": return { libelle: "", detail: "", groupe: "" };
     default: return ""; // reponses, categories, points_cles, distracteurs : listes de textes
   }
 }
@@ -368,7 +388,7 @@ const NOMS: Record<string, string> = {
   questions: "Question", choix: "Choix", trous: "Trou", reponses: "Réponse", noeuds: "Situation", fins: "Fin",
   dossier: "Document", etapes: "Décision", segments: "Passage", categories: "Catégorie", elements: "Élément",
   grille: "Critère", points_cles: "Point clé", zones: "Zone", carte: "Notion", plan_action: "Rubrique",
-  decoupage: "Passage", distracteurs: "Action fausse",
+  decoupage: "Passage", distracteurs: "Action fausse", sections: "Partie", schemas: "Schéma", items: "Élément du schéma",
 };
 export const LIBELLES_CHAMPS: Record<string, string> = {
   type: "Type", enonce: "Énoncé", texte: "Texte", correct: "Bonne réponse", feedback: "Feedback", indice: "Indice",
@@ -387,6 +407,8 @@ export const LIBELLES_CHAMPS: Record<string, string> = {
   plan_action: "Plan d’action", rubrique: "Rubrique", aide: "Aide à la saisie",
   nature: "Nature", script: "Script", decoupage: "Découpage (sous-titres)", debut: "Début (s)", fin: "Fin (s)",
   transcription: "Transcription", alternative: "Alternative textuelle", fichier: "Fichier déposé",
+  introduction: "Introduction", sections: "Parties du cours", intertitre: "Intertitre", exemple: "Exemple concret",
+  schemas: "Schéma dessiné", forme: "Forme du schéma", items: "Éléments du schéma", groupe: "Colonne ou parent",
 };
 /** Nom d'un élément de liste (« Question 2 »). */
 export const nomElement = (liste: string, i: number, genre?: string) =>

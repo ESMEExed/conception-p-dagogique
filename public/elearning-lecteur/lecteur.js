@@ -515,6 +515,74 @@
     ]);
   }
 
+  /* ------------------------------------------------------------ schémas dessinés (sans image) */
+
+  function itemSchema(x) {
+    return h("div", { classe: "sc-item" }, [h("b", { texte: x.libelle }), x.detail ? h("span", { texte: x.detail }) : null]);
+  }
+  function positionner(el, x, y) { el.style.setProperty("--x", x.toFixed(1) + "%"); el.style.setProperty("--y", y.toFixed(1) + "%"); return el; }
+  /** Éléments disposés en cercle (cycle, ou branches autour d'une notion centrale). */
+  function enCercle(items, debut) {
+    return items.map(function (x, i) {
+      var ang = (i / items.length) * 2 * Math.PI - Math.PI / 2;
+      return positionner(h("li", {}, [h("span", { classe: "sc-num", "aria-hidden": "true", texte: String(debut + i) }), itemSchema(x)]), 50 + 37 * Math.cos(ang), 50 + 37 * Math.sin(ang));
+    });
+  }
+  function dessinSchema(sc) {
+    var items = (sc.items || []).filter(function (x) { return String(x.libelle || "").trim(); });
+    if (!items.length) return null;
+    var corps;
+    if (sc.forme === "cycle") {
+      corps = h("ol", { classe: "sc-rond" }, enCercle(items, 1));
+    } else if (sc.forme === "central") {
+      corps = h("div", { classe: "sc-rond" }, [
+        h("div", { classe: "sc-centre" }, [itemSchema(items[0])]),
+        h("ul", {}, enCercle(items.slice(1), 1).map(function (li) { li.firstChild.remove(); return li; })),
+      ]);
+    } else if (sc.forme === "comparaison") {
+      var groupes = [];
+      items.forEach(function (x) { var g = String(x.groupe || "").trim() || "Autres"; if (groupes.indexOf(g) < 0) groupes.push(g); });
+      corps = h("div", { classe: "sc-colonnes" }, groupes.map(function (g) {
+        return h("section", {}, [h("h4", { texte: g }), h("ul", {}, items.filter(function (x) { return (String(x.groupe || "").trim() || "Autres") === g; }).map(function (x) { return h("li", {}, [itemSchema(x)]); }))]);
+      }));
+    } else if (sc.forme === "hierarchie") {
+      var racine = items[0], reste = items.slice(1);
+      var noms = {}; items.forEach(function (x) { noms[x.libelle.trim()] = true; });
+      var parent = function (x) { var p = String(x.groupe || "").trim(); return p && p !== racine.libelle.trim() && noms[p] ? p : ""; };
+      var enfants = reste.filter(function (x) { return !parent(x); });
+      corps = h("div", { classe: "sc-arbre" }, [
+        h("div", { classe: "sc-racine" }, [itemSchema(racine)]),
+        h("ul", {}, enfants.map(function (x) {
+          var sous = reste.filter(function (y) { return parent(y) === x.libelle.trim(); });
+          return h("li", {}, [itemSchema(x), sous.length ? h("ul", {}, sous.map(function (y) { return h("li", {}, [itemSchema(y)]); })) : null]);
+        })),
+      ]);
+    } else {
+      corps = h("ol", { classe: "sc-etapes" }, items.map(function (x, i) {
+        return h("li", {}, [h("span", { classe: "sc-num", "aria-hidden": "true", texte: String(i + 1) }), itemSchema(x)]);
+      }));
+    }
+    return h("figure", { classe: "sc sc-" + (sc.forme || "etapes") }, [
+      sc.titre ? h("figcaption", { texte: sc.titre }) : null,
+      corps,
+      sc.alternative ? h("p", { classe: "sr", texte: "Description du schéma : " + sc.alternative }) : null,
+    ]);
+  }
+
+  function activiteCours(a, finir) {
+    finir(null);
+    var sections = (a.sections || []).map(function (x) {
+      return h("section", {}, [x.intertitre ? h("h3", { texte: x.intertitre }) : null, paragraphes(x.texte)]);
+    });
+    var schemas = (a.schemas || []).map(dessinSchema);
+    // Le schéma vient après la première partie : il résume avant que le cours continue
+    var corps = sections.slice(0, 1).concat(schemas, sections.slice(1));
+    return h("div", { classe: "cours" }, [a.introduction ? h("p", { classe: "chapeau", texte: a.introduction }) : null].concat(corps, [
+      a.exemple ? h("div", { classe: "encadre exemple" }, [h("b", { texte: "Exemple" }), paragraphes(a.exemple)]) : null,
+      a.a_retenir ? h("div", { classe: "encadre accent" }, [h("b", { texte: "À retenir" }), paragraphes(a.a_retenir)]) : null,
+    ]));
+  }
+
   function activiteInformation(a, finir) {
     finir(null);
     return h("div", {}, [
@@ -695,7 +763,7 @@
   }
 
   var ACTIVITES = {
-    qcm: activiteQcm, trous: activiteTrous, branches: activiteBranches, decisions: activiteDecisions, erreurs: activiteErreurs, tri: activiteTri,
+    cours: activiteCours, qcm: activiteQcm, trous: activiteTrous, branches: activiteBranches, decisions: activiteDecisions, erreurs: activiteErreurs, tri: activiteTri,
     production: activiteProduction, information: activiteInformation, zones: activiteZones, curseur: activiteCurseur,
     demonstration: activiteDemonstration, synthese: activiteSynthese, media: activiteMedia,
   };
@@ -757,12 +825,15 @@
     var bloc = [
       h("div", { classe: "etiquette" }, ["Module " + (e.module + 1) + " · " + C.modules[e.module].titre].concat(badges)),
       h("h2", { texte: e.titre }),
-      paragraphes(e.contenu, "contenu"),
     ];
-    if (e.medias && C.apercu && !(e.activite && e.activite.genre === "media")) bloc.push(h("div", { classe: "media" }, [h("b", { texte: "Média à produire (aperçu seulement) : " }), e.medias]));
+    var cours = e.activite && e.activite.genre === "cours";
+    // Un écran de cours produit affiche le cours mis en forme, pas le texte brut du storyboard
+    if (!cours) bloc.push(paragraphes(e.contenu, "contenu"));
+    var dessine = cours && e.activite.schemas && e.activite.schemas.length;
+    if (e.medias && C.apercu && !(e.activite && e.activite.genre === "media") && !dessine) bloc.push(h("div", { classe: "media" }, [h("b", { texte: "Média à produire (aperçu seulement) : " }), e.medias]));
     if (e.activite && ACTIVITES[e.activite.genre]) {
       var deja = etat.r[n];
-      bloc.push(h("div", { classe: "activite" }, [
+      bloc.push(h("div", { classe: cours ? "activite sans-trait" : "activite" }, [
         deja !== undefined && deja >= 0 ? h("p", { classe: "note", texte: "Vous avez déjà fait cette activité : vous pouvez la refaire pour vous entraîner (le premier résultat est conservé)." }) : null,
         ACTIVITES[e.activite.genre](e.activite, function (note) { noter(n, note); majPied(); }, e),
       ]));

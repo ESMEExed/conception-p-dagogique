@@ -11,11 +11,16 @@ import { TYPES_ACTIVITE, duree, type LigneTransposition, type ObjectifDistanceIA
 
 /* ------------------------------------------------------------------ vocabulaire */
 
-/** Le mouvement d'un module (section 5). */
-export const MOUVEMENTS = ["accroche", "premiere_tentative", "eclairage", "entrainement_guide", "mise_en_situation", "recul_transfert"] as const;
+/**
+ * Le mouvement d'un module : accroche, cours, entraînement guidé, mise en situation, recul et
+ * transfert. « Première tentative » et « éclairage » restent lisibles pour les storyboards écrits
+ * avant que le cours passe en premier.
+ */
+export const MOUVEMENTS = ["accroche", "cours", "premiere_tentative", "eclairage", "entrainement_guide", "mise_en_situation", "recul_transfert"] as const;
 export type Mouvement = (typeof MOUVEMENTS)[number];
 export const LIBELLES_MOUVEMENT: Record<Mouvement, string> = {
   accroche: "Accroche",
+  cours: "Cours",
   premiere_tentative: "Première tentative",
   eclairage: "Éclairage",
   entrainement_guide: "Entraînement guidé",
@@ -40,6 +45,7 @@ const FINS_DE_MODULE: readonly TypeActivite[] = ["production_autoevaluation", "r
  * Repères prudents, ajustables ensuite écran par écran (durée des médias en plus).
  */
 export const TEMPS_ACTIVITE: Record<TypeActivite, number> = {
+  cours: 1,
   situation_pari: 1.5,
   apport_explorable: 1,
   demonstration_a_refaire: 4,
@@ -96,10 +102,10 @@ export const EcranIA = z.object({
   titre: z.string(),
   intention: z.string().describe("Ce que l’écran fait faire à l’apprenant, et pourquoi, en une phrase"),
   type_activite: z.enum(TYPES_ACTIVITE),
-  contenu: z.string().describe("Ce que voit l’apprenant : situation, consigne, éléments affichés. Environ 80 mots au plus."),
+  contenu: z.string().describe("Ce que voit l’apprenant. Écran de cours : le texte complet du cours, 150 à 250 mots, avec un exemple concret. Autres écrans : situation, consigne, éléments affichés, environ 80 mots."),
   reponses: z.string().describe("Choix ou réponses attendues avec distracteurs réalistes, et pour chacun ce que le feedback explique (raisonnement et conséquence). Chaîne vide si l’écran ne demande pas de réponse."),
   evaluation: z.enum(EVALUATIONS),
-  medias: z.string().describe("Média prévu (schéma, document, script de vidéo ou d’audio) et son alternative textuelle ; chaîne vide sinon. Ne jamais prétendre qu’une vidéo existe."),
+  medias: z.string().describe("Média prévu et son alternative textuelle ; chaîne vide sinon. Un schéma (étapes, cycle, comparaison, hiérarchie ou notion centrale) est dessiné automatiquement : nomme sa forme et ses éléments. Pas de photo. Ne jamais prétendre qu’une vidéo existe."),
   duree_media_min: z.number().min(0).max(30).describe("Durée du média à regarder ou écouter, 0 sinon"),
   branchements: z.string().describe("Où mène chaque choix (scénario à embranchements), sinon chaîne vide"),
   sources: z.array(z.string()).describe("Sources des faits cités (texte, norme, étude) ; vide si aucun fait à sourcer"),
@@ -283,7 +289,11 @@ export function controlesStoryboard(args: {
     if (!e.contenu.contenu.trim()) res.push({ niveau: "bloquant", message: `${id} : contenu vide.`, ecran: id });
     if (!e.contenu.intention.trim()) res.push({ niveau: "bloquant", message: `${id} : intention pédagogique vide.`, ecran: id });
     if (e.contenu.evaluation !== "aucune" && !e.contenu.reponses.trim()) res.push({ niveau: "bloquant", message: `${id} : une évaluation sans réponses ni feedbacks. Décrivez les réponses attendues et leurs feedbacks, ou passez l’écran en « Pas d’évaluation » s’il n’évalue rien.`, ecran: id });
-    if (compterMots(e.contenu.contenu) > 130) res.push({ niveau: "avertissement", message: `${id} : ${compterMots(e.contenu.contenu)} mots à l’écran (environ 80 attendus).`, ecran: id });
+    const mots = compterMots(e.contenu.contenu);
+    if (e.contenu.type_activite === "cours") {
+      if (mots > 300) res.push({ niveau: "avertissement", message: `${id} : ${mots} mots pour un écran de cours (150 à 250 attendus) : le couper en deux écrans.`, ecran: id });
+      else if (mots < 100) res.push({ niveau: "avertissement", message: `${id} : ${mots} mots seulement pour un écran de cours (150 à 250 attendus).`, ecran: id });
+    } else if (mots > 130) res.push({ niveau: "avertissement", message: `${id} : ${mots} mots à l’écran (environ 80 attendus).`, ecran: id });
     if (!args.lignes.some((l) => l.ordre === e.contenu.sequence && l.decision === "elearning")) {
       res.push({ niveau: "avertissement", message: `${id} : rattaché à S${e.contenu.sequence}, qui n’est pas décidée en e-learning.`, ecran: id });
     }
@@ -299,9 +309,16 @@ export function controlesStoryboard(args: {
     if (!ecr.length) { res.push({ niveau: "bloquant", message: `Le module ${n} n’a aucun écran.` }); return; }
     const min = d.parModule.get(n) ?? 0;
     if (min < 10 || min > 20) res.push({ niveau: "avertissement", message: `Module ${n} : ${duree(min)} (10 à 20 minutes attendues).` });
+    // Le cours vient avant les exercices notés (un positionnement annoncé reste possible avant)
+    const premierCours = ecr.findIndex((e) => e.contenu.type_activite === "cours");
+    if (premierCours < 0) res.push({ niveau: "avertissement", message: `Module ${n} : aucun écran de cours (type « Partie de cours »).` });
+    else {
+      const avant = ecr.slice(0, premierCours).filter((e) => e.contenu.evaluation === "formative" || e.contenu.evaluation === "finale");
+      if (avant.length) res.push({ niveau: "avertissement", message: `Module ${n} : exercice noté avant le cours (${avant.map(identifiantEcran).join(", ")}) : on n’interroge pas sur ce qui n’a pas encore été expliqué.` });
+    }
     for (let k = 2; k < ecr.length; k++) {
       const t = ecr[k].contenu.type_activite;
-      if (t === ecr[k - 1].contenu.type_activite && t === ecr[k - 2].contenu.type_activite) {
+      if (t !== "cours" && t === ecr[k - 1].contenu.type_activite && t === ecr[k - 2].contenu.type_activite) {
         res.push({ niveau: "avertissement", message: `Module ${n} : trois écrans de suite du même type d’activité (${identifiantEcran(ecr[k - 2])} à ${identifiantEcran(ecr[k])}).` });
       }
     }

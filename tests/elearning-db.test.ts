@@ -12,10 +12,14 @@ import { chargerElearning, creerElearning, ecrireTransposition, listerElearnings
 import { fusionnerTransposition, lireReglages, sequencesDuDeroule } from "@/lib/elearning/regles";
 import { chargerCoursLecteur, chargerEcrans, chargerEcransProduits, relaisInterrompu } from "@/lib/elearning/donnees";
 import { poursuivreProduction, type AppelActivites } from "@/lib/elearning/redaction-production";
-import { activitesSimulees } from "./fixtures/activites";
 import { poursuivreStoryboard, type AppelsStoryboard } from "@/lib/elearning/redaction-storyboard";
 import { storyboardSimule } from "./fixtures/storyboard";
 import { executerRelecture } from "@/lib/elearning/redaction-relecture";
+import { documentElearning } from "@/lib/elearning/documents-serveur";
+import { checkElearningQuality, createElearningFromProgramme, getElearning, updateElearningScreen } from "@/lib/mcp/elearning";
+import type { Identite } from "@/lib/mcp/jetons";
+import type { ContenuEcran } from "@/lib/elearning/storyboard";
+import { ACTIVITES, activitesSimulees } from "./fixtures/activites";
 
 let concepteur: SupabaseClient, lecteur: SupabaseClient, formateur: SupabaseClient;
 let idConcepteur: string, idFormateur: string, programmeId: string, elearningId: string;
@@ -428,5 +432,87 @@ describe("contrôle qualité, relecture critique et médias", () => {
     expect((await lecteur.storage.from("elearning-medias").remove([chemin])).data ?? []).toEqual([]);
     expect((await concepteur.storage.from("elearning-medias").remove([chemin])).error).toBeNull();
     expect((await lecteur.storage.from("elearning-medias").download(chemin)).data).toBeNull();
+  });
+});
+
+describe("documents d'accompagnement et outils MCP (étape 7)", () => {
+  const identite = (role: "concepteur" | "lecteur", profilId: string): Identite => ({ jetonId: "test", profilId, email: "", nom: "Test", role });
+  let idLecteur: string;
+  let reglageAvant: unknown;
+
+  beforeAll(async () => {
+    idLecteur = (await lecteur.auth.getUser()).data.user!.id;
+    reglageAvant = (await service.from("reglages").select("valeur").eq("cle", "elearning").single()).data!.valeur;
+    // Storyboard validé, aucune tâche en cours, assistance vide : état de départ connu
+    await service.from("elearnings").update({
+      validations: { storyboard: { par: idConcepteur, nom: "Test", le: new Date().toISOString() } }, generation: null, assistance: {},
+    }).eq("id", elearningId);
+  });
+  afterAll(async () => {
+    await service.from("reglages").update({ valeur: reglageAvant }).eq("cle", "elearning");
+  });
+
+  it("module masqué : les outils MCP refusent", async () => {
+    await service.from("reglages").update({ valeur: { ...(reglageAvant as object), visibilite: "masque" } }).eq("cle", "elearning");
+    await expect(getElearning(concepteur, identite("concepteur", idConcepteur), { id: elearningId })).rejects.toThrow(/pas ouvert à ce compte/);
+    await service.from("reglages").update({ valeur: { ...(reglageAvant as object), visibilite: "tous" } }).eq("cle", "elearning");
+  });
+
+  it("get_elearning : résumé des écrans, contenu complet d'un écran sur demande", async () => {
+    const r = await getElearning(lecteur, identite("lecteur", idLecteur), { id: elearningId });
+    expect(r.nombre_ecrans).toBeGreaterThan(4);
+    expect(r.ecrans[0]).toMatchObject({ ident: "M1-E1", activite_produite: true });
+    expect(r.ecrans[0]).not.toHaveProperty("contenu");
+    expect(r.scenario.modules).toHaveLength(2);
+    const un = await getElearning(lecteur, identite("lecteur", idLecteur), { id: elearningId, ecran: "m1-e1" });
+    expect(un.ecrans).toHaveLength(1);
+    expect(un.ecrans[0]).toHaveProperty("contenu.titre");
+    expect(un.ecrans[0]).toHaveProperty("activite.genre");
+    await expect(getElearning(lecteur, identite("lecteur", idLecteur), { id: elearningId, ecran: "M9-E9" })).rejects.toThrow(/introuvable/);
+  });
+
+  it("update_elearning_screen : droits, champs permis après validation, activité vérifiée, journal", async () => {
+    await expect(updateElearningScreen(lecteur, identite("lecteur", idLecteur), { id: elearningId, ecran: "M2-E3", contenu: { titre: "x" } })).rejects.toThrow(/ne peut pas modifier/);
+    await expect(updateElearningScreen(concepteur, identite("concepteur", idConcepteur), { id: elearningId, ecran: "M2-E3", contenu: { intention: "x" } })).rejects.toThrow(/seuls le titre, l’évaluation et le contenu/);
+    await expect(updateElearningScreen(concepteur, identite("concepteur", idConcepteur), { id: elearningId, ecran: "M2-E3", contenu: { evaluation: "excellente" } as unknown as Partial<ContenuEcran> })).rejects.toThrow(/Écran invalide : evaluation/);
+    await expect(updateElearningScreen(concepteur, identite("concepteur", idConcepteur), { id: elearningId, ecran: "M2-E3", activite: { genre: "cours" } })).rejects.toThrow(/Activité invalide/);
+    const r = await updateElearningScreen(concepteur, identite("concepteur", idConcepteur), {
+      id: elearningId, ecran: "M2-E3", contenu: { titre: "Ce que regarde un expert (cours)" }, activite: ACTIVITES.cours as Record<string, unknown>,
+    });
+    expect(r.enregistre).toEqual(["titre", "activite"]);
+    const { data: e } = await service.from("elearning_ecrans").select("contenu, modifie_main, activite, activite_modifiee").eq("elearning_id", elearningId).eq("module", 2).eq("ordre", 3).single();
+    expect(e).toMatchObject({ modifie_main: true, activite_modifiee: true, contenu: { titre: "Ce que regarde un expert (cours)" }, activite: { genre: "cours" } });
+    const { data: j } = await service.from("audit_log").select("details").eq("action", "modification_ecran_elearning").eq("objet_id", elearningId);
+    expect(j!.at(-1)!.details).toMatchObject({ via: "mcp", ecran: "M2-E3", activite: true });
+  });
+
+  it("check_elearning_quality : rubriques et points, sans rien valider", async () => {
+    const r = await checkElearningQuality(lecteur, identite("lecteur", idLecteur), { id: elearningId });
+    expect(r.rubriques.length).toBeGreaterThan(3);
+    expect(typeof r.bloquants).toBe("number");
+    expect(r.pret_a_valider).toBe(r.bloquants === 0);
+    expect((await chargerElearning(concepteur, elearningId))!.e.validations.controle).toBeUndefined();
+  });
+
+  it("create_elearning_from_programme : réservé à l'équipe ; crée une seconde déclinaison", async () => {
+    await expect(createElearningFromProgramme(lecteur, identite("lecteur", idLecteur), { id: programmeId })).rejects.toThrow(/réservé/);
+    const r = await createElearningFromProgramme(concepteur, identite("concepteur", idConcepteur), { id: programmeId });
+    expect(r.id).not.toBe(elearningId);
+    expect(r.lien).toMatch(new RegExp(`/elearning/${r.id}$`));
+    await service.from("elearnings").delete().eq("id", r.id);
+  });
+
+  it("documents : storyboard Word, fiche à distance refusée sans assistance, Queoval, capsules, guide", async () => {
+    const sb = await documentElearning(lecteur, elearningId, "storyboard");
+    expect(sb.mime).toMatch(/wordprocessingml/);
+    expect(Buffer.from(sb.octets).subarray(0, 2).toString()).toBe("PK");
+    await expect(documentElearning(lecteur, elearningId, "fiche-distance")).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/carte Assistance/) });
+    await service.from("elearnings").update({ assistance: { technique: "Service informatique", pedagogique: "Formatrice référente", delai: "48 h ouvrées" } }).eq("id", elearningId);
+    const fiche = await documentElearning(lecteur, elearningId, "fiche-distance");
+    expect(fiche.nom).toMatch(/Fiche formation a distance$/);
+    const q = await documentElearning(lecteur, elearningId, "queoval");
+    expect(q.mime).toMatch(/spreadsheetml/);
+    for (const d of ["ancrage", "guide"] as const) expect((await documentElearning(lecteur, elearningId, d)).octets.byteLength).toBeGreaterThan(3000);
+    await expect(documentElearning(lecteur, "00000000-0000-4000-8000-000000000000", "guide")).rejects.toMatchObject({ status: 404 });
   });
 });

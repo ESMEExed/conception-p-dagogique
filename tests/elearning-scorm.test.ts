@@ -2,8 +2,8 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
 import { assemblerCours, type CoursLecteur } from "@/lib/elearning/lecteur";
-import { FICHIERS_LECTEUR, LIMITE_SUSPEND_12, controlesExport, coursDuModule, manifeste12, nomSur, tailleMaxSuspend } from "@/lib/elearning/scorm";
-import { paquetScorm12 } from "@/lib/elearning/paquet-scorm";
+import { FICHIERS_LECTEUR, LIMITE_SUSPEND_12, LIMITE_SUSPEND_2004, controlesExport, coursDuModule, limiteSuspend, manifeste12, manifeste2004, nomSur, tailleMaxSuspend } from "@/lib/elearning/scorm";
+import { paquetScorm, paquetScorm12 } from "@/lib/elearning/paquet-scorm";
 import type { Ecran } from "@/lib/elearning/storyboard";
 import { activitesSimulees } from "./fixtures/activites";
 import { storyboardSimule } from "./fixtures/storyboard";
@@ -17,14 +17,32 @@ const Coeur = require("../public/elearning-lecteur/lecteur.js") as {
 };
 type Info = { position: number; score: number | null; termine: boolean; evalue: boolean; seuil: number };
 const Suivi = require("../public/elearning-lecteur/suivi-scorm.js") as {
-  trouverAPI: (f: object) => object | null;
+  trouverAPI: (f: object, nom?: string) => object | null;
   dureeScorm12: (ms: number) => string;
   statut12: (i: Partial<Info>) => string;
-  creerSuivi12: (f: object) => {
-    actif: boolean; message?: string; charger: () => string; sauver: (t: string, i: Info) => void;
-    interaction: (i: { id: string; type: string; note: number }) => void; terminer: () => void;
-  };
+  creerSuivi12: (f: object) => SuiviTest;
+  dureeScorm2004: (ms: number) => string;
+  statuts2004: (i: Partial<Info>) => { completion: string; success: string };
+  creerSuivi2004: (f: object) => SuiviTest;
 };
+type SuiviTest = {
+  actif: boolean; message?: string; charger: () => string; sauver: (t: string, i: Info & { progression?: number }) => void;
+  interaction: (i: { id: string; type: string; note: number }) => void; terminer: () => void;
+};
+
+/** Plateforme SCORM 2004 simulée (API_1484_11). */
+function plateforme2004(depart: Record<string, string> = {}) {
+  const cmi: Record<string, string> = { "cmi.completion_status": "unknown", "cmi.success_status": "unknown", "cmi.interactions._count": "0", ...depart };
+  const appels: string[] = [];
+  const API_1484_11 = {
+    Initialize: () => { appels.push("init"); return "true"; },
+    GetValue: (k: string) => cmi[k] ?? "",
+    SetValue: (k: string, v: string) => { cmi[k] = v; return "true"; },
+    Commit: () => { appels.push("commit"); return "true"; },
+    Terminate: () => { appels.push("terminate"); return "true"; },
+  };
+  return { API_1484_11, cmi, appels };
+}
 
 /** Plateforme SCORM 1.2 simulée : mémorise les valeurs et le journal des appels. */
 function plateforme(depart: Record<string, string> = {}) {
@@ -202,5 +220,70 @@ describe("paquet SCORM 1.2", () => {
     }
     expect(strFromU8(zip["imsmanifest.xml"])).toContain('identifier="ESME-esme-12345678"');
     expect(zip["polices/kumbh-sans-latin-400-normal.woff2"].length).toBeGreaterThan(1000);
+  });
+
+  it("ZIP SCORM 2004 : manifeste 2004, page marquée pour la liaison 2004, mêmes fichiers", async () => {
+    const zip = unzipSync(await paquetScorm(cours, {}, "2004"));
+    expect(Object.keys(zip).sort()).toEqual(["imsmanifest.xml", "index.html", ...FICHIERS_LECTEUR].sort());
+    expect(strFromU8(zip["imsmanifest.xml"])).toContain("2004 3rd Edition");
+    expect(strFromU8(zip["index.html"])).toContain('data-scorm="2004"');
+    expect(strFromU8(zip["index.html"])).toContain('src="suivi-scorm.js"');
+    expect(controlesExport(cours, "2004").filter((c) => c.niveau === "bloquant")).toEqual([]);
+  });
+});
+
+describe("liaison SCORM 2004", () => {
+  it("trouve API_1484_11 et pas l'API 1.2 ; sans plateforme, mode aperçu", () => {
+    const { API_1484_11 } = plateforme2004();
+    const haut = fenetre({ API_1484_11 }).f;
+    expect(Suivi.trouverAPI(fenetre({ parent: haut }).f, "API_1484_11")).toBe(API_1484_11);
+    expect(Suivi.trouverAPI(fenetre({ parent: haut }).f)).toBeNull();
+    expect(Suivi.creerSuivi2004(fenetre().f).actif).toBe(false);
+  });
+
+  it("durée ISO 8601 et statuts séparés", () => {
+    expect(Suivi.dureeScorm2004(3_725_400)).toBe("PT1H2M5S");
+    expect(Suivi.dureeScorm2004(65_000)).toBe("PT1M5S");
+    expect(Suivi.dureeScorm2004(0)).toBe("PT0S");
+    expect(Suivi.statuts2004({ termine: false, evalue: true, score: 100, seuil: 80 })).toEqual({ completion: "incomplete", success: "unknown" });
+    expect(Suivi.statuts2004({ termine: true, evalue: true, score: 80, seuil: 80 })).toEqual({ completion: "completed", success: "passed" });
+    expect(Suivi.statuts2004({ termine: true, evalue: true, score: 50, seuil: 80 })).toEqual({ completion: "completed", success: "failed" });
+    expect(Suivi.statuts2004({ termine: true, evalue: false, score: null, seuil: 80 })).toEqual({ completion: "completed", success: "unknown" });
+  });
+
+  it("lancement, progression, score, interactions, réussite gardée, fin unique", () => {
+    const lms = plateforme2004({ "cmi.suspend_data": "1.3.1" });
+    const { f, ecouteurs } = fenetre({ API_1484_11: lms.API_1484_11 });
+    const s = Suivi.creerSuivi2004(f);
+    expect(s.actif).toBe(true);
+    expect(lms.cmi["cmi.completion_status"]).toBe("incomplete");
+    expect(s.charger()).toBe("1.3.1");
+    s.sauver("1.4.11", { position: 4, score: null, termine: false, evalue: true, seuil: 80, progression: 0.4 });
+    expect(lms.cmi).toMatchObject({ "cmi.location": "4", "cmi.progress_measure": "0.4", "cmi.success_status": "unknown" });
+    s.interaction({ id: "M1E3", type: "choice", note: 0 });
+    expect(lms.cmi).toMatchObject({ "cmi.interactions.0.id": "M1E3", "cmi.interactions.0.result": "incorrect", "cmi.interactions.0.weighting": "1" });
+    expect(lms.cmi["cmi.interactions.0.timestamp"]).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);
+    s.sauver("1.9.uu", { position: 9, score: 85, termine: true, evalue: true, seuil: 80, progression: 1 });
+    expect(lms.cmi).toMatchObject({ "cmi.completion_status": "completed", "cmi.success_status": "passed", "cmi.score.raw": "85", "cmi.score.scaled": "0.85" });
+    s.sauver("1.2.uu", { position: 2, score: 85, termine: false, evalue: true, seuil: 80, progression: 1 });
+    expect(lms.cmi["cmi.completion_status"]).toBe("completed");
+    ecouteurs.pagehide();
+    ecouteurs.beforeunload();
+    expect(lms.appels.filter((a) => a === "terminate")).toHaveLength(1);
+    expect(lms.cmi["cmi.session_time"]).toMatch(/^PT(\d+H)?(\d+M)?\d+S$/);
+    expect(lms.cmi["cmi.exit"]).toBe("suspend");
+  });
+});
+
+describe("paquet SCORM 2004", () => {
+  it("manifeste 2004 3e édition : séquencement, objectif principal au seuil, un SCO", () => {
+    const m = manifeste2004({ identifiant: "esme-1234", titre: "A & B", seuil: 80, fichiers: ["index.html", "lecteur.js"] });
+    expect(m).toContain("<schemaversion>2004 3rd Edition</schemaversion>");
+    expect(m).toContain('adlcp:scormType="sco"');
+    expect(m).toContain('<imsss:minNormalizedMeasure>0.80</imsss:minNormalizedMeasure>');
+    expect(m).toContain('completionSetByContent="true"');
+    expect(m).toContain("<title>A &amp; B</title>");
+    expect(limiteSuspend("2004")).toBe(LIMITE_SUSPEND_2004);
+    expect(limiteSuspend("12")).toBe(LIMITE_SUSPEND_12);
   });
 });

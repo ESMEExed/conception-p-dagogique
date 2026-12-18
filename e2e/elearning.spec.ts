@@ -389,7 +389,7 @@ test("export SCORM 1.2 : paquet joué dans une fausse plateforme (lancement, ré
 
   // Page « Contrôle et export » : export fermé tant que le contrôle n'est pas validé
   await page.goto(`/elearning/${elearningId}/controle`);
-  await expect(page.getByRole("heading", { name: "Export SCORM 1.2" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Export SCORM", exact: true })).toBeVisible();
   await expect(page.getByText("Export fermé tant que le contrôle n’est pas validé.")).toBeVisible();
   await expect(page.getByText(/Assistance technique et pédagogique, et délai de réponse, à renseigner/)).toBeVisible();
   expect((await page.request.get(`/api/elearning/${elearningId}/scorm`)).status()).toBe(409);
@@ -412,7 +412,7 @@ test("export SCORM 1.2 : paquet joué dans une fausse plateforme (lancement, ré
   await page.getByRole("button", { name: "Valider le contrôle" }).click();
   await expect(page.getByText("Contrôle validé : l’export est ouvert.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Tout le module (SCORM 1.2)" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Module 1 · / })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Module 1 en SCORM 2004" })).toBeVisible();
   await page.screenshot({ path: "docs/captures/elearning-export.png", animations: "disabled" });
 
   // Le paquet d'une seule séquence (module 1), tel qu'il sera déposé sur la plateforme
@@ -425,6 +425,7 @@ test("export SCORM 1.2 : paquet joué dans une fausse plateforme (lancement, ré
   expect((await page.request.get(`/api/elearning/${elearningId}/scorm`)).status()).toBe(200);
 
   const externes: string[] = [];
+  await page.goto("about:blank"); // on quitte l'application : seules les requêtes du paquet comptent
   page.on("request", (q) => { if (!q.url().startsWith("http://lms.test/") && !q.url().startsWith("data:") && !q.url().startsWith("blob:")) externes.push(q.url()); });
   await page.route("http://lms.test/**", (route) => {
     const chemin = new URL(route.request().url()).pathname.slice(1);
@@ -540,6 +541,7 @@ test("éditeur : plan, activité modifiée, graphe, forme, IA avant / après, co
   await page.getByPlaceholder("Ex. : relu par l’expert métier").fill("Avant les essais e2e");
   await page.getByRole("button", { name: "Enregistrer une version" }).click();
   await expect(page.getByText(/^Version \d+ enregistrée\.$/)).toBeVisible();
+  await page.waitForLoadState("networkidle"); // la page se rafraîchit après l'enregistrement de la version
 
   // Activité modifiée à la main : le lecteur affiche aussitôt le nouveau texte
   await ecranSel.getByLabel("Situation 1 · Situation", { exact: true }).fill("Le directeur vous demande votre avis avant midi.");
@@ -759,4 +761,128 @@ test("nouvelles activités au clavier, média déposé, contrôle qualité et au
   await expect(page.getByText("Média retiré : l’apprenant lira la transcription.")).toBeVisible();
   const { data: reste } = await service.storage.from("elearning-medias").list(elearningId);
   expect((reste ?? []).filter((o) => o.name.endsWith(".mp4"))).toEqual([]);
+});
+
+// Fausse plateforme SCORM 2004 : API « API_1484_11 » dans la fenêtre parente, même principe.
+const PLATEFORME_2004 = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Fausse plateforme 2004</title></head><body>
+<script>
+var k = new URLSearchParams(location.search).get("k");
+var cmi = JSON.parse(localStorage.getItem("cmi-" + k) || '{"cmi.completion_status":"not attempted","cmi.entry":"ab-initio"}');
+var journal = JSON.parse(localStorage.getItem("journal-" + k) || "[]");
+function garder() { localStorage.setItem("cmi-" + k, JSON.stringify(cmi)); localStorage.setItem("journal-" + k, JSON.stringify(journal)); }
+window.API_1484_11 = {
+  Initialize: function () { journal.push("Initialize"); garder(); return "true"; },
+  GetValue: function (c) { return cmi[c] || (c === "cmi.interactions._count" ? "0" : ""); },
+  SetValue: function (c, v) { cmi[c] = String(v); journal.push("set " + c); garder(); return "true"; },
+  Commit: function () { journal.push("Commit"); garder(); return "true"; },
+  Terminate: function () { journal.push("Terminate"); cmi["cmi.entry"] = "resume"; garder(); return "true"; },
+  GetLastError: function () { return "0"; }, GetErrorString: function () { return ""; }, GetDiagnostic: function () { return ""; }
+};
+</script>
+<iframe src="paquet/index.html" title="Module" width="1200" height="820"></iframe></body></html>`;
+
+test("cours d'abord : partie de cours avec schéma dessiné, paquet SCORM 2004 et documents d'accompagnement", async ({ page }) => {
+  test.setTimeout(180_000);
+  await reglage("tous");
+  await seConnecter(page, "concepteur");
+  const { data: ecr } = await service.from("elearning_ecrans").select("id, module, ordre").eq("elearning_id", elearningId).order("module").order("ordre");
+  const m2 = ecr!.filter((x) => x.module === 2);
+  // Le module 2 s'ouvre sur deux écrans de cours (schéma en étapes, puis comparaison)
+  const comparaison = {
+    ...ACTIVITES.cours,
+    introduction: "Deux façons de répondre : seul ou en groupement. Le choix dépend de ce que demande le marché.",
+    schemas: [{
+      forme: "comparaison", titre: "Répondre seul ou en groupement",
+      items: [
+        { libelle: "Décision rapide", detail: "", groupe: "Seul" },
+        { libelle: "Marge conservée", detail: "", groupe: "Seul" },
+        { libelle: "Compétences réunies", detail: "", groupe: "En groupement" },
+        { libelle: "Références cumulées", detail: "", groupe: "En groupement" },
+      ],
+      alternative: "Seul : décision rapide et marge conservée. En groupement : compétences réunies et références cumulées.",
+    }],
+  };
+  await service.from("elearning_ecrans").update({ activite: ACTIVITES.cours, activite_modifiee: true }).eq("id", m2[0].id);
+  await service.from("elearning_ecrans").update({ activite: comparaison, activite_modifiee: true }).eq("id", m2[1].id);
+
+  // Le cours se lit avant toute question : texte, schéma dessiné (décrit pour les lecteurs d'écran), exemple, à retenir
+  await page.goto(`/api/elearning/${elearningId}/lecteur?ecran=${m2[0].id}`);
+  const figure = page.locator("figure.sc-etapes");
+  await expect(figure).toBeVisible();
+  await expect(figure.locator("figcaption")).toHaveText("Lire un dossier de consultation");
+  await expect(figure.locator("li")).toHaveCount(4);
+  await expect(figure.getByText("Description du schéma : Quatre étapes dans l’ordre", { exact: false })).toBeAttached();
+  await expect(page.getByRole("heading", { name: "Les critères de jugement" })).toBeVisible();
+  await expect(page.getByText(/Un acheteur public pondère prix 40 %/)).toBeVisible();
+  await expect(page.getByText(/Lire le règlement et ses critères avant le cahier des charges/)).toBeVisible();
+  await expect(page.getByText("Média à produire")).toHaveCount(0);
+  await expect(page.locator("img")).toHaveCount(1); // le logo seulement : aucune photo
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
+  await page.screenshot({ path: "docs/captures/elearning-cours.png", animations: "disabled" });
+  let axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(axe.violations.map((v) => v.id)).toEqual([]);
+  await page.goto(`/api/elearning/${elearningId}/lecteur?ecran=${m2[1].id}`);
+  await expect(page.locator("figure.sc-comparaison h4")).toHaveText(["Seul", "En groupement"]);
+  await page.setViewportSize({ width: 390, height: 844 }); // sur mobile, le schéma reste lisible sans défilement horizontal
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
+  // Contrôle validé à nouveau (la modification des écrans l'a rouvert), puis documents et export 2004
+  await page.goto(`/elearning/${elearningId}/controle`);
+  await expect(page.getByText("Bloquant", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Valider le contrôle" }).click();
+  await expect(page.getByText("Contrôle validé : l’export est ouvert.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Documents d’accompagnement" })).toBeVisible();
+  axe = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(axe.violations.map((v) => v.id)).toEqual([]);
+  await page.getByRole("heading", { name: "Documents d’accompagnement" }).evaluate((t) => { t.scrollIntoView({ block: "center" }); });
+  await page.screenshot({ path: "docs/captures/elearning-documents.png", animations: "disabled" });
+  const attendus: Record<string, RegExp> = {
+    storyboard: /Storyboard\.docx"/, "fiche-distance": /Fiche formation a distance\.docx"/, guide: /Guide de mise en ligne\.docx"/,
+    ancrage: /\.docx"/, queoval: /\.xlsx"/,
+  };
+  for (const [doc, nom] of Object.entries(attendus)) {
+    const r = await page.request.get(`/api/elearning/${elearningId}/documents/${doc}`);
+    expect(r.status(), doc).toBe(200);
+    expect(r.headers()["content-disposition"]).toMatch(nom);
+    expect(strFromU8((await r.body()).subarray(0, 2))).toBe("PK"); // docx et xlsx sont des archives
+  }
+  expect((await page.request.get(`/api/elearning/${elearningId}/documents/inconnu`)).status()).toBe(404);
+
+  // Paquet SCORM 2004 du module 2 joué dans une fausse plateforme : le cours s'affiche, rien ne sort
+  const r = await page.request.get(`/api/elearning/${elearningId}/scorm?version=2004&module=2`);
+  expect(r.status()).toBe(200);
+  expect(r.headers()["content-disposition"]).toMatch(/-scorm2004\.zip"/);
+  const fichiers = unzipSync(new Uint8Array(await r.body()));
+  expect(strFromU8(fichiers["imsmanifest.xml"])).toContain("2004 3rd Edition");
+  const externes: string[] = [];
+  await page.goto("about:blank"); // on quitte l'application : seules les requêtes du paquet comptent
+  page.on("request", (q) => { if (!q.url().startsWith("http://lms.test/") && !q.url().startsWith("data:") && !q.url().startsWith("blob:")) externes.push(q.url()); });
+  await page.route("http://lms.test/**", (route) => {
+    const chemin = new URL(route.request().url()).pathname.slice(1);
+    if (chemin === "lms.html") return route.fulfill({ contentType: "text/html", body: PLATEFORME_2004 });
+    const f = chemin.startsWith("paquet/") ? fichiers[chemin.slice(7)] : undefined;
+    if (!f) return route.fulfill({ status: 404, body: "" });
+    return route.fulfill({ contentType: TYPES[chemin.split(".").pop()!] ?? "application/octet-stream", body: Buffer.from(f) });
+  });
+  const cmi = () => page.evaluate(() => JSON.parse(localStorage.getItem("cmi-v2004") || "{}")) as Promise<Record<string, string>>;
+  const sco = page.frameLocator("iframe[title='Module']");
+  await page.goto("http://lms.test/lms.html?k=v2004");
+  await expect(sco.getByText("Aucune plateforme de formation détectée")).toHaveCount(0);
+  expect((await cmi())["cmi.completion_status"]).toBe("incomplete");
+  await sco.getByRole("button", { name: "Commencer" }).click();
+  await expect(sco.getByText("Avant de commencer, de mémoire")).toBeVisible(); // ouverture du module : rappel actif, puis le cours
+  await sco.locator("#suiv").click();
+  await expect(sco.locator("figure.sc-etapes")).toBeVisible();
+  await sco.locator("#suiv").click();
+  await expect(sco.locator("figure.sc-comparaison")).toBeVisible();
+  await page.goto("http://lms.test/lms.html?k=autre"); // abandon : fin de session, reprise prévue
+  const c = await cmi();
+  expect(c["cmi.exit"]).toBe("suspend");
+  expect(c["cmi.session_time"]).toMatch(/^PT(\d+H)?(\d+M)?\d+S$/);
+  expect(c["cmi.location"]).not.toBe("");
+  expect(c["cmi.suspend_data"].length).toBeLessThanOrEqual(64000);
+  expect(c["cmi.success_status"]).toBe("unknown");
+  expect(JSON.parse(await page.evaluate(() => localStorage.getItem("journal-v2004") || "[]")).filter((x: string) => x === "Terminate")).toHaveLength(1);
+  expect(externes).toEqual([]);
 });

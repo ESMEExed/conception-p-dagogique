@@ -50,6 +50,7 @@ export const LIBELLES_DECISION: Record<Decision, string> = {
 
 /** Bibliothèque d'activités (section 6), plus les temps synchrones et le présentiel. */
 export const TYPES_ACTIVITE = [
+  "cours",
   "situation_pari",
   "apport_explorable",
   "demonstration_a_refaire",
@@ -72,6 +73,7 @@ export const TYPES_ACTIVITE = [
 ] as const;
 export type TypeActivite = (typeof TYPES_ACTIVITE)[number];
 export const LIBELLES_ACTIVITE: Record<TypeActivite, string> = {
+  cours: "Partie de cours (texte, exemple, schéma)",
   situation_pari: "Situation déstabilisante ou pari",
   apport_explorable: "Écrans courts et schéma à explorer",
   demonstration_a_refaire: "Démonstration pas à pas, puis à refaire",
@@ -99,7 +101,7 @@ export const LIBELLES_ACTIVITE: Record<TypeActivite, string> = {
  */
 export const GUIDE_TRANSPOSITION: readonly { deroule: string; elearning: string; appui: string }[] = [
   { deroule: "Ouverture, recueil des représentations", elearning: "Situation déstabilisante ou pari : l’apprenant se prononce, puis découvre l’écart avec la réalité", appui: "Vygotsky" },
-  { deroule: "Apport théorique", elearning: "Écrans courts, schéma à explorer, exemple et contre-exemple, question toutes les 2 à 3 minutes", appui: "Gagné" },
+  { deroule: "Apport théorique", elearning: "Partie de cours : 2 à 4 écrans de 150 à 250 mots, exemple concret du métier, schéma, à retenir ; puis questions de vérification", appui: "Gagné" },
   { deroule: "Démonstration du formateur", elearning: "Démonstration pas à pas commentée, puis la même tâche à refaire avec de moins en moins d’aide", appui: "Bandura, étayage" },
   { deroule: "Découverte, recherche", elearning: "Enquête dans un dossier de documents : l’apprenant trouve la règle lui-même", appui: "Bruner" },
   { deroule: "Étude de cas", elearning: "Cas découpé en décisions, avec documents et données à exploiter", appui: "Dewey, Tardif" },

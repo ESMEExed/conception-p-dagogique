@@ -1,11 +1,10 @@
 "use client";
 import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import type { Activite } from "@/lib/elearning/activites";
+import { FORMES_SCHEMA, LIBELLES_FORME_SCHEMA, type Activite } from "@/lib/elearning/activites";
 import { LIBELLES_CHAMPS, modeleChoixBranche, modeleElement, nomElement } from "@/lib/elearning/editeur";
 import { enregistrerActivite } from "@/app/(app)/elearning/editeur-actions";
-import type { Etat } from "@/app/(app)/elearning/actions";
-import { Message } from "./commun";
+import { Message, useEtatGarde } from "./commun";
 import { boutonPrincipal, champ } from "./styles";
 
 type Chemin = (string | number)[];
@@ -15,6 +14,7 @@ type Json = unknown;
 const LONGS = new Set([
   "situation", "contenu", "texte", "feedback", "explication", "bilan", "modele", "exemple_expert", "enonce", "consigne", "a_retenir", "question", "indice", "indicateur",
   "detail", "feedback_bas", "feedback_haut", "action", "pourquoi", "question_recul", "lien", "aide", "script", "transcription", "alternative",
+  "introduction", "exemple",
 ]);
 /** Nombres entiers positifs (rang) ; les autres (curseur, temps des sous-titres) acceptent les décimales. */
 const ENTIERS = new Set(["rang"]);
@@ -22,6 +22,7 @@ const CHOIX_FIXES: Record<string, { valeur: string; libelle: string }[]> = {
   type: [{ valeur: "unique", libelle: "Choix unique" }, { valeur: "multiple", libelle: "Choix multiple" }],
   mode: [{ valeur: "categories", libelle: "Tri dans des catégories" }, { valeur: "ordre", libelle: "Remise en ordre" }],
   nature: [{ valeur: "video", libelle: "Vidéo" }, { valeur: "audio", libelle: "Audio" }],
+  forme: FORMES_SCHEMA.map((valeur) => ({ valeur, libelle: LIBELLES_FORME_SCHEMA[valeur] })),
 };
 
 function fixer(obj: Json, chemin: Chemin, valeur: Json): Json {
@@ -40,7 +41,7 @@ function fixer(obj: Json, chemin: Chemin, valeur: Json): Json {
 export function EditeurActivite({ id, ecranId, activite }: { id: string; ecranId: string; activite: Activite }) {
   const [a, setA] = useState<Json>(activite);
   const [enCours, demarrer] = useTransition();
-  const [etat, setEtat] = useState<Etat>();
+  const [etat, setEtat] = useEtatGarde(`activite:${ecranId}`);
   const router = useRouter();
   const modifie = JSON.stringify(a) !== JSON.stringify(activite);
   const maj = (chemin: Chemin, valeur: Json) => setA((p: Json) => fixer(p, chemin, valeur));
