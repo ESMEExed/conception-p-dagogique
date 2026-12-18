@@ -7,8 +7,9 @@ const champ = "rounded-xl border border-gris bg-white px-3 py-2";
 type Thematique = { code: string; libelle: string; famille: string };
 
 type Depart = { idee_id: string; idee: string; thematique: string; catalogue: string; public: string };
+type FormationCatalogue = { ref: string; titre: string };
 
-export function FormulaireGeneration({ thematiques, iaDisponible, depart }: { thematiques: Thematique[]; iaDisponible: boolean; depart?: Depart }) {
+export function FormulaireGeneration({ thematiques, iaDisponible, depart, catalogue = [] }: { thematiques: Thematique[]; iaDisponible: boolean; depart?: Depart; catalogue?: FormationCatalogue[] }) {
   const [etat, action, enCours] = useActionState<Etat, FormData>(genererProgramme, {});
   return (
     <form action={action} className="space-y-5">
@@ -28,6 +29,22 @@ export function FormulaireGeneration({ thematiques, iaDisponible, depart }: { th
         <label className="flex flex-col gap-1 font-semibold">
           Nom de la formation
           <input name="titre" maxLength={160} className={`${champ} font-normal`} placeholder="Facultatif : sinon Claude propose un intitulé" />
+        </label>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <label className="flex flex-col gap-1 font-semibold">
+          Client
+          <input name="client" maxLength={120} className={`${champ} font-normal`} placeholder="Ex. : FORMAPELEC (facultatif)" />
+        </label>
+        <label className="flex flex-col gap-1 font-semibold">
+          Code de base du code ESME
+          <input name="code_base" list="codes-catalogue" maxLength={12} className={`${champ} font-normal`} placeholder="Ex. : IA 100 (facultatif)" />
+          <datalist id="codes-catalogue">
+            {catalogue.map((f) => <option key={f.ref} value={f.ref}>{f.titre}</option>)}
+          </datalist>
+          <span className="text-sm font-normal text-texte">
+            Celui de la demande (client ou direction). Laissé vide : Forge propose la formation du catalogue la plus proche, à valider. Le code sera « code de base + X + numéro » (IA 100X2).
+          </span>
         </label>
       </div>
       <label className="flex flex-col gap-1 font-semibold">

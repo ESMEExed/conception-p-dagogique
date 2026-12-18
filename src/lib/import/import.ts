@@ -192,7 +192,7 @@ export async function executerImport(
       const origine = `Importé depuis « ${imp.fichier} »${imp.parametrage.feuilles.length > 1 ? `, feuille « ${imp.parametrage.feuille} »` : ""}, ${imp.type === "pdf" ? "page" : "ligne"} ${ligne.numero}.`;
       const fiche = { ...conversion.fiche, note_conception: [conversion.fiche.note_conception, origine].filter(Boolean).join("\n") };
       try {
-        const id = await creerProgramme(supabase, fiche, { auteur, origine: "import", motif: "Import", ref: conversion.ref });
+        const id = await creerProgramme(supabase, fiche, { auteur, origine: "import", motif: "Import", ref: conversion.ref, codeBase: conversion.codeBase });
         maj = { statut: "cree", message: conversion.avertissements.join(" "), objet_cree_type: "programme", objet_cree_id: id };
       } catch (e) {
         maj = e instanceof RefDejaPrise ? { statut: "ignoree", message: e.message } : { statut: "erreur", message: e instanceof Error ? e.message : String(e) };

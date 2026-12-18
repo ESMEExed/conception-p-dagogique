@@ -29,6 +29,15 @@ Le plan complet (architecture, modèle de données, étapes) est dans [`docs/PLA
 - Champs de saisie redessinés : trait fin, halo bleu au focus, flèche de liste dessinée.
 - Cartes et boutons qui réagissent au survol, tableaux aux en-têtes sobres, étiquettes de statut discrètes ; animations désactivées si le système demande de réduire les animations.
 
+### Assistant conversationnel
+
+- **Assistant d'aide aux process ESME et à l'utilisation de la plateforme** : bouton « Assistant » en bas à droite de chaque page, panneau de discussion avec Claude (modèle « courant » des réglages, `claude-sonnet-5-5` par défaut), réponse affichée au fil de l'eau, bouton **Arrêter**, **Nouvelle discussion**, suggestions de questions. La discussion est gardée pendant la session de l'onglet (navigation et rechargement compris).
+- **Base de connaissances** : tous les fichiers `.md` du dossier [`sources/connaissances/`](sources/connaissances), dans l'ordre de leur nom, sont donnés à l'assistant (préfixe mis en cache). `01-guide-plateforme.md` décrit les pages, boutons, rôles et règles de Forge. **Pour ajouter ou mettre à jour un process ESME** : déposer un fichier Markdown dans ce dossier (par exemple `10-process-validation.md`) et redéployer. Pour un process, l'assistant répond uniquement à partir de cette base et dit quand elle ne couvre pas la question. Un en-tête `---` / `visible: admin, concepteur, lecteur` / `---` en tête d'un fichier le réserve à ces rôles. Contenu actuel : le guide de la plateforme (tous les rôles) et, pour l'équipe interne (pas les formateurs), le registre des processus ENR-03, PR-01 Processus qualité, les fiches FPR-01 à FPR-05, le modèle FPR-00 et le process d'enregistrement des formations spécifiques Inter / Intra (codes en X). Les liens Google Docs privés de PR-01 n'ont pas été repris.
+- **Il tient compte de la personne et de la page** : rôle (il ne propose que ce qu'elle a le droit de faire, sinon il dit qui peut le faire) et page affichée (« que puis-je faire ici ? »). Il donne les étapes avec le nom exact des boutons et des liens vers les pages.
+- **Il lit Forge avec les droits de la personne connectée** (RLS) : liste et fiche complète des formations (par réf. ou titre), notes de veille et idées (pour les rôles qui voient ces pages). Il indique ce qu'il consulte (« Lecture de la fiche… »).
+- **Lecture seule** : il ne crée ni ne modifie rien, il explique comment faire.
+- Route `POST /api/assistant` (réponse en lignes JSON) ; code dans `src/lib/ia/assistant.ts` et `src/components/assistant.tsx`. Tests : `tests/assistant.test.ts` (API simulée). Capture : [`assistant.png`](docs/captures/assistant.png) (réponse simulée).
+
 ### Étape 1 : ce qui fonctionne
 
 - **Connexion par adresse et mot de passe**, sans aucun e-mail : l'admin crée le compte (Utilisateurs), un mot de passe provisoire s'affiche une seule fois, la personne choisit le sien à sa première connexion (l'application reste inaccessible avant) ; « Nouveau mot de passe » en cas d'oubli ; message identique que l'adresse existe ou non. Le lien de connexion par e-mail reste disponible en local et en ligne avec `CONNEXION_PAR_LIEN=1` (serveur d'envoi requis).
@@ -49,7 +58,7 @@ Le plan complet (architecture, modèle de données, étapes) est dans [`docs/PLA
 - **Mise en cache du prompt** : règles ESME, signature pédagogique intégrale, liste des 48 formations du catalogue et fiche exemple IA 300 forment un préfixe stable avec un point de cache ; seule l'idée change d'une génération à l'autre. Les jetons relus depuis le cache sont affichés sur chaque programme.
 - **Repli côté serveur** (`fallbacks: "default"`) : si le modèle décline une demande, l'API la rejoue sur un modèle de repli au lieu d'échouer ; les refus et les réponses tronquées sont détectés et expliqués.
 - **Règles ESME appliquées après génération**, de façon déterministe : prérequis terminés par « Auto-positionnement individuel initial. », méthodes introduites par « Une pédagogie active et expérientielle combinant : », ligne « Évaluation individuelle finale des acquis », durée à la demi-journée. Alertes **à corriger** (« argent public », thématique exclue, plateau technique sans « via partenaire / site employeur », sauf fabrication additive) et **à vérifier** (titre non impératif, nombre d'objectifs…).
-- **Référence attribuée automatiquement** (pas de 10 après la plus haute de la thématique, catalogue imprimé compris : la prochaine en IA est IA 430).
+- **Référence attribuée automatiquement** (depuis la codification ESME : code ESME en X, voir « Codification ESME » plus bas).
 - **Rendu au format catalogue** : bandeau à la couleur de la famille, cartouches durée/modalité et réf., colonne crème, encart « Les + », programme séquencé, contact, mentions handicap et NDA.
 - **Exports** : PDF A4 (Chromium, police Kumbh Sans embarquée, une page) et Word `.docx` (même structure et mêmes couleurs ; installer la police Kumbh Sans pour une typographie identique). Chaque export est journalisé.
 - **Traçabilité** : version 1 enregistrée, étape « generation_fiche » (idée, contraintes, modèle, alertes, jetons) et entrée de journal.
@@ -270,6 +279,29 @@ Déclinaison d'une formation en module e-learning interactif, exportable en SCOR
   - **Audit d'accessibilité automatique** (axe-core, règles WCAG 2.1 A et AA) sur chaque nouvelle activité du lecteur et sur la page de contrôle : aucune anomalie.
 - Captures : [`elearning-cadrage.png`](docs/captures/elearning-cadrage.png), [`elearning-transposition.png`](docs/captures/elearning-transposition.png), [`elearning-storyboard-couverture.png`](docs/captures/elearning-storyboard-couverture.png), [`elearning-storyboard.png`](docs/captures/elearning-storyboard.png), [`elearning-production.png`](docs/captures/elearning-production.png), [`elearning-lecteur.png`](docs/captures/elearning-lecteur.png), [`elearning-lecteur-mobile.png`](docs/captures/elearning-lecteur-mobile.png), [`elearning-export.png`](docs/captures/elearning-export.png), [`elearning-editeur.png`](docs/captures/elearning-editeur.png), [`elearning-graphe.png`](docs/captures/elearning-graphe.png), [`elearning-controle.png`](docs/captures/elearning-controle.png).
 - **Pas encore testé avec la vraie API** : la transposition, la recommandation de format, l'autre proposition, le benchmark, le storyboard, la production des activités, la réécriture d'un écran et la relecture critique sont vérifiés avec des réponses simulées (pas de clé API en local).
+
+### Codification ESME (process d'enregistrement des formations Inter et Intra)
+
+Appliquée aux formations en conception et à toutes les nouvelles. **Les formations publiées ne sont pas touchées** : leur référence est protégée par la base (fonctions et déclencheur), même pour un admin.
+
+- **Code ESME** = code de base + X + numéro d'ordre (IA 100X2). Le numéro est séquentiel par code de base, tous clients confondus (plus grand numéro connu + 1). Il n'est jamais réutilisé, même après suppression ou changement de code. Il n'y a jamais de X seul. L'attribution est verrouillée en base : deux créations simultanées obtiennent deux numéros différents.
+- **Nouvelle formation** : nouveaux champs **Client** et **Code de base du code ESME** (celui de la demande, liste des formations du catalogue).
+  - Laissé vide, Forge propose la formation du catalogue la plus proche par l'intitulé dans la thématique. Le code est alors marqué « code de base à valider ».
+  - L'import (une réf. `IA 100X2` est conservée ; `IA 100X` devient le code de base) et le connecteur Claude suivent la même règle.
+- **Carte « Code ESME »** sur la page d'une formation :
+  - code, code de base, type, client, parcours ;
+  - valider ou changer le code de base (l'ancien code reste au registre avec « Abandonné : remplacé par… ») ;
+  - client, code client (refusé s'il est identique au code ESME), parcours / ordre ;
+  - **Copier la ligne pour le Tableau de suivi** : les 11 colonnes du process, séparées par des tabulations, prêtes à coller.
+- **Page Codification ESME** (`/reglages/codes`, admin et concepteurs, lien depuis Formations et Réglages) :
+  - formations en conception sans code ESME, avec un code de base proposé modifiable, et **attribution en lot** (l'ancienne réf. figure en observation et au journal) ;
+  - **saisie des codes déjà pris dans le Tableau de suivi** (Forge ne le lit pas) : ils ne seront jamais attribués ;
+  - **registre** de tous les codes.
+- **Exports PDF, Word et PowerPoint** nommés selon la convention : `CODE - Intitulé court - CLIENT Inter|Intra - AAAA-MM-JJ`.
+- **Base** : migration `20270102000001_codes_esme.sql` (table `codes_esme`, 5 colonnes ajoutées à `programmes`, fonctions `reserver_code_esme`, `attribuer_code_esme`, `enregistrer_code_impose`, `noter_codes_tableau`, `valider_code_base`, déclencheur de protection des formations publiées).
+  - **Réversible** : [`supabase/retours/20270102000001_codes_esme_retour.sql`](supabase/retours/20270102000001_codes_esme_retour.sql). Testée en local : application, retour, réapplication.
+  - **En production, avant de déployer**, exécuter la migration dans le SQL Editor de Supabase. Ensuite, sur `/reglages/codes`, noter les codes déjà pris dans le Tableau de suivi, puis attribuer les codes aux formations en conception.
+- Tests : `tests/codes-esme.test.ts` (règles, nom de fichier, ligne du Tableau) et `tests/codes-esme-db.test.ts` (séquence, attributions simultanées, non-réutilisation, codes du Tableau, code imposé et doublon, formations publiées protégées, droits). Base de connaissances de l'assistant mise à jour (`17-enregistrement-formations-inter-intra.md`, `01-guide-plateforme.md`). Capture : [`codes-esme.png`](docs/captures/codes-esme.png).
 
 ## Démarrer en local
 

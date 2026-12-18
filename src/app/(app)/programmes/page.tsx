@@ -75,6 +75,7 @@ export default async function PageFormations({ searchParams }: PageProps<"/progr
               </select>
               <button className="rounded-xl bg-nuit px-4 py-2 text-sm font-bold text-white hover:bg-bleu">Exporter</button>
             </form>
+            <Link href="/reglages/codes" className="rounded-xl border-2 border-bleu/20 bg-white px-5 py-2.5 font-bold text-bleu hover:border-bleu">Codes ESME</Link>
             <Link href="/import" className="rounded-xl border-2 border-bleu/20 bg-white px-5 py-2.5 font-bold text-bleu hover:border-bleu">Importer</Link>
             <Link href="/programmes/nouveau" className="rounded-xl bg-bleu px-5 py-2.5 font-bold text-white hover:bg-nuit">Nouvelle formation</Link>
           </div>
