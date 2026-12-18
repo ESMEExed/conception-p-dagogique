@@ -42,6 +42,23 @@ export function tacheEnCours(g: Generation | null, maintenant: number): boolean 
   return Boolean(g && g.statut === "en_cours" && maintenant - new Date(g.maj ?? g.debut).getTime() < DUREE_MAX_TACHE_MS);
 }
 
+/**
+ * Le relais vers la fonction suivante a été refusé (session expirée, serveur injoignable) : la tâche
+ * passe en échec avec un message clair au lieu de rester « en cours » sans rien faire. Sans effet si
+ * la tâche a changé entre-temps.
+ */
+export async function relaisInterrompu(supabase: SupabaseClient, id: string, lancement: string, tache: "storyboard" | "production", cause: string) {
+  console.error(`Relais e-learning (${tache}) refusé :`, cause);
+  const { data } = await supabase.from("elearnings").select("generation").eq("id", id).maybeSingle();
+  const g = data?.generation as Generation | null;
+  if (!g || g.tache !== tache || g.statut !== "en_cours" || g.debut !== lancement) return;
+  const fin = new Date().toISOString();
+  const suite = tache === "storyboard" ? "cliquez sur « Reprendre la rédaction » : les modules déjà écrits sont gardés." : "relancez la production des modules restants.";
+  await supabase.from("elearnings").update({
+    generation: { ...g, statut: "echec", maj: fin, fin, message: `Rédaction interrompue entre deux étapes (${cause}) : ${suite}` },
+  }).eq("id", id);
+}
+
 export type Validation = { par: string; nom: string; le: string };
 
 export type Elearning = {

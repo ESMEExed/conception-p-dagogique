@@ -319,6 +319,37 @@ export async function lancerStoryboard(id: string): Promise<Etat> {
   }
 }
 
+/**
+ * Reprend une rédaction du storyboard interrompue (relais coupé, échec sur un module) là où elle
+ * s'est arrêtée : le scénario et les modules déjà écrits sont gardés, seuls les suivants sont rédigés.
+ */
+export async function reprendreStoryboard(id: string): Promise<Etat> {
+  try {
+    if (!iaConfiguree()) return { erreur: "La clé de l’API Claude n’est pas configurée sur ce serveur." };
+    const { supabase, e, editable, profil } = await contexte(id);
+    if (!editable) return { erreur: "Vous ne pouvez pas modifier ce module." };
+    if (e.validations.storyboard) return { erreur: "Le storyboard est validé : rouvrez-le avant de le modifier." };
+    if (tacheEnCours(e.generation, Date.now())) return { erreur: `Une tâche est déjà en cours : ${e.generation!.libelle}.` };
+    const sb = e.storyboard;
+    const total = sb?.modules?.length ?? 0;
+    const ecrits = sb?.ecrits ?? 0;
+    if (!sb?.lancement || !total || ecrits >= total) return { erreur: "Il n’y a pas de rédaction interrompue à reprendre." };
+    // Même lancement que la rédaction d'origine : le relais repart du module suivant sans réécrire le scénario.
+    const maj = new Date().toISOString();
+    const g: Generation = {
+      tache: "storyboard", libelle: "Rédaction du storyboard", statut: "en_cours", par: profil.id, debut: sb.lancement, maj,
+      message: `Reprise : écrans du module ${ecrits + 1} sur ${total}…`,
+    };
+    const { error } = await supabase.from("elearnings").update({ generation: g }).eq("id", id);
+    if (error) return { erreur: error.message };
+    await storyboardEnArrierePlan(id, sb.lancement);
+    rafraichir(id);
+    return { ok: `Rédaction reprise au module ${ecrits + 1} sur ${total}. Les modules déjà écrits sont gardés.` };
+  } catch (e) {
+    return erreur(e);
+  }
+}
+
 /** Garde-fous communs aux corrections du storyboard. */
 async function contexteStoryboard(id: string) {
   const c = await contexte(id);

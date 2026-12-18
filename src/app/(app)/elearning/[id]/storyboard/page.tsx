@@ -10,7 +10,7 @@ import { Carte, Pastille } from "@/components/ui";
 import { BoutonAction } from "@/components/elearning/commun";
 import { boutonPrincipal, boutonSecondaire } from "@/components/elearning/styles";
 import { EditionEcran, EditionModule, LeverPoint } from "@/components/elearning/edition-storyboard";
-import { lancerStoryboard, rouvrirStoryboard, validerStoryboard } from "../../actions";
+import { lancerStoryboard, reprendreStoryboard, rouvrirStoryboard, validerStoryboard } from "../../actions";
 
 const date = (iso: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" }).format(new Date(iso));
 const TON_EVALUATION = { aucune: "gris", positionnement: "prune", formative: "bleu", finale: "framboise" } as const;
@@ -70,7 +70,15 @@ export default async function PageStoryboard({ params }: PageProps<"/elearning/[
         <>
           {incomplet && !occupe && (
             <p role="alert" className="mb-4 rounded-2xl border border-framboise/40 bg-framboise/10 p-4 text-sm font-semibold text-framboise-fonce">
-              Rédaction incomplète : {sb.ecrits ?? 0} module(s) sur {modules.length} ont leurs écrans. Relancez la rédaction.
+              Rédaction incomplète : {sb.ecrits ?? 0} module(s) sur {modules.length} ont leurs écrans.
+              {editable && !validee ? " Reprenez la rédaction : le scénario et les modules déjà écrits sont gardés." : ""}
+              {editable && !validee && (
+                <span className="mt-3 block">
+                  <BoutonAction action={reprendreStoryboard.bind(null, id)}>
+                    {`Reprendre la rédaction (modules ${(sb.ecrits ?? 0) + 1} à ${modules.length})`}
+                  </BoutonAction>
+                </span>
+              )}
             </p>
           )}
 

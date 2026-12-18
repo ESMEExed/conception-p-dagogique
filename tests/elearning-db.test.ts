@@ -10,7 +10,7 @@ import { creerProgramme } from "@/lib/programmes";
 import { derouleDeDepart } from "@/lib/pipeline/deroule-depart";
 import { chargerElearning, creerElearning, ecrireTransposition, listerElearnings } from "@/lib/elearning/donnees";
 import { fusionnerTransposition, lireReglages, sequencesDuDeroule } from "@/lib/elearning/regles";
-import { chargerCoursLecteur, chargerEcrans, chargerEcransProduits } from "@/lib/elearning/donnees";
+import { chargerCoursLecteur, chargerEcrans, chargerEcransProduits, relaisInterrompu } from "@/lib/elearning/donnees";
 import { poursuivreProduction, type AppelActivites } from "@/lib/elearning/redaction-production";
 import { activitesSimulees } from "./fixtures/activites";
 import { poursuivreStoryboard, type AppelsStoryboard } from "@/lib/elearning/redaction-storyboard";
@@ -167,6 +167,46 @@ describe("storyboard : rédaction relayée module par module", () => {
     const apres = await chargerEcrans(concepteur, elearningId);
     expect(apres).toHaveLength(avant.length);
     expect(apres.some((e) => avant.some((a) => a.id === e.id))).toBe(false);
+  });
+
+  it("reprise d'une rédaction interrompue : scénario et modules écrits gardés, seuls les suivants sont rédigés", async () => {
+    const lancement = await lancer();
+    const vus: number[] = [];
+    const coupe = appels(vus);
+    await poursuivreStoryboard(concepteur, elearningId, lancement, {
+      ...o(60_000, []),
+      appels: { ...coupe, ecrans: async (src, sb, n) => { if (n === 2) throw new Error("Relais coupé"); return coupe.ecrans(src, sb, n, "simule"); } },
+    });
+    const avant = (await chargerElearning(concepteur, elearningId))!.e;
+    expect(avant.storyboard).toMatchObject({ lancement, ecrits: 1 });
+    expect(avant.generation).toMatchObject({ statut: "echec" });
+    const module1 = (await chargerEcrans(concepteur, elearningId)).map((e) => e.id);
+
+    // Reprise : même lancement que la rédaction d'origine (comme le bouton « Reprendre la rédaction »)
+    await concepteur.from("elearnings").update({ generation: { ...avant.generation, statut: "en_cours", debut: lancement, maj: new Date().toISOString() } }).eq("id", elearningId);
+    let scenarios = 0;
+    const n: number[] = [];
+    const a = appels(n);
+    expect(await poursuivreStoryboard(concepteur, elearningId, lancement, { ...o(60_000, n), appels: { ...a, scenario: async (src, m) => { scenarios++; return a.scenario(src, m); } } })).toEqual({ reste: false });
+    expect(scenarios).toBe(0);
+    expect(n).toEqual([2]);
+    const apres = await chargerElearning(concepteur, elearningId);
+    expect(apres!.e.storyboard).toMatchObject({ lancement, ecrits: 2, fil_rouge: avant.storyboard.fil_rouge });
+    expect(apres!.e.generation).toMatchObject({ statut: "pret" });
+    const ecrans = await chargerEcrans(concepteur, elearningId);
+    expect(ecrans.filter((e) => e.module === 1).map((e) => e.id)).toEqual(module1);
+    expect(ecrans.some((e) => e.module === 2)).toBe(true);
+  });
+
+  it("un relais refusé met la tâche en échec avec la marche à suivre ; sans effet sur une autre tâche", async () => {
+    const lancement = await lancer();
+    await relaisInterrompu(concepteur, elearningId, "2000-01-01T00:00:00.000Z", "storyboard", "réponse 401");
+    expect((await chargerElearning(concepteur, elearningId))!.e.generation).toMatchObject({ statut: "en_cours" });
+    await relaisInterrompu(concepteur, elearningId, lancement, "storyboard", "réponse 401");
+    const g = (await chargerElearning(concepteur, elearningId))!.e.generation!;
+    expect(g).toMatchObject({ statut: "echec", debut: lancement });
+    expect(g.message).toContain("Reprendre la rédaction");
+    expect(g.message).toContain("401");
   });
 
   it("un échec de l'IA est enregistré (et notifié), sans relais", async () => {

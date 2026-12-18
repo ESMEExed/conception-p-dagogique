@@ -145,8 +145,20 @@ test("storyboard : scénario, écrans, couverture, correction, point vérifié, 
   const { data: e } = await service.from("elearnings").select("objectifs").eq("id", elearningId).single();
   const seq = lignes!.filter((l) => l.decision === "elearning").map((l) => l.ordre).sort((a, b) => a - b);
   const sb = storyboardSimule(seq, e!.objectifs.length);
-  await service.from("elearnings").update({ storyboard: { ...sb.scenario, lancement: "simule", ecrits: 2, modele: "simule" } }).eq("id", elearningId);
-  await service.from("elearning_ecrans").insert(sb.ecrans.flatMap((liste, i) => lignesEcrans(i + 1, liste).map((l) => ({ ...l, elearning_id: elearningId }))));
+  // D'abord une rédaction interrompue après le module 1 (relais refusé) : elle se reprend sans tout refaire
+  await service.from("elearnings").update({
+    storyboard: { ...sb.scenario, lancement: "simule", ecrits: 1, modele: "simule" },
+    generation: { tache: "storyboard", libelle: "Rédaction du storyboard", statut: "echec", debut: "simule", fin: new Date().toISOString(), message: "Rédaction interrompue entre deux étapes (réponse 401) : cliquez sur « Reprendre la rédaction » : les modules déjà écrits sont gardés." },
+  }).eq("id", elearningId);
+  await service.from("elearning_ecrans").insert(lignesEcrans(1, sb.ecrans[0]).map((l) => ({ ...l, elearning_id: elearningId })));
+  await page.reload();
+  await expect(page.getByRole("alert").filter({ hasText: "Rédaction incomplète : 1 module(s) sur 2 ont leurs écrans." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reprendre la rédaction (modules 2 à 2)" })).toBeVisible();
+  await page.getByRole("alert").filter({ hasText: "Rédaction incomplète" }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "docs/captures/elearning-storyboard-reprise.png", animations: "disabled" });
+
+  await service.from("elearnings").update({ storyboard: { ...sb.scenario, lancement: "simule", ecrits: 2, modele: "simule" }, generation: null }).eq("id", elearningId);
+  await service.from("elearning_ecrans").insert(lignesEcrans(2, sb.ecrans[1]).map((l) => ({ ...l, elearning_id: elearningId })));
 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Fil rouge : Le marché de la métropole (cas fictif)" })).toBeVisible();

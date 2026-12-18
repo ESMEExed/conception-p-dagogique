@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { supabaseServeur } from "@/lib/supabase/server";
 import { messageErreurIA } from "@/lib/ia/client";
 import { modeles } from "@/lib/programmes";
-import { ErreurElearning } from "./donnees";
+import { ErreurElearning, relaisInterrompu } from "./donnees";
 import { genererEcransModule, genererScenario } from "./ia";
 import { poursuivreStoryboard } from "./redaction-storyboard";
 
@@ -31,7 +31,8 @@ export async function storyboardEnArrierePlan(id: string, lancement: string) {
         messageErreur: (e) => (e instanceof ErreurElearning ? e.message : messageErreurIA(e)),
       });
       if (reste) {
-        await fetch(`${origine}/api/elearning/${id}/storyboard/poursuivre?lancement=${encodeURIComponent(lancement)}`, { method: "POST", headers: { cookie } });
+        const r = await fetch(`${origine}/api/elearning/${id}/storyboard/poursuivre?lancement=${encodeURIComponent(lancement)}`, { method: "POST", headers: { cookie } }).catch(() => null);
+        if (!r?.ok) await relaisInterrompu(supabase, id, lancement, "storyboard", r ? `réponse ${r.status}` : "serveur injoignable");
       }
     } catch (e) {
       console.error("Storyboard e-learning (relais) :", e);

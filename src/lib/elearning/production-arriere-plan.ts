@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { supabaseServeur } from "@/lib/supabase/server";
 import { messageErreurIA } from "@/lib/ia/client";
 import { modeles } from "@/lib/programmes";
-import { ErreurElearning } from "./donnees";
+import { ErreurElearning, relaisInterrompu } from "./donnees";
 import { genererActivitesModule } from "./ia";
 import { poursuivreProduction } from "./redaction-production";
 
@@ -30,7 +30,8 @@ export async function productionEnArrierePlan(id: string, lancement: string) {
         messageErreur: (e) => (e instanceof ErreurElearning ? e.message : messageErreurIA(e)),
       });
       if (reste) {
-        await fetch(`${origine}/api/elearning/${id}/production/poursuivre?lancement=${encodeURIComponent(lancement)}`, { method: "POST", headers: { cookie } });
+        const r = await fetch(`${origine}/api/elearning/${id}/production/poursuivre?lancement=${encodeURIComponent(lancement)}`, { method: "POST", headers: { cookie } }).catch(() => null);
+        if (!r?.ok) await relaisInterrompu(supabase, id, lancement, "production", r ? `réponse ${r.status}` : "serveur injoignable");
       }
     } catch (e) {
       console.error("Production e-learning (relais) :", e);
