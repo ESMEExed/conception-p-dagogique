@@ -4,7 +4,8 @@ import { chargerControle } from "@/lib/elearning/controle";
 import { tacheEnCours } from "@/lib/elearning/donnees";
 import { LIBELLES_RUBRIQUE, bloquantsQualite, parRubrique, verifierContrastes, type PointQualite } from "@/lib/elearning/qualite";
 import { LIBELLES_PILIER, LIBELLES_PRINCIPE, LIBELLES_VERDICT, type Relecture } from "@/lib/elearning/relecture";
-import { LIMITE_SUSPEND_12, controlesExport, coursDuModule, tailleMaxSuspend } from "@/lib/elearning/scorm";
+import { LIMITE_SUSPEND_12, LIMITE_SUSPEND_2004, controlesExport, coursDuModule, tailleMaxSuspend, type VersionScorm } from "@/lib/elearning/scorm";
+import { DOCUMENTS, LIBELLES_DOCUMENT } from "@/lib/elearning/documents";
 import { fichiersMedias } from "@/lib/elearning/medias";
 import { identifiantEcran } from "@/lib/elearning/storyboard";
 import { iaConfiguree } from "@/lib/ia/client";
@@ -37,7 +38,12 @@ export default async function PageControle({ params }: PageProps<"/elearning/[id
   // eslint-disable-next-line react-hooks/purity -- instant de rendu côté serveur
   const occupe = tacheEnCours(e.generation, Date.now());
   const lienEcran = (p: PointQualite) => (p.ecran ? `/elearning/${id}/production?ecran=${p.ecran.id}` : null);
-  const lienScorm = (n?: number) => `/api/elearning/${id}/scorm${n ? `?module=${n}` : ""}`;
+  const lienScorm = (n?: number, v: VersionScorm = "12") => {
+    const q = new URLSearchParams({ ...(v === "2004" ? { version: v } : {}), ...(n ? { module: String(n) } : {}) }).toString();
+    return `/api/elearning/${id}/scorm${q ? `?${q}` : ""}`;
+  };
+  const produits = ecrans.filter((x) => x.activite).length;
+  const assistanceComplete = Boolean(e.assistance.technique?.trim() && e.assistance.pedagogique?.trim() && e.assistance.delai?.trim());
   const contrastes = verifierContrastes();
   const medias = fichiersMedias(cours);
   const minutesMedias = ecrans.reduce((n, x) => n + (x.contenu.duree_media_min || 0), 0);
@@ -192,14 +198,18 @@ export default async function PageControle({ params }: PageProps<"/elearning/[id
       </Carte>
 
       {/* ---------------------------------------------------------------- export */}
-      <Carte>
-        <h2 className="text-lg font-extrabold">Export SCORM 1.2</h2>
+      <Carte className="mb-6">
+        <h2 className="text-lg font-extrabold">Export SCORM</h2>
         <p className="mt-1 text-sm text-texte">
           Un fichier ZIP à déposer tel quel sur la plateforme (Moodle, 360Learning, Rise, SCORM Cloud…) : le manifeste
           <code className="mx-1 rounded bg-gris/40 px-1">imsmanifest.xml</code> est à la racine ; police, logo, lecteur et médias déposés
           sont inclus, sans aucun appel réseau. La plateforme reçoit progression, score, statut, temps passé et résultat de chaque activité
-          notée ; jamais les réponses libres. Progression enregistrée au plus : {tailleMaxSuspend(cours)} / {LIMITE_SUSPEND_12} caractères.
+          notée ; jamais les réponses libres.
         </p>
+        <ul className="mt-2 list-disc pl-5 text-sm text-texte">
+          <li><strong>SCORM 1.2</strong> : reconnu par toutes les plateformes, à choisir par défaut. Progression enregistrée au plus : {tailleMaxSuspend(cours)} / {LIMITE_SUSPEND_12} caractères.</li>
+          <li><strong>SCORM 2004 (3e édition)</strong> : achèvement et réussite séparés, mesure de progression ; si la plateforme le gère bien. Limite : {LIMITE_SUSPEND_2004} caractères.</li>
+        </ul>
         {!equipe ? (
           <p className="mt-2 text-sm text-texte">Seuls l’administration et les concepteurs exportent un e-learning.</p>
         ) : !valide ? (
@@ -208,16 +218,23 @@ export default async function PageControle({ params }: PageProps<"/elearning/[id
           <>
             <div className="mt-3 flex flex-wrap gap-3">
               <a href={lienScorm()} className={boutonPrincipal} download>Tout le module (SCORM 1.2)</a>
+              <a href={lienScorm(undefined, "2004")} className={boutonSecondaire} download>Tout le module (SCORM 2004)</a>
             </div>
             {cours.modules.length > 1 && (
               <>
                 <p className="mt-4 text-sm text-texte">Ou un paquet par module (chaque module suivi séparément par la plateforme) :</p>
-                <ul className="mt-2 flex flex-wrap gap-2">
+                <ul className="mt-2 space-y-1.5">
                   {cours.modules.map((m, i) => {
                     const seul = controlesExport(coursDuModule(cours, i + 1)).some((c) => c.niveau === "bloquant");
                     return (
-                      <li key={i}>
-                        {seul ? <span className="text-sm text-texte">Module {i + 1} : bloqué</span> : <a href={lienScorm(i + 1)} className={`${boutonSecondaire} inline-block text-sm`} download>Module {i + 1} · {m.titre}</a>}
+                      <li key={i} className="flex flex-wrap items-center gap-2 text-sm">
+                        <span className="font-semibold">Module {i + 1} · {m.titre}</span>
+                        {seul ? <span className="text-texte">bloqué</span> : (
+                          <>
+                            <a href={lienScorm(i + 1)} className="text-bleu underline" download aria-label={`Module ${i + 1} en SCORM 1.2`}>SCORM 1.2</a>
+                            <a href={lienScorm(i + 1, "2004")} className="text-bleu underline" download aria-label={`Module ${i + 1} en SCORM 2004`}>SCORM 2004</a>
+                          </>
+                        )}
                       </li>
                     );
                   })}
@@ -227,10 +244,32 @@ export default async function PageControle({ params }: PageProps<"/elearning/[id
           </>
         )}
         <p className="mt-4 text-xs text-texte">
-          SCORM 2004 (3e édition), export des questions pour Queoval, capsules d’ancrage, fiche d’information à distance, storyboard Word et
-          guide de mise en ligne arrivent avec la prochaine livraison. Le paquet est vérifié automatiquement dans une plateforme simulée ;
-          son essai sur SCORM Cloud et sur Moodle reste à faire.
+          Les deux paquets sont vérifiés automatiquement dans une plateforme simulée ; leur essai sur SCORM Cloud et sur Moodle reste à
+          faire (voir le guide de mise en ligne).
         </p>
+      </Carte>
+
+      {/* ---------------------------------------------------------------- documents */}
+      <Carte>
+        <h2 className="text-lg font-extrabold">Documents d’accompagnement</h2>
+        <p className="mt-1 text-sm text-texte">Construits à partir du storyboard et des activités, sans IA : rien n’est inventé. Chaque téléchargement est journalisé.</p>
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+          {DOCUMENTS.map((doc) => {
+            const l = LIBELLES_DOCUMENT[doc];
+            const manque = doc === "fiche-distance" && !assistanceComplete ? "Renseignez d’abord l’assistance (carte ci-dessus)."
+              : (doc === "ancrage" || doc === "queoval") && !produits ? "Disponible une fois les activités produites."
+              : null;
+            return (
+              <li key={doc} className="rounded-xl bg-white p-3 text-sm">
+                <p className="font-bold">{l.titre} <span className="font-normal text-texte">({l.format})</span></p>
+                <p className="mt-0.5 text-texte">{l.aide}</p>
+                {manque
+                  ? <p className="mt-2 font-semibold text-framboise-fonce">{manque}</p>
+                  : <a href={`/api/elearning/${id}/documents/${doc}`} className={`${boutonSecondaire} mt-2 inline-block`} download>Télécharger</a>}
+              </li>
+            );
+          })}
+        </ul>
       </Carte>
     </>
   );

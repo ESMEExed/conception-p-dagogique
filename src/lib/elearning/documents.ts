@@ -16,6 +16,19 @@ import { LIBELLES_VERSION, limiteSuspend, type VersionScorm } from "./scorm";
 
 export class ErreurDocument extends Error {}
 
+/** Documents téléchargeables à l'étape « Contrôle et export ». */
+export const DOCUMENTS = ["storyboard", "fiche-distance", "guide", "ancrage", "queoval"] as const;
+export type DocumentElearning = (typeof DOCUMENTS)[number];
+
+export const LIBELLES_DOCUMENT: Record<DocumentElearning, { titre: string; format: "Word" | "Excel"; aide: string }> = {
+  storyboard: { titre: "Storyboard", format: "Word", aide: "Scénario, couverture des objectifs et chaque écran, pour relecture hors de l’outil." },
+  "fiche-distance": { titre: "Fiche d’information à distance", format: "Word", aide: "Article D. 6313-3-1 : assistance, activités et durées, évaluations. À remettre avant l’entrée en formation." },
+  guide: { titre: "Guide de mise en ligne", format: "Word", aide: "Réglages de Moodle et des autres plateformes, essais à faire avant d’ouvrir aux apprenants." },
+  ancrage: { titre: "Capsules d’ancrage J+3, J+10, J+30", format: "Word", aide: "Trois rappels espacés après le module, à envoyer par courriel ou à publier." },
+  queoval: { titre: "Questions pour Queoval", format: "Excel", aide: "Questions à choix des activités, si l’évaluation se fait sur Queoval plutôt que dans le paquet." },
+};
+
+
 /** Un écran tel que les documents le lisent : contenu du storyboard et activité produite. */
 export type EcranDocument = { module: number; ordre: number; contenu: ContenuEcran; activite: unknown };
 

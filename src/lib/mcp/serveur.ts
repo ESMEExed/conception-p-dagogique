@@ -9,10 +9,11 @@ import { LISTE_FLUX } from "@/lib/veille/regles";
 import type { Identite } from "./jetons";
 import { addIdee, createProgrammeFromTable, ErreurOutil, getProgramme, listProgrammes, searchVeille } from "./outils";
 import { enregistrerPartieLivrable, lireDeroule, lireRubriques, modifierDeroule, modifierRubriqueFiche, preparerRedaction } from "./redaction";
+import { checkElearningQuality, createElearningFromProgramme, getElearning, updateElearningScreen } from "./elearning";
 import { MODES_SOURCE } from "@/lib/livrables/modes";
 import { SECTIONS } from "@/lib/fiche/schema";
 
-export const VERSION_SERVEUR = "1.1.0";
+export const VERSION_SERVEUR = "1.2.0";
 const STATUTS = ["brouillon", "revue_formateur", "valide_pedagogie", "publie"] as const;
 const CODES_DISPOSITIFS = DISPOSITIFS.map(([c]) => c) as [string, ...string[]];
 
@@ -46,6 +47,9 @@ export function creerServeurMcp(supabase: SupabaseClient, identite: Identite): M
         "Rédaction avec l’abonnement Claude : pour rédiger un support de cours, une fiche mémo ou des exercices, appelez preparer_redaction_livrable, " +
         "rédigez chaque partie dans la conversation en suivant les règles et la consigne renvoyées, puis enregistrez-la avec enregistrer_partie_livrable ; " +
         "Forge fabrique ensuite les fichiers au graphisme ESME. Pour la fiche : lire_rubriques_fiche puis modifier_rubrique_fiche ; pour le déroulé : lire_deroule puis modifier_deroule. " +
+        "E-learning (si le module est ouvert à ce compte) : create_elearning_from_programme crée la déclinaison e-learning d’une formation qui a un vrai déroulé ; " +
+        "get_elearning lit un module (ajoutez module ou ecran pour le contenu complet) ; update_elearning_screen corrige un écran ; check_elearning_quality liste les points bloquants. " +
+        "La rédaction IA, la validation et l’export SCORM se font dans Forge. " +
         "Montrez à l’utilisateur ce que vous allez enregistrer quand il le demande.",
     },
   );
@@ -264,6 +268,71 @@ export function creerServeurMcp(supabase: SupabaseClient, identite: Identite): M
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     (args) => executer(() => modifierRubriqueFiche(supabase, args)),
+  );
+
+  serveur.registerTool(
+    "create_elearning_from_programme",
+    {
+      title: "Créer l’e-learning d’une formation",
+      description:
+        "Crée la déclinaison e-learning d’une formation à partir de son déroulé pédagogique (modifié par l’équipe ou issu de la conception guidée ; le déroulé de départ ne suffit pas). " +
+        "Intitulé, objectifs et déroulé sont copiés tels quels : la formation n’est pas modifiée. Renvoie l’identifiant et le lien du module, à l’étape « Cadrage ».",
+      inputSchema: {
+        id: z.string().uuid().optional().describe("Identifiant du programme"),
+        ref: z.string().max(20).optional().describe("Référence catalogue, ex. « IA 200 »"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    (args) => executer(() => createElearningFromProgramme(supabase, identite, args)),
+  );
+
+  serveur.registerTool(
+    "get_elearning",
+    {
+      title: "Lire un module e-learning",
+      description:
+        "Renvoie un module e-learning : cadrage, étape, validations, scénario (fil rouge, modules, évaluation, ancrage), durée calculée et la liste des écrans (identifiant M1-E1, titre, activité, évaluation, durée). " +
+        "Avec « module » (numéro) ou « ecran » (M3-E2 ou identifiant), renvoie aussi le contenu complet de ces écrans et leur activité jouable, au format attendu par update_elearning_screen.",
+      inputSchema: {
+        id: z.string().uuid().describe("Identifiant du module e-learning"),
+        module: z.number().int().min(1).max(50).optional().describe("Numéro de module : ses écrans en entier"),
+        ecran: z.string().max(40).optional().describe("Un écran : identifiant M3-E2 ou id"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (args) => executer(() => getElearning(supabase, identite, args)),
+  );
+
+  serveur.registerTool(
+    "update_elearning_screen",
+    {
+      title: "Corriger un écran e-learning",
+      description:
+        "Corrige un écran d’un module e-learning. « contenu » : champs du storyboard à remplacer (titre, intention, contenu, reponses, evaluation, type_activite, mouvement, objectif, sequence, medias, duree_media_min, branchements, sources), fusionnés avec l’existant ; " +
+        "une fois le storyboard validé, seuls titre, evaluation et contenu restent modifiables. « activite » : l’activité jouable complète (même format que get_elearning), une fois le storyboard validé. " +
+        "L’écran passe « corrigé à la main » (l’IA ne le remplacera plus) ; la validation du contrôle qualité est retirée.",
+      inputSchema: {
+        id: z.string().uuid().describe("Identifiant du module e-learning"),
+        ecran: z.string().min(1).max(40).describe("Écran : identifiant M3-E2 ou id"),
+        contenu: z.record(z.string(), z.unknown()).optional().describe("Champs du storyboard à remplacer"),
+        activite: z.record(z.string(), z.unknown()).optional().describe("Activité jouable complète, avec son champ « genre »"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    (args) => executer(() => updateElearningScreen(supabase, identite, args)),
+  );
+
+  serveur.registerTool(
+    "check_elearning_quality",
+    {
+      title: "Contrôler la qualité d’un module e-learning",
+      description:
+        "Lance les contrôles automatiques d’un module e-learning (couverture des objectifs, évaluation, durées, activités, accessibilité, SCORM, points à vérifier) et renvoie les points bloquants et à savoir, par rubrique, avec l’écran concerné. " +
+        "Ne valide rien : la validation et l’export se font dans Forge.",
+      inputSchema: { id: z.string().uuid().describe("Identifiant du module e-learning") },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (args) => executer(() => checkElearningQuality(supabase, identite, args)),
   );
 
   return serveur;
