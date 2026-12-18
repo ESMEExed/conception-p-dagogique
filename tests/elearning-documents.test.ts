@@ -7,7 +7,7 @@ import { controlesStoryboard, lignesEcrans, verifierScenario, type ContenuEcran,
 import {
   DOCUMENTS, ErreurDocument, capsulesAncrage, feuillesQueoval, ficheDistance, guideMiseEnLigne, questionsDesEcrans, type EcranDocument,
 } from "@/lib/elearning/documents";
-import { METHODE_PRODUCTION, messageEcransModule } from "@/lib/elearning/prompts";
+import { METHODE_PRODUCTION, messageEcransModule, systemeElearning } from "@/lib/elearning/prompts";
 import { ACTIVITES, activitesSimulees } from "./fixtures/activites";
 import { storyboardSimule } from "./fixtures/storyboard";
 
@@ -62,10 +62,25 @@ describe("partie de cours et schémas", () => {
 });
 
 describe("cours d'abord : consignes et contrôles du storyboard", () => {
-  it("les consignes de rédaction mettent le cours avant les exercices", () => {
-    expect(messageEcransModule(1, 3, false)).toMatch(/accroche, puis 2 à 4 écrans de cours/);
-    expect(messageEcransModule(1, 3, false)).toMatch(/Aucun exercice noté avant le cours/);
+  it("plan classique : objectifs, cours, vérification, synthèse ; ni histoire inventée, ni pari", () => {
+    const m = messageEcransModule(1, 3, false);
+    expect(m).toMatch(/Objectifs du module/);
+    expect(m).toMatch(/3 à 5 écrans de cours/);
+    expect(m).toMatch(/vérification.*sur ce que le cours vient d’expliquer/);
+    expect(m).toMatch(/Synthèse : à retenir/);
+    expect(m).toMatch(/Pas d’entreprise ni de personnage inventés, pas de pari, pas de positionnement/);
+    expect(m).not.toMatch(/évaluation finale/);
+    expect(messageEcransModule(3, 3, true)).toMatch(/dernier module.*évaluation finale/);
     expect(METHODE_PRODUCTION).toMatch(/- cours : /);
+    expect(METHODE_PRODUCTION).toMatch(/- objectifs du module \(forme information\)/);
+    expect(METHODE_PRODUCTION).toMatch(/- synthèse « à retenir » \(forme information\)/);
+  });
+
+  it("les consignes de base ne demandent plus d'agir avant d'expliquer ni de fil rouge inventé", () => {
+    const sys = systemeElearning("Signature").map((b) => b.text).join("\n");
+    expect(sys).not.toMatch(/agir avant d.expliquer|agit avant qu/);
+    expect(sys).toMatch(/Poser une question sur une notion qui n'a pas encore été expliquée/);
+    expect(sys).toMatch(/sans entreprise ni personnage inventés/);
   });
 
   const LIGNES = [{ ordre: 1, decision: "elearning" as const }, { ordre: 2, decision: "elearning" as const }, { ordre: 4, decision: "elearning" as const }];
@@ -80,6 +95,24 @@ describe("cours d'abord : consignes et contrôles du storyboard", () => {
     const m = controler(avecCours);
     expect(m).not.toContain("Module 1 : aucun écran de cours (type « Partie de cours »).");
     expect(m.find((x) => x.startsWith("Module 1 : exercice noté avant le cours"))).toMatch(/M1-E2/);
+  });
+
+  it("module au plan classique (objectifs, cours, vérification, synthèse) : aucune alerte de plan", () => {
+    const texte = Array.from({ length: 180 }, (_, i) => `mot${i}`).join(" ");
+    const plan: [ContenuEcran["type_activite"], ContenuEcran["mouvement"], ContenuEcran["evaluation"]][] = [
+      ["objectifs_module", "objectifs", "aucune"], ["cours", "cours", "aucune"], ["cours", "cours", "aucune"], ["cours", "cours", "aucune"],
+      ["qcm", "verification", "formative"], ["synthese_a_retenir", "synthese", "aucune"],
+    ];
+    const m1 = tous.filter((e) => e.module === 1)[0];
+    const classique: Ecran[] = [
+      ...plan.map(([t, mv, ev], k) => ({ ...m1, id: `c${k}`, ordre: k + 1, contenu: { ...m1.contenu, type_activite: t, mouvement: mv, evaluation: ev, contenu: t === "cours" ? texte : "Court texte.", reponses: ev === "aucune" ? "" : "Choix et feedbacks." } })),
+      ...tous.filter((e) => e.module !== 1),
+    ];
+    const m = controler(classique).filter((x) => x.startsWith("Module 1 :") && !/minutes attendues/.test(x));
+    expect(m).toEqual([]);
+    // Sans question de vérification : alerte
+    const sansQuestion = classique.map((e) => (e.id === "c4" ? { ...e, contenu: { ...e.contenu, evaluation: "aucune" as const } } : e));
+    expect(controler(sansQuestion)).toContain("Module 1 : aucune question de vérification après le cours.");
   });
 
   it("un écran de cours attend 150 à 250 mots, sans alerte « 80 mots »", () => {

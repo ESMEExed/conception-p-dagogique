@@ -168,9 +168,6 @@ export function controlesQualite(args: {
     if (ouverts.length) ajouter("bloquant", "exactitude", `${id} : ${ouverts.length} point(s) « à vérifier » à lever par une personne (${ouverts.map((p) => `« ${p.texte} »`).join(", ")}).`, e);
     if (!e.contenu.sources.length && FAIT_A_SOURCER.test(tout)) ajouter("avertissement", "exactitude", `${id} : chiffre, norme ou texte cité sans source.`, e);
   }
-  if (args.filRouge?.situation && !/fictif|fictive|inventé|imaginaire/i.test(`${args.filRouge.titre} ${args.filRouge.situation}`)) {
-    ajouter("avertissement", "exactitude", "Le fil rouge n’est pas signalé comme fictif : si le cas est inventé, dites-le.");
-  }
 
   /* Accessibilité du lecteur : contrastes */
   for (const p of verifierContrastes()) {

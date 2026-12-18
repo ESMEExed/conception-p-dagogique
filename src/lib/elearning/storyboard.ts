@@ -12,15 +12,17 @@ import { TYPES_ACTIVITE, duree, type LigneTransposition, type ObjectifDistanceIA
 /* ------------------------------------------------------------------ vocabulaire */
 
 /**
- * Le mouvement d'un module : accroche, cours, entraînement guidé, mise en situation, recul et
- * transfert. « Première tentative » et « éclairage » restent lisibles pour les storyboards écrits
- * avant que le cours passe en premier.
+ * Le mouvement d'un module, plan classique : objectifs, cours, vérification, synthèse.
+ * Les autres valeurs restent lisibles pour les storyboards écrits avant ce plan.
  */
-export const MOUVEMENTS = ["accroche", "cours", "premiere_tentative", "eclairage", "entrainement_guide", "mise_en_situation", "recul_transfert"] as const;
+export const MOUVEMENTS = ["objectifs", "cours", "verification", "synthese", "accroche", "premiere_tentative", "eclairage", "entrainement_guide", "mise_en_situation", "recul_transfert"] as const;
 export type Mouvement = (typeof MOUVEMENTS)[number];
 export const LIBELLES_MOUVEMENT: Record<Mouvement, string> = {
-  accroche: "Accroche",
+  objectifs: "Objectifs du module",
   cours: "Cours",
+  verification: "Vérification",
+  synthese: "Synthèse",
+  accroche: "Accroche",
   premiere_tentative: "Première tentative",
   eclairage: "Éclairage",
   entrainement_guide: "Entraînement guidé",
@@ -37,15 +39,17 @@ export const LIBELLES_EVALUATION: Record<Evaluation, string> = {
   finale: "Évaluation finale",
 };
 
-/** Activités qui terminent un module sur une production ou une décision. */
-const FINS_DE_MODULE: readonly TypeActivite[] = ["production_autoevaluation", "recul_synthese", "cas_decisions", "scenario_embranchements"];
+/** Activités qui terminent un module : la synthèse (ou, dans les anciens storyboards, une production ou une décision). */
+const FINS_DE_MODULE: readonly TypeActivite[] = ["synthese_a_retenir", "production_autoevaluation", "recul_synthese", "cas_decisions", "scenario_embranchements"];
 
 /**
  * Temps d'activité par écran, en minutes, en plus de la lecture : manipuler, réfléchir, choisir.
  * Repères prudents, ajustables ensuite écran par écran (durée des médias en plus).
  */
 export const TEMPS_ACTIVITE: Record<TypeActivite, number> = {
+  objectifs_module: 0.5,
   cours: 1,
+  synthese_a_retenir: 1,
   situation_pari: 1.5,
   apport_explorable: 1,
   demonstration_a_refaire: 4,
@@ -75,8 +79,8 @@ export const ModuleScenarioIA = z.object({
   objectifs: z.array(z.number().int()).describe("Numéros des objectifs pédagogiques de la fiche travaillés dans ce module (1, 2…)"),
   sequences: z.array(z.number().int()).describe("Numéros des séquences du déroulé couvertes (S1 = 1…), uniquement des séquences décidées « elearning »"),
   duree_visee_min: z.number().int().min(5).max(30).describe("Entre 10 et 20 minutes"),
-  rappel_actif: z.string().describe("Rappel actif du module précédent (question à se remémorer) ; chaîne vide pour le premier module"),
-  production: z.string().describe("Ce que l’apprenant produit ou décide à la fin du module, et qu’il garde"),
+  rappel_actif: z.string().describe("Chaîne vide (plan classique : pas d’écran de rappel)"),
+  production: z.string().describe("Ce que l’apprenant garde à la fin du module : la synthèse « À retenir » (préciser son contenu en une phrase)"),
   intention: z.string().describe("Le déroulé du module en deux ou trois phrases, du point de vue de l’apprenant"),
 });
 export type ModuleScenarioIA = z.infer<typeof ModuleScenarioIA>;
@@ -84,7 +88,7 @@ export type ModuleScenarioIA = z.infer<typeof ModuleScenarioIA>;
 export const ScenarioIA = z.object({
   fil_rouge: z.object({
     titre: z.string(),
-    situation: z.string().describe("Le contexte professionnel qui avance de module en module (entreprise, personnage, enjeu). Un cas inventé est signalé comme fictif."),
+    situation: z.string().describe("Fil conducteur du parcours : en deux phrases, à qui il s’adresse et ce qu’il permet de faire dans le métier. Pas d’entreprise ni de personnage inventés."),
   }),
   modules: z.array(ModuleScenarioIA),
   evaluation: z.object({
@@ -322,10 +326,12 @@ export function controlesStoryboard(args: {
         res.push({ niveau: "avertissement", message: `Module ${n} : trois écrans de suite du même type d’activité (${identifiantEcran(ecr[k - 2])} à ${identifiantEcran(ecr[k])}).` });
       }
     }
-    if (!FINS_DE_MODULE.includes(ecr[ecr.length - 1].contenu.type_activite)) {
-      res.push({ niveau: "avertissement", message: `Module ${n} : ne se termine pas sur une production ou une décision.` });
+    if (premierCours >= 0 && !ecr.slice(premierCours).some((e) => e.contenu.evaluation === "formative" || e.contenu.evaluation === "finale")) {
+      res.push({ niveau: "avertissement", message: `Module ${n} : aucune question de vérification après le cours.` });
     }
-    if (n > 1 && !m.rappel_actif.trim()) res.push({ niveau: "avertissement", message: `Module ${n} : pas de rappel actif du module précédent.` });
+    if (!FINS_DE_MODULE.includes(ecr[ecr.length - 1].contenu.type_activite)) {
+      res.push({ niveau: "avertissement", message: `Module ${n} : ne se termine pas par une synthèse « À retenir ».` });
+    }
   });
   if (args.dureeVisee && Math.abs(d.total - args.dureeVisee) > args.dureeVisee * 0.2) {
     res.push({

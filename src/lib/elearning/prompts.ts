@@ -26,18 +26,20 @@ Pour chaque séquence, demande-toi :
    Si oui, dis-le et ne la transpose pas artificiellement.
 
 PRINCIPES
-- Faire agir avant d'expliquer, puis faire analyser l'action.
-- Maîtrise : contenu exact et vocabulaire du métier.
-- Terrain : contexte, documents et contraintes crédibles pour ce public.
-- Opérationnalité : chaque module laisse un outil utilisable dès le lendemain.
-- Chaque choix de l'apprenant a une conséquence et un feedback qui explique.
+- Un module e-learning est d'abord un cours : on explique clairement, puis on vérifie
+  que c'est compris, puis on résume. L'apprenant doit pouvoir apprendre seul, en lisant.
+- Maîtrise : contenu exact, complet et vocabulaire du métier.
+- Terrain : des exemples concrets tirés des situations réelles de ce public.
+- Opérationnalité : l'apprenant repart avec ce qu'il doit retenir et appliquer.
+- Chaque réponse de l'apprenant a un feedback qui explique pourquoi.
 - Phrases courtes, ton direct et respectueux, vouvoiement.
 
 INTERDITS
 - Reformuler l'intitulé ou les objectifs pédagogiques.
 - Inventer un chiffre, une norme, un texte de loi, une source ou un témoignage.
   Dans le doute, écris « à vérifier ».
-- Les écrans de texte suivis d'un quiz de mémorisation.
+- Poser une question sur une notion qui n'a pas encore été expliquée.
+- Les entreprises, personnages et histoires inventés qui servent de fil rouge.
 - Les feedbacks vides (« Bravo ! », « Mauvaise réponse »).
 - Les distracteurs absurdes, les personnages caricaturaux, le ton scolaire.
 - Le remplissage pour atteindre une durée.
@@ -49,12 +51,10 @@ uniquement le JSON demandé.`;
 
 const SIGNATURE_ELEARNING = `TRADUCTION DE LA SIGNATURE PÉDAGOGIQUE EN E-LEARNING
 - Maîtrise : contenu exact, vocabulaire du métier, raisonnement d’expert expliqué, sources citées.
-- Terrain : un fil rouge dans un contexte professionnel crédible pour ce public (contraintes, documents, interlocuteurs, aléas).
-- Opérationnalité : chaque module produit quelque chose d’utilisable (grille, plan d’action, fiche réflexe, modèle à télécharger).
-- Learning by doing : l’apprenant agit avant qu’on lui explique ; la théorie éclaire ce qu’il vient de faire.
-- Action + analyse : chaque mise en situation est suivie d’un temps de recul.
-- Impact durable : plan d’action personnel et rappels espacés après le module.
-Le côté ludique vient de la façon d’apprendre (défi, enquête, choix à conséquences, droit à l’erreur), jamais de badges ou de points.
+- Terrain : des exemples concrets tirés du métier de ce public, sans entreprise ni personnage inventés.
+- Opérationnalité : chaque module se termine par une synthèse « À retenir » que l’apprenant peut appliquer.
+- Clarté : on explique d’abord, simplement et dans l’ordre ; on vérifie ensuite par des questions courtes sur ce qui vient d’être expliqué.
+- Impact durable : rappels espacés après le module.
 
 HONNÊTETÉ SUR LE COLLECTIF
 Un module SCORM se suit seul. Ne simule jamais un faux échange entre participants. Quand la valeur d’une séquence vient du groupe, propose un temps synchrone (classe virtuelle, forum de la plateforme) ou, à défaut, une confrontation à plusieurs points de vue d’experts.
@@ -230,25 +230,22 @@ const FORMATS_STORYBOARD: Record<FormatElearning, string> = {
   avant_apres: "Avant / après la session : un module court de préparation avant le présentiel, et un module d’ancrage après (rappels, plan d’action).",
 };
 
-const METHODE_STORYBOARD = `MÉTHODE DU STORYBOARD
-- Modules de 10 à 20 minutes, un seul objectif opérationnel chacun.
-- Le module est d’abord un cours : on explique, puis on fait pratiquer. On n’interroge jamais l’apprenant sur une notion qui n’a pas encore été expliquée (seule exception : un positionnement initial au premier module, annoncé comme tel et sans note).
-- Mouvement de chaque module, dans cet ordre :
-  1. accroche : un seul écran court, une situation du métier qui montre l’enjeu (sans question notée) ;
-  2. cours : 2 à 4 écrans de type « cours », chacun de 150 à 250 mots : la notion expliquée clairement, structurée, avec un exemple concret du métier et ce qu’il faut retenir ; un schéma dès qu’une notion s’y prête (processus, cycle, comparaison, hiérarchie, notion centrale) ;
-  3. entraînement guidé : des questions et exercices courts sur ce qui vient d’être expliqué, avec indice et explication ;
-  4. mise en situation : un cas proche du réel qui mobilise le cours ;
-  5. recul et transfert : ce que je garde, ce que je fais demain.
+const METHODE_STORYBOARD = `MÉTHODE DU STORYBOARD : PLAN CLASSIQUE
+- Modules de 10 à 20 minutes, un seul objectif opérationnel chacun, dans un ordre logique (du plus simple au plus complexe).
+- Chaque module suit exactement ce plan, dans cet ordre :
+  1. Objectifs du module (mouvement « objectifs », type « objectifs_module », 1 écran, environ 60 mots, évaluation « aucune ») : ce que l’apprenant saura faire à la fin, et pourquoi c’est utile dans son métier.
+  2. Cours (mouvement « cours », type « cours », 3 à 5 écrans, chacun de 150 à 250 mots, évaluation « aucune ») : une notion par écran, expliquée clairement et dans l’ordre : définition, règle ou méthode, un exemple concret du métier, l’erreur fréquente, ce qu’il faut retenir. Un schéma dès que la notion s’y prête (processus, cycle, comparaison, hiérarchie, notion centrale).
+  3. Vérification (mouvement « verification », type « qcm », 1 ou 2 écrans, évaluation « formative ») : 2 à 4 questions courtes portant uniquement sur ce que le cours vient d’expliquer, avec un feedback qui renvoie à la notion.
+  4. Synthèse (mouvement « synthese », type « synthese_a_retenir », 1 écran, évaluation « aucune ») : les 3 à 5 points clés du module et la phrase à retenir.
+- N’utilise que ces quatre types d’écran. Les activités proposées à la transposition (pari, enquête, scénario…) sont indicatives : traduis-les en cours, exemples et questions de vérification.
+- Pas de fil rouge narratif : ni entreprise, ni personnage, ni histoire inventés. Les exemples sont courts, concrets et tirés du métier du public (« Par exemple, quand un salarié quitte l’entreprise… »).
+- Pas de positionnement initial, pas de pari, pas d’écran de rappel.
 - Les écrans de cours portent le vrai contenu de la formation : définitions, règles, méthodes, chiffres sourcés, erreurs fréquentes. L’apprenant doit pouvoir apprendre en les lisant, sans formateur.
-- Les autres écrans font environ 80 mots ; une action de l’apprenant toutes les 2 à 3 minutes après le cours ; jamais plus de deux exercices du même type à la suite.
-- Images : seuls des schémas dessinés automatiquement (étapes, cycle, comparaison, hiérarchie, notion centrale). Pour un schéma, indique dans « medias » sa forme et ses éléments. Pas de photo ni d’illustration décorative.
-- Un fil rouge qui avance de module en module ; une entreprise inventée est signalée comme fictive.
-- Dès le deuxième module, un rappel actif du module précédent (l’apprenant se remémore avant qu’on lui redise, Dehaene), juste avant le cours.
-- Un feedback par réponse : il explique le raisonnement et la conséquence dans le métier ; distracteurs réalistes (les erreurs que commet vraiment ce public).
+- Questions : distracteurs réalistes (les erreurs que commet vraiment ce public), un feedback par réponse qui explique pourquoi.
+- Images : seuls des schémas dessinés automatiquement. Pour un schéma, indique dans « medias » sa forme et ses éléments. Pas de photo ni d’illustration décorative.
 - Chaque fait (chiffre, norme, texte) a une source ; sinon il est listé « à vérifier ».
-- Une vidéo ou un audio est décrit comme script et découpage à produire : ne jamais laisser croire qu’il existe déjà.
 - Seules les séquences décidées « elearning » ont des écrans ; les autres sont citées comme temps synchrone ou présentiel, sans être simulées.
-- Plan d’évaluation : positionnement (facultatif), évaluations formatives dans les modules après le cours, évaluation finale au niveau de Bloom annoncé par les objectifs.`;
+- Évaluation finale : au dernier module, après sa synthèse, 1 ou 2 écrans « qcm » (évaluation « finale ») qui couvrent tous les objectifs, au niveau de Bloom annoncé.`;
 
 /**
  * Contexte commun aux appels du storyboard : il ne change pas d'un module à l'autre et est mis
@@ -274,9 +271,9 @@ ${METHODE_STORYBOARD}`;
 export function messageScenario(nbObjectifs: number, sequencesElearning: number[]): string {
   return `<demande>
 Écris le scénario d’ensemble du module e-learning (sans encore les écrans) :
-- le fil rouge (titre et situation professionnelle qui avance de module en module) ;
-- les modules, dans l’ordre : titre, un objectif opérationnel, les objectifs de la fiche travaillés (numéros 1 à ${nbObjectifs}), les séquences couvertes, la durée visée (10 à 20 minutes), le rappel actif du module précédent (vide pour le premier), la production finale, et le déroulé du module en deux ou trois phrases ;
-- le plan d’évaluation (positionnement, évaluation finale) ;
+- le fil conducteur (titre du parcours, et en deux phrases à qui il s’adresse et ce qu’il permet de faire ; sans entreprise ni personnage inventés) ;
+- les modules, dans l’ordre logique : titre, un objectif opérationnel, les objectifs de la fiche travaillés (numéros 1 à ${nbObjectifs}), les séquences couvertes, la durée visée (10 à 20 minutes), le rappel actif (chaîne vide), ce que l’apprenant garde (la synthèse « À retenir », en une phrase), et les notions expliquées dans le cours du module, en deux ou trois phrases ;
+- le plan d’évaluation (positionnement : chaîne vide ; évaluation finale) ;
 - l’ancrage après le module (rappels espacés).
 Chaque séquence décidée « elearning » (${sequencesElearning.map((o) => `S${o}`).join(", ") || "aucune"}) est couverte par un module ; n’en ajoute aucune autre.
 La somme des durées suit ce que les écrans demanderont réellement, pas la durée du présentiel.
@@ -291,7 +288,7 @@ Rappel actif : ${m.rappel_actif || "—"}
 Production : ${m.production}
 Déroulé : ${m.intention}`).join("\n\n");
   return `<scenario>
-Fil rouge : ${s.fil_rouge?.titre ?? ""} — ${s.fil_rouge?.situation ?? ""}
+Fil conducteur : ${s.fil_rouge?.titre ?? ""} — ${s.fil_rouge?.situation ?? ""}
 
 ${modules}
 
@@ -302,10 +299,13 @@ Positionnement : ${s.evaluation?.positionnement || "aucun"}
 
 export function messageEcransModule(n: number, total: number, finale: boolean): string {
   return `<demande>
-Écris les écrans du module ${n} sur ${total}, et de lui seul, en suivant le scénario et le mouvement du module.
-Le module suit le mouvement : accroche, puis 2 à 4 écrans de cours (type « cours »), puis entraînement guidé, mise en situation, recul et transfert. Aucun exercice noté avant le cours.
-Pour chaque écran : la séquence (numéro S) et l’objectif (numéro) qu’il sert, le mouvement, un titre, l’intention, le type d’activité, le contenu affiché (pour un écran de cours : le texte complet du cours, 150 à 250 mots, avec un exemple concret ; sinon environ 80 mots), les réponses avec distracteurs et le principe de chaque feedback, l’évaluation (aucune, positionnement, formative, finale), le média éventuel avec son alternative textuelle, sa durée, les branchements, les sources et les points à vérifier.
-Le module se termine sur une production ou une décision de l’apprenant.${n > 1 ? "\nAvant le cours, un écran fait le rappel actif du module précédent." : ""}${finale ? "\nC’est le dernier module : il contient l’évaluation finale prévue au plan d’évaluation." : ""}
+Écris les écrans du module ${n} sur ${total}, et de lui seul, selon le plan classique :
+1. un écran « Objectifs du module » ;
+2. 3 à 5 écrans de cours (type « cours », 150 à 250 mots chacun, une notion par écran, un exemple concret du métier, un schéma quand la notion s’y prête) ;
+3. 1 ou 2 écrans de vérification (type « qcm », évaluation formative) sur ce que le cours vient d’expliquer, et seulement cela ;
+4. un écran « Synthèse : à retenir ».${finale ? "\nC’est le dernier module : après la synthèse, ajoute l’évaluation finale (1 ou 2 écrans « qcm », évaluation finale) qui couvre tous les objectifs." : ""}
+Pas d’entreprise ni de personnage inventés, pas de pari, pas de positionnement, pas de rappel.
+Pour chaque écran : la séquence (numéro S) et l’objectif (numéro) qu’il sert, le mouvement (objectifs, cours, verification ou synthese), un titre clair, l’intention, le type d’activité, le contenu affiché (pour un écran de cours : le texte complet du cours ; sinon environ 60 à 80 mots), les questions avec distracteurs et le principe de chaque feedback, l’évaluation, le schéma éventuel, les sources et les points à vérifier.
 </demande>`;
 }
 
@@ -313,8 +313,10 @@ Le module se termine sur une production ou une décision de l’apprenant.${n > 
 
 export const METHODE_PRODUCTION = `MÉTHODE DE PRODUCTION DES ACTIVITÉS
 Chaque écran du storyboard devient une activité jouable, sous la forme indiquée pour lui :
+- objectifs du module (forme information) : points_cles = ce que l’apprenant saura faire à la fin (2 à 4 phrases courtes commençant par un verbe) ; a_retenir = pourquoi c’est utile dans son métier, en une phrase.
+- synthèse « à retenir » (forme information) : points_cles = les 3 à 5 points essentiels du module, une phrase chacun ; a_retenir = la phrase à retenir.
 - cours : le cours prévu au storyboard, mis en forme pour être lu à l’écran : une introduction d’une ou deux phrases, 2 à 4 parties avec un intertitre et des paragraphes courts, un exemple concret du métier, la phrase à retenir, et 0 ou 1 schéma (schemas) qui résume la notion. Reprends fidèlement le texte du storyboard et développe-le si besoin, sans ajouter de fait non sourcé. Schéma : forme etapes (processus dans l’ordre), cycle, comparaison (2 ou 3 colonnes : « groupe » = nom de la colonne), hierarchie (le premier élément est la racine ; « groupe » = libellé exact du parent, vide pour les enfants directs de la racine) ou central (le premier élément est la notion centrale) ; 3 à 8 éléments, libellés de six mots au plus, détails de vingt mots au plus ; une alternative textuelle.
-- qcm : questions à choix unique ou multiple ; 3 à 5 choix ; distracteurs réalistes (les erreurs que commet vraiment ce public) ; un indice après la première erreur ; une explication complète.
+- qcm : questions à choix unique ou multiple, portant uniquement sur ce que le cours a expliqué ; 3 à 5 choix ; distracteurs réalistes (les erreurs que commet vraiment ce public) ; un indice après la première erreur ; une explication complète.
 - trous : un texte métier avec des trous [1], [2]… dans l’ordre, les réponses acceptées (variantes d’écriture comprises), un indice par trou.
 - branches : scénario à embranchements ; des nœuds (n1, n2…) où un personnage parle ou agit, 2 ou 3 choix par nœud qui mènent à un nœud ou à une fin (f1, f2…) ; aucune impasse ; au moins une fin réussie et une fin qui montre la conséquence d’une erreur ; le parcours est rejouable.
 - decisions : cas à décisions ; un dossier de 2 à 4 documents réalistes (courriel, extrait de cahier des charges, tableau en texte), puis 2 à 4 décisions successives, un seul choix juste par décision.

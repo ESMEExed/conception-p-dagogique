@@ -45,7 +45,7 @@ export async function storyboardVersDocx(d: EnTete & { objectifs: string[]; sb: 
   const modules = d.sb.modules ?? [];
   const corps: (Paragraph | Table)[] = [];
   corps.push(titreRubrique("Scénario d’ensemble", 0));
-  if (d.sb.fil_rouge) corps.push(...champ("Fil rouge", `${d.sb.fil_rouge.titre}. ${d.sb.fil_rouge.situation}`));
+  if (d.sb.fil_rouge) corps.push(...champ("Fil conducteur", `${d.sb.fil_rouge.titre}. ${d.sb.fil_rouge.situation}`));
   corps.push(...champ("Positionnement", d.sb.evaluation?.positionnement || "aucun"));
   corps.push(...champ("Évaluation finale", d.sb.evaluation?.finale ?? ""));
   corps.push(...champ("Ancrage après le module", d.sb.ancrage ?? ""));

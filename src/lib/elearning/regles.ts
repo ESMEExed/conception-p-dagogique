@@ -50,7 +50,9 @@ export const LIBELLES_DECISION: Record<Decision, string> = {
 
 /** Bibliothèque d'activités (section 6), plus les temps synchrones et le présentiel. */
 export const TYPES_ACTIVITE = [
+  "objectifs_module",
   "cours",
+  "synthese_a_retenir",
   "situation_pari",
   "apport_explorable",
   "demonstration_a_refaire",
@@ -73,7 +75,9 @@ export const TYPES_ACTIVITE = [
 ] as const;
 export type TypeActivite = (typeof TYPES_ACTIVITE)[number];
 export const LIBELLES_ACTIVITE: Record<TypeActivite, string> = {
+  objectifs_module: "Objectifs du module",
   cours: "Partie de cours (texte, exemple, schéma)",
+  synthese_a_retenir: "Synthèse : à retenir",
   situation_pari: "Situation déstabilisante ou pari",
   apport_explorable: "Écrans courts et schéma à explorer",
   demonstration_a_refaire: "Démonstration pas à pas, puis à refaire",

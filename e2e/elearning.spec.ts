@@ -161,7 +161,7 @@ test("storyboard : scénario, écrans, couverture, correction, point vérifié, 
   await service.from("elearning_ecrans").insert(lignesEcrans(2, sb.ecrans[1]).map((l) => ({ ...l, elearning_id: elearningId })));
 
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Fil rouge : Le marché de la métropole (cas fictif)" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Fil conducteur : Le marché de la métropole (cas fictif)" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Module 1 · Décider d’y aller ou pas" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Durée calculée" })).toBeVisible();
   const couverture = page.getByRole("table", { name: "Couverture des objectifs" });
@@ -582,6 +582,7 @@ test("éditeur : plan, activité modifiée, graphe, forme, IA avant / après, co
   await ecranSel.getByRole("button", { name: "Accepter" }).click();
   await expect(ecranSel.getByLabel("Question 1 · Indice")).toHaveValue("Pensez à ce que coûte une décision prise sans analyse.");
 
+  await page.waitForLoadState("networkidle"); // la page se rafraîchit après l'acceptation
   // Commentaire sur l'écran, compté dans le plan, puis résolu
   await ecranSel.getByLabel("Votre commentaire sur M1-E1").fill("Le choix 2 manque de nuance.");
   await ecranSel.getByRole("button", { name: "Commenter" }).click();

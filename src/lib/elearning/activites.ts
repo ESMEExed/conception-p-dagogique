@@ -257,7 +257,9 @@ export const LIBELLES_GENRE: Record<Genre, string> = {
 
 /** Formes jouables possibles pour chaque type d'activité du storyboard (la première est la forme attendue). */
 export const GENRES_POSSIBLES: Record<TypeActivite, readonly Genre[]> = {
+  objectifs_module: ["information"],
   cours: ["cours", "information"],
+  synthese_a_retenir: ["information", "synthese"],
   situation_pari: ["qcm"],
   apport_explorable: ["cours", "zones", "information"],
   demonstration_a_refaire: ["demonstration", "tri"],

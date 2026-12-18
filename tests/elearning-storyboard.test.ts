@@ -104,7 +104,7 @@ describe("couverture et contrôles", () => {
     expect(couverture(OBJECTIFS, sans3, bilan)[2]).toMatchObject({ distance: false, temps_synchrone: "Classe virtuelle 1 h" });
   });
 
-  it("avertissements : même activité trois fois, fin sans production, rappel manquant, points ouverts, écart de durée", () => {
+  it("avertissements : même activité trois fois, fin sans synthèse, points ouverts, écart de durée", () => {
     const { modules, ecrans } = base();
     const m1 = ecrans.filter((e) => e.module === 1).map((e) => ({ ...e, contenu: { ...e.contenu, type_activite: "qcm" as const } }));
     const messages = controles(
@@ -113,8 +113,8 @@ describe("couverture et contrôles", () => {
       200,
     ).filter((c) => c.niveau === "avertissement").map((c) => c.message);
     expect(messages).toContain("Module 1 : trois écrans de suite du même type d’activité (M1-E1 à M1-E3).");
-    expect(messages).toContain("Module 1 : ne se termine pas sur une production ou une décision.");
-    expect(messages).toContain("Module 2 : pas de rappel actif du module précédent.");
+    expect(messages).toContain("Module 1 : ne se termine pas par une synthèse « À retenir ».");
+    expect(messages.some((m) => m.includes("rappel actif"))).toBe(false); // plan classique : pas d'écran de rappel
     expect(messages).toContain("1 point(s) « à vérifier » encore ouverts (à lever avant l’export).");
     expect(messages.some((m) => m.startsWith("Durée calculée") && m.includes("sous la durée visée"))).toBe(true);
   });

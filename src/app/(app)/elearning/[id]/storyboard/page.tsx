@@ -59,7 +59,7 @@ export default async function PageStoryboard({ params }: PageProps<"/elearning/[
       {!modules.length ? (
         <Carte className="mb-6">
           <p className="text-texte">
-            Le storyboard n’a pas encore été rédigé. L’IA écrit d’abord le scénario (fil rouge, modules de 10 à 20 minutes, plan d’évaluation),
+            Le storyboard n’a pas encore été rédigé. L’IA écrit d’abord le scénario (fil conducteur, modules de 10 à 20 minutes, plan d’évaluation),
             puis les écrans module par module, pour les {sequencesElearning(lignes).length} séquence(s) décidée(s) en e-learning.
           </p>
           {editable && !occupe && (
@@ -84,7 +84,7 @@ export default async function PageStoryboard({ params }: PageProps<"/elearning/[
 
           <div className="mb-6 grid gap-4 lg:grid-cols-3">
             <Carte className="lg:col-span-2">
-              <h2 className="text-lg font-extrabold">Fil rouge : {sb.fil_rouge?.titre}</h2>
+              <h2 className="text-lg font-extrabold">Fil conducteur : {sb.fil_rouge?.titre}</h2>
               <p className="mt-1 whitespace-pre-line">{sb.fil_rouge?.situation}</p>
               <h3 className="mt-4 font-bold">Plan d’évaluation</h3>
               <ul className="mt-1 list-disc pl-5 text-sm">
