@@ -157,7 +157,7 @@
   function enregistrer() {
     var score = noteFinale(C, resultats());
     suivi.sauver(encoderEtat(etat, ECRANS.length), {
-      position: etat.p, vus: nbVus(), total: ECRANS.length, score: score, evalue: EVALUE, seuil: C.seuil,
+      position: etat.p, vus: nbVus(), total: ECRANS.length, progression: ECRANS.length ? nbVus() / ECRANS.length : 1, score: score, evalue: EVALUE, seuil: C.seuil,
       termine: nbVus() >= ECRANS.length, reussi: score !== null && score >= C.seuil,
     });
   }

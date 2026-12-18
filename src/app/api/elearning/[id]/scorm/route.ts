@@ -4,15 +4,16 @@ import { estEquipe } from "@/lib/roles";
 import { enTeteTelechargement } from "@/lib/export/nom-fichier";
 import { chargerCoursLecteur, chargerElearning, reglagesElearning } from "@/lib/elearning/donnees";
 import { moduleVisible } from "@/lib/elearning/regles";
-import { controlesExport, coursDuModule, nomSur } from "@/lib/elearning/scorm";
-import { paquetScorm12 } from "@/lib/elearning/paquet-scorm";
+import { controlesExport, coursDuModule, nomSur, type VersionScorm } from "@/lib/elearning/scorm";
+import { paquetScorm } from "@/lib/elearning/paquet-scorm";
 import { contenuMedias } from "@/lib/elearning/medias-serveur";
 import { BUCKET_MEDIAS, TAILLE_MAX_REPONSE } from "@/lib/elearning/medias";
 
 const texte = (t: string, status: number) => new Response(t, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
 
 /**
- * Paquet SCORM 1.2 du module (`?module=2` : un seul module). Réservé à l'équipe, une fois le
+ * Paquet SCORM du module : 1.2 par défaut, `?version=2004` pour SCORM 2004 3e édition ;
+ * `?module=2` : un seul module. Réservé à l'équipe, une fois le
  * contrôle qualité validé et sans point bloquant. Les médias déposés sont inclus ; un paquet
  * trop lourd pour une réponse directe passe par le stockage privé (lien signé de 10 minutes).
  * Chaque export est journalisé.
@@ -30,19 +31,23 @@ export async function GET(req: Request, { params }: RouteContext<"/api/elearning
   if (!c.e.validations.storyboard) return texte("Validez d’abord le storyboard.", 409);
   if (!c.e.validations.controle) return texte("Validez d’abord le contrôle qualité (étape « Contrôle et export »).", 409);
   let cours = (await chargerCoursLecteur(supabase, id, { apercu: false }))!;
-  const n = new URL(req.url).searchParams.get("module");
+  const url = new URL(req.url);
+  const v = url.searchParams.get("version") ?? "12";
+  if (v !== "12" && v !== "2004") return texte("Version SCORM inconnue (12 ou 2004).", 400);
+  const version: VersionScorm = v;
+  const n = url.searchParams.get("module");
   if (n !== null) {
     const num = Number(n);
     if (!Number.isInteger(num) || num < 1 || num > cours.modules.length) return texte("Module inconnu.", 400);
     cours = coursDuModule(cours, num);
   }
-  const bloquants = controlesExport(cours).filter((x) => x.niveau === "bloquant");
+  const bloquants = controlesExport(cours, version).filter((x) => x.niveau === "bloquant");
   if (bloquants.length) return texte(bloquants.map((b) => b.message).join("\n"), 409);
   const medias = await contenuMedias(supabase, id, cours);
   if (medias.manquants.length) return texte(`Média(s) introuvable(s) dans le stockage : ${medias.manquants.join(", ")}. Déposez-les à nouveau ou retirez-les.`, 409);
-  const zip = await paquetScorm12(cours, medias.fichiers);
-  await supabase.rpc("journaliser", { p_action: "export_scorm12", p_objet_type: "elearning", p_objet_id: id, p_details: { module: n === null ? null : Number(n), medias: Object.keys(medias.fichiers).length } });
-  const nom = `${nomSur(cours.titre)}-scorm12`; // le titre d’un module seul le nomme déjà
+  const zip = await paquetScorm(cours, medias.fichiers, version);
+  await supabase.rpc("journaliser", { p_action: `export_scorm${version}`, p_objet_type: "elearning", p_objet_id: id, p_details: { module: n === null ? null : Number(n), medias: Object.keys(medias.fichiers).length } });
+  const nom = `${nomSur(cours.titre)}-scorm${version}`; // le titre d’un module seul le nomme déjà
   if (zip.byteLength > TAILLE_MAX_REPONSE) {
     // Trop lourd pour une réponse de fonction : dépôt dans le stockage privé, puis lien signé.
     const chemin = `${id}/exports/${nom}.zip`;

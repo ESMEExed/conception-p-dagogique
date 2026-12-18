@@ -282,7 +282,7 @@ export function controlesStoryboard(args: {
     const id = identifiantEcran(e);
     if (!e.contenu.contenu.trim()) res.push({ niveau: "bloquant", message: `${id} : contenu vide.`, ecran: id });
     if (!e.contenu.intention.trim()) res.push({ niveau: "bloquant", message: `${id} : intention pédagogique vide.`, ecran: id });
-    if (e.contenu.evaluation !== "aucune" && !e.contenu.reponses.trim()) res.push({ niveau: "bloquant", message: `${id} : une évaluation sans réponses ni feedbacks.`, ecran: id });
+    if (e.contenu.evaluation !== "aucune" && !e.contenu.reponses.trim()) res.push({ niveau: "bloquant", message: `${id} : une évaluation sans réponses ni feedbacks. Décrivez les réponses attendues et leurs feedbacks, ou passez l’écran en « Pas d’évaluation » s’il n’évalue rien.`, ecran: id });
     if (compterMots(e.contenu.contenu) > 130) res.push({ niveau: "avertissement", message: `${id} : ${compterMots(e.contenu.contenu)} mots à l’écran (environ 80 attendus).`, ecran: id });
     if (!args.lignes.some((l) => l.ordre === e.contenu.sequence && l.decision === "elearning")) {
       res.push({ niveau: "avertissement", message: `${id} : rattaché à S${e.contenu.sequence}, qui n’est pas décidée en e-learning.`, ecran: id });

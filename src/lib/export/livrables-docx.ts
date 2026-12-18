@@ -93,6 +93,9 @@ function document(titre: string, sousTitre: string, reference: string | null, me
   });
 }
 
+/** Briques de mise en page ESME, partagées avec les documents de l'e-learning. */
+export const briquesDocx = { r, p, puce, titreRubrique, encadre, document, Packer, LARGEUR_MM, couleurs: { NUIT, BLEU, FRAMBOISE, SABLE, CREME } };
+
 /** Fiche mémo remise aux participants : l'essentiel, la méthode, les pièges, le vocabulaire. */
 export async function memoVersDocx(m: Memo, d: { titre: string; reference: string | null; mentions: Mentions }): Promise<Buffer> {
   const corps: (Paragraph | Table)[] = [
