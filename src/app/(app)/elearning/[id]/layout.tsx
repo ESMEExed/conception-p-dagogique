@@ -7,6 +7,7 @@ import { BoutonAction, SuiviTache } from "@/components/elearning/commun";
 import { boutonSecondaire } from "@/components/elearning/styles";
 import { appliquerNouveauDeroule } from "../actions";
 import { Etapes } from "./etapes";
+import { estSimple } from "@/lib/elearning/simple";
 
 export const maxDuration = 300;
 
@@ -20,6 +21,7 @@ export default async function LayoutElearning({ children, params }: LayoutProps<
   const g = e.generation;
   // eslint-disable-next-line react-hooks/purity -- instant de rendu côté serveur
   const enCours = tacheEnCours(g, Date.now());
+  const simple = estSimple(e);
   const rang = (ETAPES as readonly string[]).indexOf(e.etape === "exporte" ? "controle" : e.etape);
 
   return (
@@ -35,9 +37,15 @@ export default async function LayoutElearning({ children, params }: LayoutProps<
           </div>
         }
       />
-      <Etapes id={id} etapes={ETAPES.map((x, i) => ({ cle: x, libelle: LIBELLES_ETAPE[x], disponible: PAGES.has(x) && (i <= Math.max(rang, 1) || (x === "controle" && Boolean(e.validations.storyboard))), validee: Boolean((e.validations as Record<string, unknown>)[x]) }))} />
+      {simple ? (
+        <Etapes id={id} etapes={[
+          { cle: "cadrage", libelle: "Création", disponible: true, validee: Boolean(e.validations.storyboard) },
+          { cle: "production", libelle: "Relecture et corrections", disponible: Boolean(e.validations.storyboard), validee: false },
+          { cle: "controle", libelle: "Contrôle et export", disponible: Boolean(e.validations.storyboard), validee: Boolean(e.validations.controle) },
+        ]} />
+      ) : <Etapes id={id} etapes={ETAPES.map((x, i) => ({ cle: x, libelle: LIBELLES_ETAPE[x], disponible: PAGES.has(x) && (i <= Math.max(rang, 1) || (x === "controle" && Boolean(e.validations.storyboard))), validee: Boolean((e.validations as Record<string, unknown>)[x]) }))} />}
       {g && <SuiviTache libelle={g.libelle} enCours={enCours} statut={enCours ? "en_cours" : g.statut} message={g.message} />}
-      {changements.length > 0 && (
+      {!simple && changements.length > 0 && (
         <section aria-labelledby="deroule-change" className="mb-6 rounded-2xl border border-framboise/40 bg-framboise/5 p-4 text-sm">
           <h2 id="deroule-change" className="font-extrabold text-framboise-fonce">Le déroulé de la formation a changé depuis la création de ce module</h2>
           <p className="mt-1 text-texte">Rien n’a été modifié automatiquement. Séquences concernées :</p>

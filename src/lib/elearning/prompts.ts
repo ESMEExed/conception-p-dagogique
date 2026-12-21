@@ -372,3 +372,53 @@ Réécris l’activité de cet écran${consigne ? ` en suivant cette consigne de
 Garde sa forme (« ${(activite as { genre?: string })?.genre ?? "?"} ») sauf si la consigne demande d’en changer. Ne change que ce qui sert la demande ; chaque réponse garde un feedback qui explique le raisonnement et la conséquence.
 </demande>`;
 }
+
+/* ------------------------------------------------------------------ mode simple */
+
+const METHODE_SIMPLE = `MÉTHODE DU MODE SIMPLE : UN COURS EN 3 À 5 CHAPITRES
+- Le module est un cours en ligne clair, à suivre seul, en 3 à 5 chapitres (les « modules » du scénario) de 10 à 20 minutes, du plus simple au plus complexe.
+- Chaque chapitre suit le plan classique décrit plus haut : objectifs, cours (3 à 5 écrans), vérification, « À retenir » ; l’évaluation finale vient après la synthèse du dernier chapitre.
+- FIDÉLITÉ À LA SOURCE : le contenu du cours vient de la source fournie (support de cours ou déroulé), et d’elle seule. Reprends ses notions, son vocabulaire, ses définitions, ses méthodes et ses exemples, dans son ordre quand il est logique. N’ajoute pas de notion qu’elle n’aborde pas ; si une explication indispensable manque, écris-la sobrement et liste-la « à vérifier ».
+- Ne décris jamais l’écran, les menus ou les réglages d’un logiciel, d’une console ou d’un produit que la source ne décrit pas elle-même.
+- Pas de fil rouge narratif, ni entreprise, ni personnage, ni histoire inventés ; les exemples sont courts et tirés du métier du public.
+- Reste dans le sujet de l’intitulé et des objectifs : rien de hors sujet.`;
+
+/** Source d'un module simple : le support de cours (texte extrait) ou le déroulé. */
+export type SourceSimpleTexte = { origine: "support"; support: string } | { origine: "deroule" };
+
+/**
+ * Contexte commun du mode simple (mis en cache) : la formation, la source et la méthode. Pour
+ * un support, toutes les références de séquence valent 1 (S1 = le support).
+ */
+export function contexteSimple(args: { titre: string; objectifs: readonly string[]; fiche: Fiche; deroule: Deroule; source: SourceSimpleTexte }): string {
+  const source = args.source.origine === "support"
+    ? `<source type="support_de_cours">
+Le support de cours ci-dessous est LA source du module. Toutes les références de séquence valent S1.
+${args.source.support}
+</source>`
+    : `<source type="deroule">
+Le déroulé ci-dessous est LA source du module. Seules les séquences des blocs « module » sont à reprendre (les autres restent hors du e-learning).
+${blocSequences(sequencesDuDeroule(args.deroule), args.deroule)}
+</source>`;
+  return `${blocFormation(args.titre, args.objectifs, args.fiche)}
+
+${source}
+
+${METHODE_STORYBOARD}
+
+${METHODE_SIMPLE}`;
+}
+
+export function messageScenarioSimple(nbObjectifs: number, origine: "support" | "deroule", sequencesElearning: number[]): string {
+  return `<demande>
+Écris le plan du cours en ligne (sans encore les écrans) :
+- le fil conducteur (titre du parcours, et en deux phrases à qui il s’adresse et ce qu’il permet de faire ; sans entreprise ni personnage inventés) ;
+- 3 à 5 chapitres, dans l’ordre logique : titre, un objectif opérationnel, les objectifs de la fiche travaillés (numéros 1 à ${nbObjectifs}), les séquences couvertes, la durée visée (10 à 20 minutes), le rappel actif (chaîne vide), ce que l’apprenant garde (la synthèse « À retenir », en une phrase), et les notions de la source expliquées dans le cours du chapitre, en deux ou trois phrases ;
+- le plan d’évaluation (positionnement : chaîne vide ; évaluation finale) ;
+- l’ancrage après le module (rappels espacés).
+${origine === "support"
+    ? "Séquences couvertes : [1] pour chaque chapitre. Répartis tout le contenu utile du support entre les chapitres, sans rien ajouter."
+    : `Chaque séquence de formation (${sequencesElearning.map((o) => `S${o}`).join(", ")}) est rattachée à un chapitre ; regroupe-les pour obtenir 3 à 5 chapitres. Les séquences d’accueil, de rappel ou de clôture ne donnent pas de chapitre à elles seules.`}
+Chaque objectif de la fiche est travaillé dans au moins un chapitre.
+</demande>`;
+}

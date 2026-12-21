@@ -16,7 +16,7 @@ import {
   blocScenario, contexteStoryboard, messageEcransModule, messageScenario, type LigneValidee,
   METHODE_PRODUCTION, messageActivitesModule, messageReecriture, type EcranAProduire,
   SYSTEME_BENCHMARK, messageAutreProposition, messageBenchmark, messageRecommandation, messageTransposition,
-  systemeElearning, type Cadrage,
+  systemeElearning, type Cadrage, contexteSimple, messageScenarioSimple, type SourceSimpleTexte,
 } from "./prompts";
 import { ActiviteIA, ProductionModuleIA, type Activite } from "./activites";
 import { filtrerBenchmark, type FormationConcurrente } from "./benchmark";
@@ -68,20 +68,26 @@ export async function autreProposition(s: Source, modele: string, ordre: number,
 export type SourceStoryboard = Source & {
   lignes: LigneValidee[];
   bilan: { numero: number; atteignable_distance: boolean; temps_synchrone: string }[];
+  /** Mode simple : la source du cours (support de cours ou déroulé). */
+  simple?: SourceSimpleTexte;
 };
 
-/** Contexte commun (formation, cadrage, déroulé, transposition), mis en cache entre les appels. */
-const contexte = (s: SourceStoryboard) =>
-  contexteStoryboard({ titre: s.titre, objectifs: s.objectifs, fiche: s.fiche, deroule: s.deroule, cadrage: s.cadrage, lignes: s.lignes, bilan: s.bilan });
+/**
+ * Contexte commun (formation, cadrage, déroulé, transposition), mis en cache entre les appels.
+ * En mode simple : la formation, la source (support ou déroulé) et la méthode du mode simple.
+ */
+const contexte = (s: SourceStoryboard) => s.simple
+  ? contexteSimple({ titre: s.titre, objectifs: s.objectifs, fiche: s.fiche, deroule: s.deroule, source: s.simple })
+  : contexteStoryboard({ titre: s.titre, objectifs: s.objectifs, fiche: s.fiche, deroule: s.deroule, cadrage: s.cadrage, lignes: s.lignes, bilan: s.bilan });
 
 /** Scénario d'ensemble : fil rouge, modules, plan d'évaluation (modèle de conception). */
 export async function genererScenario(s: SourceStoryboard, modele: string) {
   const elearning = s.lignes.filter((l) => l.decision === "elearning").map((l) => l.ordre);
   const r = await appelStructure(ScenarioIA, modele, [
     { type: "text", text: contexte(s), cache_control: { type: "ephemeral" } },
-    { type: "text", text: messageScenario(s.objectifs.length, elearning) },
+    { type: "text", text: s.simple ? messageScenarioSimple(s.objectifs.length, s.simple.origine, elearning) : messageScenario(s.objectifs.length, elearning) },
   ], "high", 32000);
-  return { sortie: verifierScenario(r.sortie, s.lignes, s.objectifs.length), modele: r.modele };
+  return { sortie: verifierScenario(r.sortie, s.lignes, s.objectifs.length, { souple: Boolean(s.simple) }), modele: r.modele };
 }
 
 /** Écrans d'un module (modèle de conception). Le scénario fait partie du préfixe mis en cache. */
@@ -92,7 +98,8 @@ export async function genererEcransModule(s: SourceStoryboard, scenario: Storybo
     { type: "text", text: blocScenario(scenario), cache_control: { type: "ephemeral" } },
     { type: "text", text: messageEcransModule(n, total, n === total) },
   ], "medium", 48000);
-  return { ecrans: verifierEcrans(r.sortie.ecrans, s.lignes, s.objectifs.length), modele: r.modele };
+  const souple = Boolean(s.simple);
+  return { ecrans: verifierEcrans(r.sortie.ecrans, s.lignes, s.objectifs.length, { souple, sequenceParDefaut: scenario.modules?.[n - 1]?.sequences[0] }), modele: r.modele };
 }
 
 /* ------------------------------------------------------------------ benchmark (recherche web) */

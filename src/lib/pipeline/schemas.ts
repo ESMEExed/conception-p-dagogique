@@ -18,8 +18,8 @@ export const LigneDerouleSchema = z.object({
   duree_heures: z.number().describe("Durée en heures (0.25, 0.5, 0.75, 1…)"),
   objectif_general: z.string(),
   sous_objectifs: z.string().describe("Sous-objectifs opérationnels, un par ligne"),
-  methodes: z.string().describe("Méthodes pédagogiques et activités associées"),
-  contenus: z.string(),
+  methodes: z.string().describe("Méthodes pédagogiques et activités associées : pour chaque activité, consigne exacte, données fournies, organisation, durée, production attendue"),
+  contenus: z.string().describe("Notions réellement enseignées, une par ligne (définition, règle, méthode, exemple du métier, erreur fréquente) ; jamais un intitulé vague"),
   ressources: z.string().describe("Ressources pédagogiques et moyens techniques"),
   evaluation: z.string().describe("Modalité de suivi et d'évaluation"),
 });

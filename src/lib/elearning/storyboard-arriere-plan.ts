@@ -24,13 +24,18 @@ export async function storyboardEnArrierePlan(id: string, lancement: string) {
   const cookie = h.get("cookie") ?? "";
   after(async () => {
     try {
-      const { reste } = await poursuivreStoryboard(supabase, id, lancement, {
+      const { reste, suite } = await poursuivreStoryboard(supabase, id, lancement, {
         modele: m.conception,
+        modeleEcrans: m.courant,
         budgetMs: BUDGET_MS,
         appels: { scenario: genererScenario, ecrans: genererEcransModule },
         messageErreur: (e) => (e instanceof ErreurElearning ? e.message : messageErreurIA(e)),
       });
-      if (reste) {
+      if (suite === "production") {
+        // Mode simple : les écrans sont écrits, la production des activités prend le relais.
+        const r = await fetch(`${origine}/api/elearning/${id}/production/poursuivre?lancement=${encodeURIComponent(lancement)}`, { method: "POST", headers: { cookie } }).catch(() => null);
+        if (!r?.ok) await relaisInterrompu(supabase, id, lancement, "production", r ? `réponse ${r.status}` : "serveur injoignable");
+      } else if (reste) {
         const r = await fetch(`${origine}/api/elearning/${id}/storyboard/poursuivre?lancement=${encodeURIComponent(lancement)}`, { method: "POST", headers: { cookie } }).catch(() => null);
         if (!r?.ok) await relaisInterrompu(supabase, id, lancement, "storyboard", r ? `réponse ${r.status}` : "serveur injoignable");
       }

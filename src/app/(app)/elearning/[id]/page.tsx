@@ -7,14 +7,17 @@ import { iaConfiguree } from "@/lib/ia/client";
 import { Carte } from "@/components/ui";
 import { BoutonAction, Formulaire } from "@/components/elearning/commun";
 import { boutonSecondaire, champ } from "@/components/elearning/styles";
+import { PanneauSimple } from "@/components/elearning/panneau-simple";
+import { estSimple } from "@/lib/elearning/simple";
 import { ajouterConcurrent, enregistrerCadrage, lancerBenchmark, lancerRecommandation, lancerTransposition, retirerConcurrent, supprimerElearning } from "../actions";
 
 /** Étape 1 : cadrage. Fiche et objectifs repris mot pour mot, format, public, benchmark. */
 export default async function PageCadrage({ params }: PageProps<"/elearning/[id]">) {
   const { id } = await params;
-  const { e, editable, equipe, lignes } = await elearningCourant(id);
+  const { e, editable, equipe, lignes, changements } = await elearningCourant(id);
   // eslint-disable-next-line react-hooks/purity -- instant de rendu côté serveur
   const occupe = tacheEnCours(e.generation, Date.now());
+  if (estSimple(e)) return <PanneauSimple e={e} editable={editable} occupe={occupe} changements={changements.length} />;
   const ia = iaConfiguree();
   const sequences = sequencesDuDeroule(e.source_deroule);
   const presentiel = sequences.reduce((n, s) => n + s.duree_presentiel_min, 0);

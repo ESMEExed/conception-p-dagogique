@@ -8,7 +8,8 @@ import { anonyme as clientAnonyme, connecter, service } from "./helpers";
 import { FICHE_IA_300 } from "@/lib/fiche/exemples";
 import { creerProgramme } from "@/lib/programmes";
 import { derouleDeDepart } from "@/lib/pipeline/deroule-depart";
-import { chargerElearning, creerElearning, ecrireTransposition, listerElearnings } from "@/lib/elearning/donnees";
+import { chargerElearning, creerElearning, creerElearningSimple, ecrireTransposition, listerElearnings } from "@/lib/elearning/donnees";
+import { NOM_VALIDATION_SIMPLE } from "@/lib/elearning/simple";
 import { fusionnerTransposition, lireReglages, sequencesDuDeroule } from "@/lib/elearning/regles";
 import { chargerCoursLecteur, chargerEcrans, chargerEcransProduits, relaisInterrompu } from "@/lib/elearning/donnees";
 import { poursuivreProduction, type AppelActivites } from "@/lib/elearning/redaction-production";
@@ -514,5 +515,57 @@ describe("documents d'accompagnement et outils MCP (étape 7)", () => {
     expect(q.mime).toMatch(/spreadsheetml/);
     for (const d of ["ancrage", "guide"] as const) expect((await documentElearning(lecteur, elearningId, d)).octets.byteLength).toBeGreaterThan(3000);
     await expect(documentElearning(lecteur, "00000000-0000-4000-8000-000000000000", "guide")).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("mode simple : plan, écrans puis activités sans étape à valider", () => {
+  let simpleId: string;
+  afterAll(async () => { if (simpleId) await service.from("elearnings").delete().eq("id", simpleId); });
+
+  it("création à partir du déroulé : format 100 %, transposition validée d'office, séquences des modules en e-learning", async () => {
+    simpleId = await creerElearningSimple(concepteur, programmeId, { type: "deroule" }, { id: idConcepteur, nom: "Concepteur" });
+    const c = (await chargerElearning(concepteur, simpleId))!;
+    expect(c.e).toMatchObject({ format: "integral", etape: "storyboard", reglages: { mode: "simple", source: { type: "deroule" } } });
+    expect(c.e.validations.transposition).toMatchObject({ par: idConcepteur, nom: NOM_VALIDATION_SIMPLE });
+    expect(c.e.validations.storyboard).toBeUndefined();
+    const modules = c.lignes.filter((l) => l.decision === "elearning");
+    expect(modules.length).toBeGreaterThan(2);
+    expect(c.lignes.find((l) => l.bloc_titre.startsWith("JOUR J"))?.decision).toBe("presentiel");
+  });
+
+  it("enchaîne : plan (modèle de conception), écrans (modèle courant), puis production ; le contrôle reste à valider", async () => {
+    const lancement = new Date().toISOString();
+    await concepteur.from("elearnings").update({ generation: { tache: "storyboard", libelle: "Création du module", statut: "en_cours", par: idConcepteur, debut: lancement } }).eq("id", simpleId);
+    const modeles: string[] = [];
+    const r = await poursuivreStoryboard(concepteur, simpleId, lancement, {
+      modele: "conception", modeleEcrans: "courant", budgetMs: 60_000, messageErreur: String,
+      appels: {
+        scenario: async (src, m) => {
+          modeles.push(m);
+          expect(src.simple).toEqual({ origine: "deroule" });
+          return { sortie: storyboardSimule(src.lignes.map((l) => l.ordre), src.objectifs.length).scenario, modele: m };
+        },
+        ecrans: async (src, _sb, n, m) => {
+          modeles.push(m);
+          return { ecrans: storyboardSimule(src.lignes.map((l) => l.ordre), src.objectifs.length).ecrans[n - 1], modele: m };
+        },
+      },
+    });
+    expect(r).toEqual({ reste: false, suite: "production" });
+    expect(modeles).toEqual(["conception", "courant", "courant"]);
+    let c = (await chargerElearning(concepteur, simpleId))!;
+    expect(c.e).toMatchObject({ etape: "production", generation: { tache: "production", statut: "en_cours", debut: lancement, file: [1, 2], total: 2 } });
+    expect(c.e.validations.storyboard).toMatchObject({ nom: NOM_VALIDATION_SIMPLE });
+    const { data: notif } = await concepteur.from("notifications").select("titre").gte("created_at", lancement).like("lien", `/elearning/${simpleId}%`);
+    expect(notif).toHaveLength(0); // pas de « prêt » avant la fin des activités
+
+    expect(await poursuivreProduction(concepteur, simpleId, lancement, {
+      modele: "courant", budgetMs: 60_000, messageErreur: String,
+      appel: async (_s, _sb, n, ecrans) => ({ activites: activitesSimulees(n, ecrans.map((e) => e.ordre)), modele: "courant" }),
+    })).toEqual({ reste: false });
+    c = (await chargerElearning(concepteur, simpleId))!;
+    expect(c.e.generation).toMatchObject({ statut: "pret", libelle: "Création du module" });
+    expect(c.e.validations.controle).toBeUndefined();
+    expect((await chargerEcransProduits(concepteur, simpleId)).every((e) => e.activite)).toBe(true);
   });
 });

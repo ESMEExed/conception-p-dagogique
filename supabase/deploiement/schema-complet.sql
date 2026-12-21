@@ -1,6 +1,6 @@
 -- ESME Forge : schéma complet de la base (fichier généré, ne pas modifier à la main).
 -- À exécuter UNE fois sur un projet Supabase neuf : SQL Editor → New query → coller → Run.
--- Source : supabase/migrations (25 migrations). Regénérer : npm run db:schema-complet
+-- Source : supabase/migrations (26 migrations). Regénérer : npm run db:schema-complet
 begin;
 
 -- ===== 20261214000001_socle.sql =====
@@ -2204,6 +2204,14 @@ drop trigger if exists programmes_code_publie on public.programmes;
 create trigger programmes_code_publie before update on public.programmes
   for each row execute function public.proteger_code_publie();
 
+-- ===== 20270103000001_elearning_simple.sql =====
+-- E-learning, mode simple : un module peut partir d'un support de cours ou d'un déroulé de
+-- départ (construit depuis la fiche). On élargit seulement la liste des origines acceptées ;
+-- aucune donnée existante n'est modifiée.
+alter table public.elearnings drop constraint if exists elearnings_source_origine_check;
+alter table public.elearnings add constraint elearnings_source_origine_check
+  check (source_origine in ('modifie', 'pipeline', 'depart'));
+
 -- Migrations marquées comme appliquées : `npx supabase db push` n'appliquera que les suivantes.
 create schema if not exists supabase_migrations;
 create table if not exists supabase_migrations.schema_migrations (version text primary key, statements text[], name text);
@@ -2232,7 +2240,8 @@ insert into supabase_migrations.schema_migrations (version, name) values
   ('20261231000001', 'elearning_storyboard'),
   ('20261231000002', 'elearning_production'),
   ('20270101000001', 'elearning_qualite'),
-  ('20270102000001', 'codes_esme')
+  ('20270102000001', 'codes_esme'),
+  ('20270103000001', 'elearning_simple')
 on conflict (version) do nothing;
 
 commit;

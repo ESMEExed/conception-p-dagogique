@@ -9,6 +9,8 @@ import { FICHE_IA_300 } from "../src/lib/fiche/exemples";
 import { derouleDeDepart } from "../src/lib/pipeline/deroule-depart";
 import { fusionnerTransposition, sequencesDuDeroule, type LigneTranspositionIA } from "../src/lib/elearning/regles";
 import { lignesEcrans } from "../src/lib/elearning/storyboard";
+import { lignesSimples } from "../src/lib/elearning/simple";
+import { empreinteDeroule } from "../src/lib/elearning/regles";
 import { storyboardSimule } from "../tests/fixtures/storyboard";
 import { activitesSimulees } from "../tests/fixtures/activites";
 import { unzipSync, strFromU8 } from "fflate";
@@ -51,6 +53,14 @@ test("création, cadrage, transposition corrigée puis validée", async ({ page 
 
   // Sans vrai déroulé : on propose d'abord la conception guidée
   await page.goto(`/programmes/${id}`);
+  // Mode simple : à partir du déroulé de départ, le bouton reste bloqué avec un conseil
+  await expect(page.getByRole("radio", { name: /À partir du déroulé/ })).toBeChecked();
+  await expect(page.getByText("Le déroulé actuel est le déroulé de départ, trop général pour en tirer un cours.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Créer le module" })).toBeDisabled();
+  await page.getByRole("radio", { name: /À partir du support de cours/ }).check();
+  await expect(page.getByText("Aucun support lisible n’est déposé.")).toBeVisible();
+  // Mode avancé, replié : il exige un vrai déroulé
+  await page.getByText("Mode avancé (cadrage, transposition, storyboard)").click();
   await expect(page.getByText("Pas encore de vrai déroulé.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Créer l’e-learning" })).toHaveCount(0);
 
@@ -66,6 +76,8 @@ test("création, cadrage, transposition corrigée puis validée", async ({ page 
   await expect(page.getByRole("heading", { name: "E-learning", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "E-learning" }).and(page.locator("[aria-current=page]"))).toBeVisible();
   await page.screenshot({ path: "docs/captures/formation-rubrique-elearning.png", animations: "disabled" });
+  await expect(page.getByRole("button", { name: "Créer le module" })).toBeEnabled();
+  await page.getByText("Mode avancé (cadrage, transposition, storyboard)").click();
   await page.getByRole("button", { name: "Créer l’e-learning" }).click();
   await expect(page).toHaveURL(/\/elearning\/[0-9a-f-]{36}$/);
   elearningId = page.url().split("/").pop()!;
@@ -886,4 +898,50 @@ test("cours d'abord : partie de cours avec schéma dessiné, paquet SCORM 2004 e
   expect(c["cmi.success_status"]).toBe("unknown");
   expect(JSON.parse(await page.evaluate(() => localStorage.getItem("journal-v2004") || "[]")).filter((x: string) => x === "Terminate")).toHaveLength(1);
   expect(externes).toEqual([]);
+});
+
+test("mode simple : choisir la source, un seul bouton, puis la page du module (création, relecture, export)", async ({ page }) => {
+  await reglage("tous");
+  await seConnecter(page, "concepteur");
+  await page.goto(`/programmes/${id}/elearning`);
+  await expect(page.getByRole("group", { name: "Créer le module à partir de…" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Créer le module" })).toBeEnabled();
+  await page.getByRole("group", { name: "Créer le module à partir de…" }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "docs/captures/elearning-creer-simple.png", animations: "disabled" });
+
+  // Ce que la création en arrière-plan écrit (simulé : pas de clé API en local, voir tests/elearning-db.test.ts)
+  const { data: d } = await service.from("programme_deroules").select("deroule").eq("programme_id", id).single();
+  const { data: cree } = await service.from("elearnings").insert({
+    programme_id: id, titre: "E2E E-learning Exploitez l’IA générative", objectifs: FICHE_IA_300.objectifs, source_deroule: d!.deroule,
+    source_origine: "modifie", source_empreinte: empreinteDeroule(d!.deroule), format: "integral", reglages: { mode: "simple", source: { type: "deroule" } },
+  }).select("id").single();
+  const simpleId = cree!.id as string;
+  const lignes = lignesSimples({ type: "deroule" }, d!.deroule);
+  await service.from("elearning_transpositions").insert(lignes.map((l) => ({ ...l, elearning_id: simpleId })));
+  const seq = lignes.filter((l) => l.decision === "elearning").map((l) => l.ordre);
+  const sb = storyboardSimule(seq, FICHE_IA_300.objectifs.length);
+  for (const [i, ecrans] of sb.ecrans.entries()) {
+    const ordres = ecrans.map((_, k) => k + 1);
+    const activites = activitesSimulees(i + 1, ordres);
+    await service.from("elearning_ecrans").insert(lignesEcrans(i + 1, ecrans).map((l) => ({ ...l, elearning_id: simpleId, activite: activites.find((a) => a.ordre === l.ordre)?.activite ?? null })));
+  }
+  const fin = new Date().toISOString();
+  await service.from("elearnings").update({
+    storyboard: { ...sb.scenario, lancement: "simule", ecrits: 2, modele: "simule" }, etape: "production",
+    validations: { transposition: { par: "e2e", nom: "Création automatique (mode simple)", le: fin }, storyboard: { par: "e2e", nom: "Création automatique (mode simple)", le: fin } },
+    generation: { tache: "production", libelle: "Création du module", statut: "pret", debut: "simule", fin },
+  }).eq("id", simpleId);
+
+  await page.goto(`/elearning/${simpleId}`);
+  await expect(page.getByRole("heading", { name: "Module créé en mode simple" })).toBeVisible();
+  const etapes = page.getByRole("navigation", { name: "Étapes du module" }).getByRole("link");
+  await expect(etapes).toHaveText([/Création/, /Relecture et corrections/, /Contrôle et export/]);
+  await expect(page.getByText(`Chapitre 1 — ${sb.scenario.modules[0].titre}`)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tout recréer" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ce que l’e-learning reprend de la formation" })).toHaveCount(0);
+  await page.screenshot({ path: "docs/captures/elearning-simple.png", animations: "disabled" });
+  await page.getByRole("link", { name: "Relire et corriger le module" }).click();
+  await expect(page).toHaveURL(new RegExp(`/elearning/${simpleId}/production`));
+  await expect(page.locator("iframe").first()).toBeVisible();
+  await service.from("elearnings").delete().eq("id", simpleId);
 });

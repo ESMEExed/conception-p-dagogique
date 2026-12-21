@@ -160,17 +160,28 @@ export const sequencesElearning = (lignes: Pick<LigneTransposition, "ordre" | "d
  * Vérifie le scénario rendu par l'IA : séquences et objectifs existants, chaque séquence
  * e-learning confiée à un module, au moins un module. Lève une erreur sinon.
  */
-export function verifierScenario(s: ScenarioIA, lignes: Pick<LigneTransposition, "ordre" | "decision">[], nbObjectifs: number): ScenarioIA {
+export function verifierScenario(s: ScenarioIA, lignes: Pick<LigneTransposition, "ordre" | "decision">[], nbObjectifs: number, o: { souple?: boolean } = {}): ScenarioIA {
   if (!s.modules.length) throw new ErreurStoryboard("Le scénario ne contient aucun module.");
   const elearning = new Set(sequencesElearning(lignes));
   const connues = new Set(lignes.map((l) => l.ordre));
+  if (o.souple) {
+    // Mode simple : on corrige au lieu d'échouer (séquences inconnues retirées, objectifs bornés).
+    const premiere = [...elearning][0] ?? lignes[0]?.ordre ?? 1;
+    s = {
+      ...s,
+      modules: s.modules.map((m) => {
+        const seq = m.sequences.filter((x) => connues.has(x));
+        return { ...m, sequences: seq.length ? seq : [premiere], objectifs: m.objectifs.filter((x) => x >= 1 && x <= nbObjectifs) };
+      }),
+    };
+  }
   const inconnues = s.modules.flatMap((m) => m.sequences).filter((o) => !connues.has(o));
   if (inconnues.length) throw new ErreurStoryboard(`Séquences inconnues dans le scénario : ${[...new Set(inconnues)].map((o) => `S${o}`).join(", ")}.`);
   const objectifsInconnus = s.modules.flatMap((m) => m.objectifs).filter((o) => o < 1 || o > nbObjectifs);
   if (objectifsInconnus.length) throw new ErreurStoryboard(`Objectifs inconnus dans le scénario : ${[...new Set(objectifsInconnus)].join(", ")}.`);
   const couvertes = new Set(s.modules.flatMap((m) => m.sequences));
-  const oubliees = [...elearning].filter((o) => !couvertes.has(o));
-  if (oubliees.length) throw new ErreurStoryboard(`Séquences e-learning sans module : ${oubliees.map((o) => `S${o}`).join(", ")}.`);
+  const oubliees = [...elearning].filter((x) => !couvertes.has(x));
+  if (oubliees.length && !o.souple) throw new ErreurStoryboard(`Séquences e-learning sans module : ${oubliees.map((o) => `S${o}`).join(", ")}.`);
   return {
     ...s,
     modules: s.modules.map((m) => ({ ...m, sequences: [...new Set(m.sequences)].sort((a, b) => a - b), objectifs: [...new Set(m.objectifs)].sort((a, b) => a - b) })),
@@ -178,9 +189,18 @@ export function verifierScenario(s: ScenarioIA, lignes: Pick<LigneTransposition,
 }
 
 /** Vérifie les écrans d'un module : séquences et objectifs existants, au moins un écran. */
-export function verifierEcrans(ecrans: EcranIA[], lignes: Pick<LigneTransposition, "ordre">[], nbObjectifs: number): EcranIA[] {
+export function verifierEcrans(ecrans: EcranIA[], lignes: Pick<LigneTransposition, "ordre">[], nbObjectifs: number, o: { souple?: boolean; sequenceParDefaut?: number } = {}): EcranIA[] {
   if (!ecrans.length) throw new ErreurStoryboard("Le module ne contient aucun écran.");
   const connues = new Set(lignes.map((l) => l.ordre));
+  if (o.souple) {
+    // Mode simple : un écran rattaché à une séquence ou un objectif inconnus est rattaché au chapitre.
+    const defaut = o.sequenceParDefaut ?? lignes[0]?.ordre ?? 1;
+    ecrans = ecrans.map((e) => ({
+      ...e,
+      sequence: connues.has(e.sequence) ? e.sequence : defaut,
+      objectif: e.objectif >= 1 && e.objectif <= nbObjectifs ? e.objectif : Math.min(Math.max(1, e.objectif), Math.max(1, nbObjectifs)),
+    }));
+  }
   const inconnues = ecrans.filter((e) => !connues.has(e.sequence)).map((e) => `S${e.sequence}`);
   if (inconnues.length) throw new ErreurStoryboard(`Écrans rattachés à des séquences inconnues : ${[...new Set(inconnues)].join(", ")}.`);
   const objectifs = ecrans.filter((e) => e.objectif < 1 || e.objectif > nbObjectifs).map((e) => e.objectif);

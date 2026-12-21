@@ -13,7 +13,10 @@ import { Visionneuse } from "@/components/visionneuse";
 import { fichiersDeposes } from "@/lib/livrables/fichiers";
 import { peutEditer } from "@/lib/edition";
 import { estEquipe } from "@/lib/roles";
-import { BoutonRevenirAuto } from "./revenir";
+import { BoutonDetailler, BoutonRevenirAuto } from "./revenir";
+
+// Le détail par l'IA rédige plusieurs blocs : jusqu'à quelques minutes.
+export const maxDuration = 300;
 
 const nombre = (n: number) => String(n).replace(".", ",");
 const date = (iso: string) =>
@@ -66,6 +69,16 @@ export default async function PageDeroule({ params }: PageProps<"/programmes/[id
             ? "Cliquez sur une séquence pour la consulter en entier, puis tapez-la vous-même ou faites-la reformuler par l’IA. Les exports Excel et PDF, le support de cours et les exercices suivent ce déroulé."
             : "Cliquez sur une séquence pour la consulter en entier."}
         </p>
+        {peutModifier && iaConfiguree() && (
+          <div className="mt-4 rounded-xl bg-creme/60 p-3">
+            <p className="mb-2 text-sm text-texte">
+              {origine === "depart"
+                ? "Ce déroulé de départ reste général. L’IA peut le détailler : notions enseignées, consignes précises des exercices, sous-objectifs et évaluation, sans changer les horaires ni les durées."
+                : "L’IA peut préciser toutes les séquences : notions enseignées, consignes des exercices, sous-objectifs et évaluation, sans changer les horaires ni les durées."}
+            </p>
+            <BoutonDetailler id={id} origine={origine} />
+          </div>
+        )}
         {[...controles.erreurs, ...controles.alertes].map((m) => <p key={m} className="mt-2 text-sm font-semibold text-framboise-fonce">{m}</p>)}
         {equipe && (
           <details className="mt-3 text-sm">

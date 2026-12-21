@@ -14,6 +14,7 @@ import type { Relecture } from "./relecture";
 import type { Ecran, Storyboard } from "./storyboard";
 import { assemblerCours, type CoursLecteur } from "./lecteur";
 import { mentions as mentionsLegales } from "@/lib/programmes";
+import { lignesSimples, NOM_VALIDATION_SIMPLE, type SourceSimple } from "./simple";
 
 export async function reglagesElearning(supabase: SupabaseClient): Promise<ReglagesElearning> {
   const { data } = await supabase.from("reglages").select("valeur").eq("cle", "elearning").maybeSingle();
@@ -67,7 +68,7 @@ export type Elearning = {
   titre: string;
   objectifs: string[];
   source_deroule: Deroule;
-  source_origine: "modifie" | "pipeline";
+  source_origine: "modifie" | "pipeline" | "depart";
   source_empreinte: string;
   format: FormatElearning | null;
   duree_visee_min: number | null;
@@ -78,6 +79,8 @@ export type Elearning = {
   benchmark: FormationConcurrente[];
   bilan: { objectifs?: ObjectifDistanceIA[]; synthese?: string; modele?: string };
   storyboard: Storyboard;
+  /** Mode simple et sa source (support de cours ou déroulé) ; vide en mode avancé. */
+  reglages: Record<string, unknown>;
   /** Assistance technique et pédagogique (contacts, délai de réponse) : à remplir, jamais inventée. */
   assistance: { technique?: string; pedagogique?: string; delai?: string };
   etape: EtapeElearning;
@@ -157,6 +160,43 @@ export async function creerElearning(supabase: SupabaseClient, programmeId: stri
     .single();
   if (error || !data) throw new ErreurElearning(`Création impossible : ${error?.message ?? "inconnue"}.`);
   return data.id as string;
+}
+
+/**
+ * Crée un module en mode simple, prêt à être rédigé : format 100 % e-learning, lignes de
+ * transposition construites sans IA (voir `lignesSimples`), transposition validée d'office.
+ * Fonctionne aussi avec un déroulé de départ, puisque le contenu peut venir du support de cours.
+ */
+export async function creerElearningSimple(
+  supabase: SupabaseClient, programmeId: string, source: SourceSimple, auteur: { id: string; nom: string },
+): Promise<string> {
+  const d = await chargerDeroule(supabase, programmeId);
+  if (!d) throw new ErreurElearning("Formation introuvable, ou sans fiche programme.");
+  const lignes = lignesSimples(source, d.deroule);
+  if (!lignes.some((l) => l.decision === "elearning")) throw new ErreurElearning("Le déroulé ne contient aucune séquence de formation à reprendre.");
+  const fiche: Fiche = d.fiche;
+  const le = new Date().toISOString();
+  const { data, error } = await supabase
+    .from("elearnings")
+    .insert({
+      programme_id: programmeId,
+      titre: fiche.titre,
+      objectifs: fiche.objectifs,
+      source_deroule: d.deroule,
+      source_origine: d.origine,
+      source_empreinte: empreinteDeroule(d.deroule),
+      public_cible: fiche.public_cible,
+      format: "integral",
+      reglages: { mode: "simple", source },
+      etape: "storyboard",
+      validations: { transposition: { par: auteur.id, nom: NOM_VALIDATION_SIMPLE, le } },
+    })
+    .select("id")
+    .single();
+  if (error || !data) throw new ErreurElearning(`Création impossible : ${error?.message ?? "inconnue"}.`);
+  const id = data.id as string;
+  await ecrireTransposition(supabase, id, lignes);
+  return id;
 }
 
 /** Remplace toutes les lignes de transposition (une par séquence du déroulé copié). */

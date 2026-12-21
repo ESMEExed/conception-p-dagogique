@@ -7,7 +7,8 @@ import { estEquipe } from "@/lib/roles";
 import { modeles } from "@/lib/programmes";
 import { appliquerOperation, chargerDeroule, type OperationDeroule } from "@/lib/deroule/deroule";
 import { ACTIONS_SEQUENCE, reformulerSequence, type ActionSequence } from "@/lib/ia/reformuler-sequence";
-import { messageErreurIA } from "@/lib/ia/client";
+import { iaConfiguree, messageErreurIA } from "@/lib/ia/client";
+import { detaillerDeroule as detaillerParIA } from "@/lib/ia/detailler-deroule";
 import type { LigneDeroule } from "@/lib/pipeline/schemas";
 
 export type ResultatDeroule = { ok?: string; erreur?: string };
@@ -55,6 +56,34 @@ export async function proposerSequence(id: string, bloc: number, ligne: number, 
     return { proposition: r.ligne, explication: r.explication };
   } catch (e) {
     console.error("Reformulation d’une séquence :", e);
+    return { erreur: messageErreurIA(e) };
+  }
+}
+
+/**
+ * Détaille tout le déroulé avec l'IA (contenus, méthodes, sous-objectifs, évaluation), sans
+ * toucher aux horaires ni aux durées. Le résultat devient le déroulé de référence ; « Annuler
+ * toutes les modifications » ramène au déroulé d'avant (pipeline ou de départ).
+ */
+export async function detaillerDeroule(id: string): Promise<ResultatDeroule> {
+  const { profil, supabase, autorise } = await droits(id);
+  if (!autorise) return { erreur: "Vous ne pouvez pas modifier ce déroulé dans l’état actuel du programme." };
+  if (!iaConfiguree()) return { erreur: "La clé de l’API Claude n’est pas configurée sur ce serveur." };
+  const d = await chargerDeroule(supabase, id);
+  if (!d) return { erreur: "Programme introuvable." };
+  try {
+    const m = await modeles(supabase);
+    const r = await detaillerParIA(d.fiche, d.deroule, m.courant);
+    if (!r.detaillees) return { erreur: "L’IA n’a rien détaillé : réessayez." };
+    const { error } = await supabase
+      .from("programme_deroules")
+      .upsert({ programme_id: id, deroule: r.deroule, maj_par: profil.id }, { onConflict: "programme_id" });
+    if (error) return { erreur: `Enregistrement impossible : ${error.message}` };
+    await supabase.rpc("journaliser", { p_action: "deroule_detaille_ia", p_objet_type: "programme", p_objet_id: id, p_details: { origine: d.origine, sequences: r.detaillees, modele: r.modele } });
+    revalidatePath(`/programmes/${id}/deroule`);
+    return { ok: `Déroulé détaillé : ${r.detaillees} séquence(s) précisée(s). Relisez-les ; « Annuler toutes les modifications » ramène à la version d’avant.` };
+  } catch (e) {
+    console.error("Détail du déroulé :", e);
     return { erreur: messageErreurIA(e) };
   }
 }

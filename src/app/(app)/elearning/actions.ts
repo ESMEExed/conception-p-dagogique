@@ -28,6 +28,7 @@ import {
   type ContenuEcran, type Evaluation, type Mouvement, type PointAVerifier,
 } from "@/lib/elearning/storyboard";
 import { NIVEAUX_BLOOM } from "@/lib/pipeline/schemas";
+import { estSimple } from "@/lib/elearning/simple";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type Etat = { ok?: string; erreur?: string };
@@ -505,6 +506,7 @@ export async function appliquerNouveauDeroule(id: string): Promise<Etat> {
   try {
     const { supabase, e, lignes, equipe } = await contexte(id);
     if (!equipe) return { erreur: "Seuls l’administration et les concepteurs changent la source d’un e-learning." };
+    if (estSimple(e)) return { erreur: "Ce module a été créé en mode simple : utilisez « Tout recréer » pour repartir du déroulé actuel." };
     const d = await chargerDeroule(supabase, e.programme_id);
     if (!d || d.origine === "depart") return { erreur: "La formation n’a plus de déroulé exploitable." };
     const gardees = reprendreLignes(sequencesDuDeroule(d.deroule), lignes);
