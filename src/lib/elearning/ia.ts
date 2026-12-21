@@ -24,6 +24,11 @@ import { RelectureIA } from "./relecture";
 
 type Source = { titre: string; objectifs: readonly string[]; fiche: Fiche; deroule: Deroule; cadrage: Cadrage };
 
+/** L'API refuse un format de réponse trop complexe (« compiled grammar is too large »). */
+export function formatTropGros(e: unknown): boolean {
+  return /grammar is too large/i.test(e instanceof Error ? e.message : String(e));
+}
+
 /** Appel structuré (sortie validée par le schéma zod), en flux pour les réponses longues. */
 type Contenu = string | Anthropic.Beta.Messages.BetaTextBlockParam[];
 async function appelStructure<T extends z.ZodType>(schema: T, modele: string, message: Contenu, effort: "low" | "medium" | "high", maxTokens: number): Promise<{ sortie: z.infer<T>; modele: string }> {
@@ -203,14 +208,26 @@ export async function genererActivitesModule(
   // structuré reste sous la taille admise par l'API. Le préfixe commun est relu en cache.
   const activites: { ordre: number; activite: Activite }[] = [];
   let modeleUtilise = modele;
-  for (const lot of lotsParForme(ecrans.map((e) => ({ ...e, genres: e.genres.slice(0, 1) })))) {
-    const r = await appelStructure(schemaProductionModule(lot.map((e) => e.genres[0] as Genre)), modele, [
+  const ecrire = (lot: EcranAProduire[]) =>
+    appelStructure(schemaProductionModule(lot.map((e) => e.genres[0] as Genre)), modele, [
       { type: "text", text: contexte(s) },
       { type: "text", text: `${blocScenario(scenario)}\n\n${METHODE_PRODUCTION}`, cache_control: { type: "ephemeral" } },
       { type: "text", text: messageActivitesModule(n, total, scenario.modules?.[n - 1]?.titre ?? "", lot) },
     ], "medium", 48000);
-    activites.push(...(r.sortie.ecrans as { ordre: number; activite: Activite }[]));
-    modeleUtilise = r.modele;
+  for (const lot of lotsParForme(ecrans.map((e) => ({ ...e, genres: e.genres.slice(0, 1) })))) {
+    let resultats;
+    try {
+      resultats = [await ecrire(lot)];
+    } catch (e) {
+      // Format encore jugé trop gros par l'API : une forme par appel.
+      if (!formatTropGros(e) || lotsParForme(lot, 1).length < 2) throw e;
+      resultats = [];
+      for (const petit of lotsParForme(lot, 1)) resultats.push(await ecrire(petit));
+    }
+    for (const r of resultats) {
+      activites.push(...(r.sortie.ecrans as { ordre: number; activite: Activite }[]));
+      modeleUtilise = r.modele;
+    }
   }
   return { activites, modele: modeleUtilise };
 }
@@ -225,11 +242,16 @@ export async function reecrireActivite(
 ): Promise<{ activite: Activite; modele: string }> {
   // Formes possibles pour cet écran, plus la forme actuelle (la consigne peut demander d'en changer).
   const genres: Genre[] = [activite.genre, ...(genresPour(ecran.type_activite) as Genre[])];
-  const r = await appelStructure(z.object({ activite: schemaActivite(genres) }), modele, [
+  const reecrire = (formes: Genre[]) => appelStructure(z.object({ activite: schemaActivite(formes) }), modele, [
     { type: "text", text: contexte(s) },
     { type: "text", text: `${blocScenario(scenario)}\n\n${METHODE_PRODUCTION}`, cache_control: { type: "ephemeral" } },
     { type: "text", text: messageReecriture(ecran, activite, consigne) },
   ], "low", 16000);
+  // Format jugé trop gros par l'API : on garde la forme actuelle seulement.
+  const r = await reecrire(genres).catch((e) => {
+    if (formatTropGros(e) && new Set(genres).size > 1) return reecrire([activite.genre]);
+    throw e;
+  });
   const sortie = r.sortie.activite as Activite;
   // Le fichier d'un média reste celui déposé par l'équipe (ou aucun) : l'IA ne l'invente pas.
   const fichier = activite.genre === "media" ? activite.fichier : "";
