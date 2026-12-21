@@ -13,6 +13,8 @@ import { Carte, Pastille } from "@/components/ui";
 import { BoutonAction, Formulaire } from "@/components/elearning/commun";
 import { boutonPrincipal, boutonSecondaire, champ } from "@/components/elearning/styles";
 import { enregistrerAssistance, lancerRelecture, rouvrirControle, validerControle } from "../../controle-actions";
+import { leverTousLesPoints } from "../../actions";
+import { LeverPoint } from "@/components/elearning/edition-storyboard";
 
 const date = (iso: string) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Paris" });
 const ton = (v: "oui" | "en_partie" | "non") => (v === "oui" ? "bleu" : v === "non" ? "framboise" : "gris");
@@ -48,6 +50,11 @@ export default async function PageControle({ params }: PageProps<"/elearning/[id
   const medias = fichiersMedias(cours);
   const minutesMedias = ecrans.reduce((n, x) => n + (x.contenu.duree_media_min || 0), 0);
   const idents = new Map(ecrans.map((x) => [identifiantEcran(x), x.id]));
+  const { data: peutEditer } = await supabase.rpc("peut_editer_elearning", { p_elearning: id });
+  const editable = peutEditer === true;
+  const aVerifier = ecrans.flatMap((x) =>
+    x.a_verifier.flatMap((p, index) => (p.leve_le ? [] : [{ ecranId: x.id, ident: identifiantEcran(x), index, texte: p.texte }])),
+  );
 
   return (
     <>
@@ -176,6 +183,32 @@ export default async function PageControle({ params }: PageProps<"/elearning/[id
           ? <AffichageRelecture r={e.relecture} id={id} idents={idents} />
           : <p className="mt-3 text-sm text-texte">Pas encore de relecture.</p>}
       </Carte>
+
+      {/* ---------------------------------------------------------------- points à vérifier */}
+      {aVerifier.length > 0 && (
+        <Carte className="mb-6">
+          <h2 className="text-lg font-extrabold">Points « à vérifier » ({aVerifier.length})</h2>
+          <p className="mt-1 text-sm text-texte">
+            L’IA a signalé ces points pour qu’une personne les relise. Une fois relus, marquez-les comme vérifiés : votre nom et la date sont enregistrés.
+          </p>
+          {editable && equipe && (
+            <div className="mt-3">
+              <BoutonAction action={leverTousLesPoints.bind(null, id)} confirmer={`Avez-vous relu les ${aVerifier.length} points ? Ils seront tous marqués comme vérifiés à votre nom.`}>
+                Tout marquer comme vérifié
+              </BoutonAction>
+            </div>
+          )}
+          <ul className="mt-3 space-y-2 text-sm">
+            {aVerifier.map((p) => (
+              <li key={`${p.ecranId}-${p.index}`} className="rounded-xl bg-white p-3">
+                <Link href={`/elearning/${id}/production?ecran=${p.ecranId}`} className="font-semibold text-bleu underline">{p.ident}</Link>
+                {" : "}{p.texte}
+                {editable && <span className="ml-2"><LeverPoint id={id} ecranId={p.ecranId} index={p.index} /></span>}
+              </li>
+            ))}
+          </ul>
+        </Carte>
+      )}
 
       {/* ---------------------------------------------------------------- validation */}
       <Carte className="mb-6">

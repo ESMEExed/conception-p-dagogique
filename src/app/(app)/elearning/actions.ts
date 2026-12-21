@@ -443,6 +443,32 @@ export async function leverPoint(id: string, ecranId: string, index: number): Pr
   }
 }
 
+/**
+ * Lève d'un coup tous les points « à vérifier » encore ouverts du module, après relecture :
+ * chaque point garde le nom de la personne et la date, comme un par un. Réservé à l'équipe.
+ */
+export async function leverTousLesPoints(id: string): Promise<Etat> {
+  try {
+    const { supabase, editable, equipe, profil } = await contexte(id);
+    if (!editable || !equipe) return { erreur: "Seuls l’administration et les concepteurs lèvent les points à vérifier." };
+    const { data, error } = await supabase.from("elearning_ecrans").select("id, a_verifier").eq("elearning_id", id);
+    if (error) return { erreur: error.message };
+    const le = new Date().toISOString();
+    let n = 0;
+    for (const x of data ?? []) {
+      const points = (x.a_verifier ?? []) as PointAVerifier[];
+      if (!points.some((p) => !p.leve_le)) continue;
+      const leves = points.map((p) => (p.leve_le ? p : (n++, { ...p, leve_par: profil.nom, leve_le: le })));
+      const maj = await supabase.from("elearning_ecrans").update({ a_verifier: leves }).eq("id", x.id);
+      if (maj.error) return { erreur: maj.error.message };
+    }
+    rafraichir(id);
+    return { ok: n ? `${n} point(s) marqué(s) comme vérifié(s).` : "Aucun point à lever." };
+  } catch (e) {
+    return erreur(e);
+  }
+}
+
 export async function validerStoryboard(id: string): Promise<Etat> {
   try {
     const { supabase, e, lignes, profil, equipe } = await contexte(id);
