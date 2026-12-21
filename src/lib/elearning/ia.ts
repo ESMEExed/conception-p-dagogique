@@ -18,7 +18,7 @@ import {
   SYSTEME_BENCHMARK, messageAutreProposition, messageBenchmark, messageRecommandation, messageTransposition,
   systemeElearning, type Cadrage, contexteSimple, messageScenarioSimple, type SourceSimpleTexte,
 } from "./prompts";
-import { ActiviteIA, ProductionModuleIA, type Activite } from "./activites";
+import { genresPour, lotsParForme, schemaActivite, schemaProductionModule, type Activite, type Genre } from "./activites";
 import { filtrerBenchmark, type FormationConcurrente } from "./benchmark";
 import { RelectureIA } from "./relecture";
 
@@ -199,12 +199,20 @@ export async function genererActivitesModule(
   s: SourceStoryboard, scenario: Storyboard, n: number, ecrans: EcranAProduire[], modele: string,
 ): Promise<{ activites: { ordre: number; activite: Activite }[]; modele: string }> {
   const total = scenario.modules?.length ?? 0;
-  const r = await appelStructure(ProductionModuleIA, modele, [
-    { type: "text", text: contexte(s) },
-    { type: "text", text: `${blocScenario(scenario)}\n\n${METHODE_PRODUCTION}`, cache_control: { type: "ephemeral" } },
-    { type: "text", text: messageActivitesModule(n, total, scenario.modules?.[n - 1]?.titre ?? "", ecrans) },
-  ], "medium", 48000);
-  return { activites: r.sortie.ecrans, modele: r.modele };
+  // Une forme par écran (la forme attendue) et des lots d'au plus trois formes : le format
+  // structuré reste sous la taille admise par l'API. Le préfixe commun est relu en cache.
+  const activites: { ordre: number; activite: Activite }[] = [];
+  let modeleUtilise = modele;
+  for (const lot of lotsParForme(ecrans.map((e) => ({ ...e, genres: e.genres.slice(0, 1) })))) {
+    const r = await appelStructure(schemaProductionModule(lot.map((e) => e.genres[0] as Genre)), modele, [
+      { type: "text", text: contexte(s) },
+      { type: "text", text: `${blocScenario(scenario)}\n\n${METHODE_PRODUCTION}`, cache_control: { type: "ephemeral" } },
+      { type: "text", text: messageActivitesModule(n, total, scenario.modules?.[n - 1]?.titre ?? "", lot) },
+    ], "medium", 48000);
+    activites.push(...(r.sortie.ecrans as { ordre: number; activite: Activite }[]));
+    modeleUtilise = r.modele;
+  }
+  return { activites, modele: modeleUtilise };
 }
 
 /**
@@ -215,12 +223,14 @@ export async function genererActivitesModule(
 export async function reecrireActivite(
   s: SourceStoryboard, scenario: Storyboard, ecran: EcranAProduire, activite: Activite, consigne: string, modele: string,
 ): Promise<{ activite: Activite; modele: string }> {
-  const r = await appelStructure(z.object({ activite: ActiviteIA }), modele, [
+  // Formes possibles pour cet écran, plus la forme actuelle (la consigne peut demander d'en changer).
+  const genres: Genre[] = [activite.genre, ...(genresPour(ecran.type_activite) as Genre[])];
+  const r = await appelStructure(z.object({ activite: schemaActivite(genres) }), modele, [
     { type: "text", text: contexte(s) },
     { type: "text", text: `${blocScenario(scenario)}\n\n${METHODE_PRODUCTION}`, cache_control: { type: "ephemeral" } },
     { type: "text", text: messageReecriture(ecran, activite, consigne) },
   ], "low", 16000);
-  const sortie = r.sortie.activite;
+  const sortie = r.sortie.activite as Activite;
   // Le fichier d'un média reste celui déposé par l'équipe (ou aucun) : l'IA ne l'invente pas.
   const fichier = activite.genre === "media" ? activite.fichier : "";
   return { activite: sortie.genre === "media" ? { ...sortie, fichier } : sortie, modele: r.modele };

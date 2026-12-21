@@ -238,6 +238,55 @@ export const ProductionModuleIA = z.object({
   })),
 });
 
+const SCHEMAS_GENRE = {
+  cours: CoursIA, qcm: QcmIA, trous: TrousIA, branches: BranchesIA, decisions: DecisionsIA, erreurs: ErreursIA, tri: TriIA,
+  production: ProductionIA, information: InformationIA, zones: ZonesIA, curseur: CurseurIA, demonstration: DemonstrationIA,
+  synthese: SyntheseIA, media: MediaIA,
+} as const;
+
+/**
+ * Format d'une activité limité aux formes demandées. La sortie structurée de l'API compile le
+ * schéma en grammaire : avec les 14 formes à la fois, elle dépasse la taille admise. On n'envoie
+ * donc que les formes possibles pour les écrans en cours (dans l'ordre de GENRES_POSSIBLES).
+ */
+export function schemaActivite(genres: readonly Genre[]) {
+  const liste = [...new Set(genres)].map((g) => SCHEMAS_GENRE[g]);
+  if (!liste.length) return ActiviteIA;
+  if (liste.length === 1) return liste[0];
+  return z.discriminatedUnion("genre", liste as unknown as [typeof CoursIA, typeof QcmIA]);
+}
+
+/**
+ * Répartit les écrans d'un module en lots d'au plus `max` formes différentes (forme attendue de
+ * chaque écran), dans l'ordre : chaque lot est produit par un appel dont le format reste petit.
+ */
+export function lotsParForme<T extends { genres: readonly string[] }>(ecrans: T[], max = 3): T[][] {
+  const lots: T[][] = [];
+  let formes = new Set<string>();
+  for (const e of ecrans) {
+    const g = e.genres[0] ?? "information";
+    const courant = lots[lots.length - 1];
+    if (courant && (formes.has(g) || formes.size < max)) {
+      courant.push(e);
+      formes.add(g);
+    } else {
+      lots.push([e]);
+      formes = new Set([g]);
+    }
+  }
+  return lots;
+}
+
+/** Format de production d'un module, limité aux formes possibles de ses écrans. */
+export function schemaProductionModule(genres: readonly Genre[]) {
+  return z.object({
+    ecrans: z.array(z.object({
+      ordre: z.number().int().describe("Numéro de l'écran dans le module (E1 = 1…)"),
+      activite: schemaActivite(genres),
+    })),
+  });
+}
+
 export const LIBELLES_GENRE: Record<Genre, string> = {
   cours: "Partie de cours",
   qcm: "QCM",

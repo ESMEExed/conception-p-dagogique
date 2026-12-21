@@ -96,3 +96,22 @@ describe("détailler le déroulé", () => {
     expect(ETAPES.find((e) => e.code === "PROMPT15")!.brouillon).toMatch(/notions réellement enseignées/);
   });
 });
+
+describe("production : format d'activité assez petit pour l'API", () => {
+  it("un lot ne mélange pas plus de trois formes, dans l'ordre des écrans", async () => {
+    const { lotsParForme } = await import("@/lib/elearning/activites");
+    const e = (ordre: number, g: string) => ({ ordre, genres: [g] });
+    const lots = lotsParForme([e(1, "information"), e(2, "cours"), e(3, "cours"), e(4, "qcm"), e(5, "information"), e(6, "branches"), e(7, "tri")]);
+    expect(lots.map((l) => l.map((x) => x.ordre))).toEqual([[1, 2, 3, 4, 5], [6, 7]]);
+    expect(lotsParForme([])).toEqual([]);
+  });
+
+  it("le format limité aux formes demandées est bien plus petit que celui des 14 formes", async () => {
+    const z = await import("zod/v4");
+    const { schemaProductionModule, ProductionModuleIA, schemaActivite } = await import("@/lib/elearning/activites");
+    const taille = (s: unknown) => JSON.stringify(z.toJSONSchema(s as never)).length;
+    const plan = taille(schemaProductionModule(["information", "cours", "qcm"]));
+    expect(plan).toBeLessThan(taille(ProductionModuleIA) / 2);
+    expect(schemaActivite(["qcm"]).safeParse({ genre: "information", points_cles: [], a_retenir: "" }).success).toBe(false);
+  });
+});
