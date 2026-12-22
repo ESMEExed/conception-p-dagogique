@@ -26,7 +26,7 @@ export type Telechargement = { type: TypeLivrable; libelle: string; detail: stri
  * Gabarit d'une rubrique générée (support de cours, exercices) : génération par l'IA avec
  * suivi en direct, téléchargements, aperçu du contenu, et fichiers déposés par l'équipe.
  */
-export async function PageLivrable({ id, rubrique, titre, presentation, types, libelle, telechargements, apercu, estimation }: {
+export async function PageLivrable({ id, rubrique, titre, presentation, types, libelle, telechargements, apercu, estimation, bas }: {
   id: string;
   rubrique: "support" | "exercices";
   titre: string;
@@ -36,6 +36,8 @@ export async function PageLivrable({ id, rubrique, titre, presentation, types, l
   telechargements: (l: Partial<Record<TypeLivrable, Livrable>>) => Telechargement[];
   apercu: (l: Partial<Record<TypeLivrable, Livrable>>) => ReactNode;
   estimation: (plan: ReturnType<typeof planLivrable>) => string;
+  /** Bloc ajouté sous l'aperçu (ex. assistant des apprenants). */
+  bas?: ReactNode;
 }) {
   const profil = await exigerRole();
   const supabase = await supabaseServeur();
@@ -169,6 +171,7 @@ export async function PageLivrable({ id, rubrique, titre, presentation, types, l
             />
           )}
           {pret && <Carte><h2 className="text-lg font-extrabold text-bleu">Aperçu du contenu</h2><div className="mt-3">{apercu(livrables)}</div></Carte>}
+          {bas}
         </div>
         <Carte className="h-fit xl:sticky xl:top-6">
           <DepotFichiers

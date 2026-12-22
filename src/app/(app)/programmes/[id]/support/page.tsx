@@ -1,4 +1,5 @@
 import { PageLivrable } from "@/components/formation/page-livrable";
+import { AssistantApprenants } from "@/components/formation/assistant-apprenants";
 import type { Memo, PartieSupport } from "@/lib/livrables/schemas";
 
 // La génération démarre en arrière-plan depuis cette page.
@@ -14,6 +15,7 @@ export default async function PageSupport({ params }: PageProps<"/programmes/[id
     <PageLivrable
       id={id}
       rubrique="support"
+      bas={<AssistantApprenants id={id} />}
       titre="Support de cours"
       libelle="Support de cours"
       types={["support", "memo"]}

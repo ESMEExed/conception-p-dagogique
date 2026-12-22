@@ -39,7 +39,7 @@ function enLigne(texte: string): ReactNode[] {
 }
 
 /** Rendu Markdown minimal : paragraphes, titres, listes à puces ou numérotées. */
-function Rendu({ texte }: { texte: string }) {
+export function Rendu({ texte }: { texte: string }) {
   const blocs: ReactNode[] = [];
   let liste: { ordonnee: boolean; items: string[] } | null = null;
   const vider = () => {
